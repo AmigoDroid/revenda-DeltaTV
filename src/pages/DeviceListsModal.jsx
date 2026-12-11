@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { Field, Modal, useAction, useUi } from "../ui.jsx";
 import DeviceLists, { hasLicenseList, removeMessage, saveMessage } from "./DeviceLists.jsx";
@@ -8,17 +8,25 @@ import DeviceLists, { hasLicenseList, removeMessage, saveMessage } from "./Devic
  * O item (activation.id) identifica a TV; o servidor só devolve/altera as listas que pertencem a quem está logado
  * (partnerId vem do token, nunca daqui) e registra cada alteração em auditoria com o nome de quem fez.
  */
-export default function DeviceListsModal({ activation, onClose, onChanged }) {
+export default function DeviceListsModal({ activation, onClose, onChanged, focus = "add" }) {
   const { confirm } = useUi();
   const run = useAction();
   const [state, setState] = useState(null);
   const base = `/partner/devices/${activation.id}`;
+  const addRef = useRef(null);
 
   const load = async () => {
     const d = await run(() => api(`${base}/lists`));
     if (d && d !== true) setState(d);
   };
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [activation.id]);
+  // "Adicionar lista" abre já no formulário (rola até ele e foca o primeiro campo).
+  useEffect(() => {
+    if (state && focus === "add" && addRef.current) {
+      addRef.current.scrollIntoView({ block: "start" });
+      addRef.current.querySelector("input,select")?.focus();
+    }
+  }, [state, focus]);
 
   const remove = async (list) => {
     const c = await confirm({ title: "Excluir lista", danger: true, reason: "required", confirmLabel: "Excluir", message: `${removeMessage(list, state.mac)} A lista também deixa de aparecer no aplicativo da TV.` });
@@ -45,7 +53,7 @@ export default function DeviceListsModal({ activation, onClose, onChanged }) {
         <>
           <p className="muted">Aqui aparecem só as listas que pertencem a você neste aparelho. Excluir também remove a lista do aplicativo da TV.</p>
           <DeviceLists device={state} onRemove={remove} />
-          <AddListForm device={state} allowPlaylist={state.allowPlaylistMode} onSubmit={add} />
+          <div ref={addRef}><AddListForm device={state} allowPlaylist={state.allowPlaylistMode} onSubmit={add} /></div>
         </>
       )}
     </Modal>

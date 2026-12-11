@@ -86,7 +86,8 @@ export default function Devices({ go }) {
               <td>{lic ? <>{fmtDate(lic.expiresAt)} <span className="muted">({live ? `${lic.remainingDays} dia(s)` : lic.status === "active" ? "vencida" : lic.status})</span></> : "—"}</td>
               <td>{fmtDateTime(a.activatedAt)}</td><td className="actions">
                 <RowMenu items={[
-                  { label: "Listas da TV (adicionar / excluir)", hidden: a.status === "revoked", onClick: () => setViewList(a) },
+                  { label: "Adicionar lista na TV", hidden: a.status === "revoked", onClick: () => setViewList({ a, focus: "add" }) },
+                  { label: "Excluir lista da TV", danger: true, hidden: a.status === "revoked", onClick: () => setViewList({ a, focus: "remove" }) },
                   { label: "Gerar acesso Player Web", hidden: !(isReseller && a.mac && a.status === "active" && a.platform !== "web"), onClick: () => setWebFor(a) },
                   { label: "Trocar DNS desta TV", hidden: a.status !== "active", onClick: () => setDnsMac(a.mac) },
                   { label: "Transferir MAC", hidden: !(a.status === "active" && live), onClick: () => setTransfer(a) },
@@ -111,7 +112,7 @@ export default function Devices({ go }) {
       </section>
       {dnsMac && <Modal title={`DNS da TV ${dnsMac}`} onClose={()=>setDnsMac(null)} wide><DeviceDns api={api} base="/partner/emergency-dns" initialMac={dnsMac} onBack={()=>setDnsMac(null)}/></Modal>}
       {webFor && <NewWebAccess initial={{ mac: webFor.mac }} onClose={() => setWebFor(null)} />}
-      {viewList && <DeviceListsModal activation={viewList} onClose={() => setViewList(null)} onChanged={() => devices.reload()} />}
+      {viewList && <DeviceListsModal activation={viewList.a} focus={viewList.focus} onClose={() => setViewList(null)} onChanged={() => devices.reload()} />}
       {transfer && <TransferLicense activation={transfer} onClose={() => setTransfer(null)} onDone={() => { setTransfer(null); devices.reload(); window.dispatchEvent(new Event("stock-changed")); }} />}
     </>
   );
