@@ -24,11 +24,11 @@ export default function Devices({ go }) {
   const devices = useList("/partner/devices", { q: "", online: "", status: "", showRemoved: "false" });
   const [hiddenIds,setHiddenIds] = useState([]);
   const [transfer, setTransfer] = useState(null); // ativação cuja licença vai para outro MAC
-  const [viewMac, setViewMac] = useState(null); // MAC cujas listas estão abertas
+  const [viewList, setViewList] = useState(null); // ativação (TV) cujas listas estão abertas
   useEffect(() => { devices.filter({ q: dq }); /* eslint-disable-next-line */ }, [dq]);
 
   // Atualização automática da presença: pausa com a aba escondida ou com janela aberta.
-  const busy = transfer || viewMac;
+  const busy = transfer || viewList;
   useEffect(() => {
     if (busy) return undefined;
     const t = setInterval(() => { if (!document.hidden && !devices.loading) devices.reload({ passive: true }); }, REFRESH_MS);
@@ -86,7 +86,7 @@ export default function Devices({ go }) {
               <td>{lic ? <>{fmtDate(lic.expiresAt)} <span className="muted">({live ? `${lic.remainingDays} dia(s)` : lic.status === "active" ? "vencida" : lic.status})</span></> : "—"}</td>
               <td>{fmtDateTime(a.activatedAt)}</td><td className="actions">
                 <RowMenu items={[
-                  { label: "Listas", hidden: !(isReseller && a.mac), onClick: () => setViewMac(a.mac) },
+                  { label: "Listas da TV (adicionar / excluir)", hidden: a.status === "revoked", onClick: () => setViewList(a) },
                   { label: "Gerar acesso Player Web", hidden: !(isReseller && a.mac && a.status === "active" && a.platform !== "web"), onClick: () => setWebFor(a) },
                   { label: "Trocar DNS desta TV", hidden: a.status !== "active", onClick: () => setDnsMac(a.mac) },
                   { label: "Transferir MAC", hidden: !(a.status === "active" && live), onClick: () => setTransfer(a) },
@@ -111,7 +111,7 @@ export default function Devices({ go }) {
       </section>
       {dnsMac && <Modal title={`DNS da TV ${dnsMac}`} onClose={()=>setDnsMac(null)} wide><DeviceDns api={api} base="/partner/emergency-dns" initialMac={dnsMac} onBack={()=>setDnsMac(null)}/></Modal>}
       {webFor && <NewWebAccess initial={{ mac: webFor.mac }} onClose={() => setWebFor(null)} />}
-      {viewMac && <DeviceListsModal mac={viewMac} onClose={() => setViewMac(null)} />}
+      {viewList && <DeviceListsModal activation={viewList} onClose={() => setViewList(null)} onChanged={() => devices.reload()} />}
       {transfer && <TransferLicense activation={transfer} onClose={() => setTransfer(null)} onDone={() => { setTransfer(null); devices.reload(); window.dispatchEvent(new Event("stock-changed")); }} />}
     </>
   );
