@@ -23,7 +23,8 @@ export function UiProvider({ children }) {
   useEffect(() => { if (toasts.length) { try { toastBox.current?.showPopover?.(); } catch {} } }, [toasts]);
 
   /** Confirma uma ação. Devolve os campos do formulário (ou {}) se confirmou, ou null se cancelou. */
-  const dialog = useCallback((opts) => new Promise((resolve) => setDlg({ opts, resolve })), []);
+  const dlgSeq = useRef(0);
+  const dialog = useCallback((opts) => new Promise((resolve) => setDlg({ id: ++dlgSeq.current, opts, resolve })), []);
   const confirm = useCallback((body, opts = {}) => dialog({ title: 'Confirmar', body, ...opts }), [dialog]);
   const openDrawer = useCallback((d) => { lastFocus.current = document.activeElement; setDrawer(d); }, []);
   const closeDrawer = useCallback(() => { setDrawer(null); lastFocus.current?.focus?.(); }, []);
@@ -37,7 +38,7 @@ export function UiProvider({ children }) {
   return (
     <Ui.Provider value={{ toast, dialog, confirm, act, openDrawer, closeDrawer }}>
       {children}
-      {dlg && <DialogHost key={dlg.opts.title + Math.random()} req={dlg} onDone={(v) => { dlg.resolve(v); setDlg(null); }} />}
+      {dlg && <DialogHost key={dlg.id} req={dlg} onDone={(v) => { dlg.resolve(v); setDlg(null); }} />}
       <div className="drawer-backdrop" hidden={!drawer} onClick={closeDrawer} />
       <aside className="drawer" role="dialog" aria-modal="true" aria-label="Detalhes" tabIndex={-1} hidden={!drawer}>
         {drawer && (
@@ -64,26 +65,40 @@ export function UiProvider({ children }) {
 
 function DialogHost({ req, onDone }) {
   const ref = useRef(null);
-  const { title, body, fields = [], confirmLabel = 'Confirmar', cancelLabel = 'Cancelar', danger = false, hideCancel = false } = req.opts;
+  const { title, body, fields = [], confirmLabel = 'Confirmar', cancelLabel = 'Cancelar', danger = false, hideCancel = false, onSubmit } = req.opts;
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  // Com `onSubmit`, a janela só fecha quando o servidor aceitar; em erro, o que foi digitado continua na tela.
+  const submit = async (e) => {
+    if (!onSubmit || e.nativeEvent.submitter?.value !== 'ok') return;
+    e.preventDefault(); setErr(''); setBusy(true);
+    try { await onSubmit(Object.fromEntries(new FormData(e.target))); ref.current?.close('ok'); }
+    catch (ex) { setErr(errMsg(ex)); }
+    finally { setBusy(false); }
+  };
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
     <dialog ref={ref} className="modal modal--small" onClose={() => {
       const ok = ref.current.returnValue === 'ok';
       onDone(ok ? Object.fromEntries(new FormData(ref.current.querySelector('form'))) : null);
     }}>
-      <form method="dialog" className="modal-card">
+      <form method="dialog" className="modal-card" onSubmit={submit}>
         <div className="modal-head"><h2>{title}</h2></div>
         <div className="modal-body">
           {body && <p>{body}</p>}
           {fields.map((f) => (
             <label key={f.name}><span>{f.label}</span>
-              <span className="control"><input name={f.name} type={f.type || 'text'} defaultValue={f.value ?? ''} required={f.required} readOnly={f.readOnly} minLength={f.minLength} maxLength={f.maxLength} step={f.step} min={f.min} placeholder={f.placeholder} /></span>
+              <span className="control">{f.type === 'select'
+                ? <select name={f.name} defaultValue={f.value ?? ''} required={f.required}>{f.options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                : <input name={f.name} type={f.type || 'text'} defaultValue={f.value ?? ''} required={f.required} readOnly={f.readOnly} minLength={f.minLength} maxLength={f.maxLength} step={f.step} min={f.min} max={f.max} placeholder={f.placeholder} autoComplete="off" />}</span>
+              {f.hint && <small className="muted">{f.hint}</small>}
             </label>
           ))}
+          {err && <p className="error" role="alert">{err}</p>}
         </div>
         <div className="modal-foot">
-          {!hideCancel && <button className="btn ghost" value="cancel" formNoValidate>{cancelLabel}</button>}
-          <button className={`btn ${danger ? 'danger' : 'primary'}`} value="ok">{confirmLabel}</button>
+          {!hideCancel && <button type="button" className="btn ghost" onClick={() => ref.current?.close('cancel')}>{cancelLabel}</button>}
+          <button className={`btn ${danger ? 'danger' : 'primary'}`} value="ok" disabled={busy}>{confirmLabel}</button>
         </div>
       </form>
     </dialog>
@@ -91,7 +106,7 @@ function DialogHost({ req, onDone }) {
 }
 
 // ---------- Selos ----------
-const STATUS = { active: ['active', 'Ativa'], blocked: ['blocked', 'Bloqueada'], revoked: ['expired', 'Removida'], pending: ['pending', 'Pendente'], expired: ['expired', 'Vencida'], overdue: ['expired', 'Vencido'], suspended: ['blocked', 'Suspensa'], paid: ['active', 'Paga'], open: ['pending', 'Em aberto'] };
+const STATUS = { active: ['active', 'Ativa'], blocked: ['blocked', 'Bloqueada'], revoked: ['expired', 'Removida'], pending: ['pending', 'Pendente'], expired: ['expired', 'Vencida'], overdue: ['expired', 'Vencido'], suspended: ['blocked', 'Suspensa'], paid: ['active', 'Paga'], open: ['pending', 'Em aberto'], disabled: ['blocked', 'Desativado'], cancelled: ['expired', 'Cancelada'], awaiting_configuration: ['pending', 'Sem lista'], deactivated: ['expired', 'Removida'], error: ['expired', 'Com problema'] };
 export function Badge({ status, label }) {
   const [cls, txt] = STATUS[status] || ['', status || '—'];
   return <span className={`badge ${cls}`}>{label || txt}</span>;

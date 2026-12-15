@@ -7,6 +7,52 @@ const DEMO = [['A4:5E:60:1B:C2:7D', 'Roku, ativada agora', true], ['B8:27:EB:90:
 
 function Brand() { return <div className="brand"><img src="/brand.svg" alt="" width="46" height="46" /><span>DeltaTV</span></div>; }
 
+/** Links que chegam por e-mail ou convite: cadastro de revenda (#cadastro?convite=) e nova senha (/redefinir-senha#token=). */
+export function readPublicLink() {
+  const invite = location.hash.match(/^#cadastro\?convite=([A-Za-z0-9_-]+)/);
+  if (invite) return { kind: 'signup', token: invite[1] };
+  const reset = location.pathname === '/redefinir-senha' && location.hash.match(/^#token=([A-Za-z0-9_-]+)/);
+  return reset ? { kind: 'reset', token: reset[1] } : null;
+}
+
+export function PublicForm({ link, onClose }) {
+  const signup = link.kind === 'signup';
+  const [f, setF] = useState({});
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState('');
+  const [busy, setBusy] = useState(false);
+  const field = (name, label, props) => <label><span>{label}</span><span className="control"><input required value={f[name] || ''} onChange={(e) => setF({ ...f, [name]: e.target.value })} {...props} /></span></label>;
+  const submit = async (e) => {
+    e.preventDefault(); setErr(''); setBusy(true);
+    try {
+      if (signup) {
+        const r = await publicApi('/auth/register-reseller', { method: 'POST', body: { contactName: f.name, email: f.email, phone: f.phone, password: f.password, inviteToken: link.token } });
+        setOk(r?.message || 'Cadastro enviado. Entre com seu e-mail e senha.');
+      } else {
+        await publicApi('/auth/password-reset/complete', { method: 'POST', body: { token: link.token, newPassword: f.password } });
+        setOk('Senha alterada. Entre com a nova senha.');
+      }
+    } catch (ex) { setErr(errMsg(ex)); } finally { setBusy(false); }
+  };
+  return (
+    <main className="login">
+      <div className="login-shell"><div className="login-side">
+        <form className="card login-card" onSubmit={submit}>
+          <Brand />
+          <header className="login-head"><h1>{signup ? 'Criar sua revenda' : 'Nova senha'}</h1></header>
+          {ok ? <p className="ok-msg" role="status">{ok}</p> : <>
+            {signup && <>{field('name', 'Seu nome', { minLength: 2, maxLength: 160 })}{field('email', 'E-mail', { type: 'email', maxLength: 200 })}{field('phone', 'WhatsApp', { minLength: 8, maxLength: 40 })}</>}
+            {field('password', 'Senha (mínimo 12 caracteres)', { type: 'password', minLength: 12, maxLength: 128, autoComplete: 'new-password' })}
+            {err && <p className="error" role="alert">{err}</p>}
+            <button className="btn primary" type="submit" disabled={busy}>{signup ? 'Cadastrar' : 'Salvar senha'}</button>
+          </>}
+          <a href="#" className="link-forgot" onClick={(e) => { e.preventDefault(); onClose(); }}>Ir para a entrada</a>
+        </form>
+      </div></div>
+    </main>
+  );
+}
+
 export default function Login({ message, onDone }) {
   const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');

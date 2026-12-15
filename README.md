@@ -19,8 +19,25 @@ faixa de canais oficiais, **Planos**, **Comprar licenças (Pix)** e **Links úte
 - `src/lib/mock.js`: backend de demonstração com o mesmo contrato de `docs/API.md`.
 
 ## Backend
-Veja **`docs/API.md`**: o que o front já usa e existia, o que é novo, e o que cada tela faz quando a rota ainda não existe.
-Rotas novas ausentes não quebram o painel: ele cai para as rotas antigas (Painel) ou mostra "ainda não configurado".
+O painel fala com `backend-deltaTV` (`/api/v1`). Precisa da versão do backend que tem `GET /partner/dashboard`.
+
+Para publicar:
+1. Backend: `CORS_ORIGINS` com o endereço do painel e `RESELLER_PORTAL_URL` com o mesmo endereço (links de convite e de nova senha).
+2. Painel: `VITE_API_URL` no `.env` e `npm run build`; publique a pasta `dist/`.
+3. Servidor web do painel: redirecionar rotas desconhecidas para `index.html` (nginx: `try_files $uri /index.html;`),
+   senão o link `/redefinir-senha` do e-mail dá 404.
+
+| Tela | O que faz | Rotas (`/partner/...`) |
+|---|---|---|
+| Painel | números e clientes vencidos | `dashboard` |
+| Dispositivos | licenças do estoque (renovar, suspender, reativar, listas) e TVs por código (bloquear, transferir, desvincular, excluir) | `licenses`, `devices` |
+| Clientes | criar, editar, renovar, excluir | `clients` |
+| DNS / Códigos | criar, editar, desativar, excluir | `providers`, `codes` |
+| Minhas revendas | convites, aprovar/suspender, entregar licenças, preços (só Master) | `network` |
+| Planos / Comprar | Pix, ou créditos quando a revenda tem Master | `pix`, `stock`, `network/buy` |
+| Links úteis | downloads cadastrados no painel admin | `app-downloads` |
+
+O modo demonstração (`npm run dev:mock`) **não foi atualizado** para este contrato: várias telas mostram erro nele.
 
 ## Estrutura
 - `src/Shell.jsx` — menu, topo, sino, busca, status, download.  `src/App.jsx` — sessão e rotas (`#/painel`, `#/comprar`...).
