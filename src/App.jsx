@@ -1,27 +1,29 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, errMsg, getAuth } from './lib/api.js';
+import { PLATFORMS } from './config.js';
 import Login from './Login.jsx';
 import Shell from './Shell.jsx';
 import Painel from './pages/Painel.jsx';
 import Dispositivos from './pages/Dispositivos.jsx';
 import Clientes from './pages/Clientes.jsx';
 import Conta from './pages/Conta.jsx';
+import Planos from './pages/Planos.jsx';
+import Comprar from './pages/Comprar.jsx';
+import Links from './pages/Links.jsx';
 import ActivateForm from './pages/ActivateForm.jsx';
-import { Creditos, Dns, Faturamento, Revendedores, Soon, Tutoriais } from './pages/Outras.jsx';
+import { Dns, Faturamento, Revendedores, Tutoriais } from './pages/Outras.jsx';
 import { useUi } from './ui.jsx';
 
-const PAGES = {
-  painel: null, dispositivos: () => <Dispositivos />, clientes: () => <Clientes />, revendedores: () => <Revendedores />, dns: () => <Dns />,
-  creditos: () => <Creditos />, links: () => <Soon title="Links úteis" />, tutoriais: () => <Tutoriais />, relatorios: () => <Soon title="Relatórios" />,
-  faturamento: () => <Faturamento />, conta: null,
-};
-const readPage = () => location.hash.replace(/^#\/?/, '').split('?')[0] || 'painel';
+const KNOWN = ['painel', 'dispositivos', 'clientes', 'revendedores', 'dns', 'planos', 'comprar', 'links', 'tutoriais', 'faturamento', 'conta'];
+const OLD = { creditos: 'comprar', relatorios: 'painel' }; // endereços da versão anterior
+const readPage = () => { const p = location.hash.replace(/^#\/?/, '').split('?')[0] || 'painel'; return OLD[p] || p; };
 
 export default function App() {
   const { openDrawer } = useUi();
   const [me, setMe] = useState(undefined); // undefined = carregando; null = sem sessão
   const [msg, setMsg] = useState('');
   const [page, setPage] = useState(readPage());
+  const [platforms, setPlatforms] = useState(PLATFORMS);
 
   const boot = useCallback(async () => {
     if (!getAuth()) { setMe(null); return; }
@@ -35,15 +37,17 @@ export default function App() {
     window.addEventListener('hashchange', h); window.addEventListener('auth-changed', lost);
     return () => { window.removeEventListener('hashchange', h); window.removeEventListener('auth-changed', lost); };
   }, []);
-  useEffect(() => { if (me && !(page in PAGES)) location.replace('#/painel'); }, [me, page]);
+  useEffect(() => { if (me && !KNOWN.includes(page)) location.replace('#/painel'); }, [me, page]);
 
   if (me === undefined) return null;
   if (me === null) return <Login message={msg} onDone={boot} />;
 
   const activate = () => openDrawer({ kicker: 'Ativar dispositivo', title: 'Ativar TV com licença', meta: 'Informe o MAC que aparece na TV e escolha a duração.', body: ({ close }) => <ActivateForm close={close} /> });
-  let content;
-  if (page === 'painel') content = <Painel me={me} onActivate={activate} />;
-  else if (page === 'conta') content = <Conta me={me} />;
-  else content = PAGES[page]?.() ?? null;
-  return <Shell me={me} page={page} onLoggedOut={() => { setMe(null); setMsg(''); }}>{content}</Shell>;
+  const screens = {
+    painel: () => <Painel me={me} onActivate={activate} platforms={platforms} />,
+    dispositivos: () => <Dispositivos />, clientes: () => <Clientes />, revendedores: () => <Revendedores />, dns: () => <Dns />,
+    planos: () => <Planos />, comprar: () => <Comprar />, links: () => <Links platforms={platforms} />, tutoriais: () => <Tutoriais />,
+    faturamento: () => <Faturamento />, conta: () => <Conta me={me} />,
+  };
+  return <Shell me={me} page={page} platforms={platforms} setPlatforms={setPlatforms} onLoggedOut={() => { setMe(null); setMsg(''); }}>{screens[page]?.() ?? null}</Shell>;
 }

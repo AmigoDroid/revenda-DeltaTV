@@ -1,188 +1,99 @@
-/* DeltaTV · Portal do revendedor — tokens de design.
-   Tudo o que define a "cara" do painel fica aqui: cores, raios, sombras, espaços, tipografia, camadas e tempos.
-   Os outros arquivos só usam estas variáveis. Para mudar uma cor ou um raio no painel inteiro, mude aqui. */
+/* DeltaTV · Portal do revendedor — tokens.
+   Tema claro é o padrão (igual ao painel Play+). Para trocar a cor da marca, mude só --accent. */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  /* ---- Marca ----
-     --accent é a cor de destaque. O painel troca este valor pela "Cor principal" salva em Aparência do app
-     (app.js, applyBranding); os tons abaixo acompanham sozinhos. Uso com parcimônia: ação principal,
-     item ativo do menu e foco. */
-  --accent: #668ffb;
-  --accent-hover: color-mix(in srgb, var(--accent) 86%, #fff);
-  --accent-press: color-mix(in srgb, var(--accent) 84%, #000);
-  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
-  --accent-line: color-mix(in srgb, var(--accent) 46%, transparent);
-  --accent-text: color-mix(in srgb, var(--accent) 58%, #fff); /* texto e ícone na cor da marca, com contraste AA */
+  --accent: #3d68f0;
+  --accent-hover: #3059d6;
+  --accent-soft: rgba(61, 104, 240, 0.09);
+  --accent-line: rgba(61, 104, 240, 0.3);
+  --accent-text: #2f55c9;
   --on-accent: #fff;
 
-  /* ---- Fundo e superfícies ("vidro escuro") ---- */
-  --bg: #090e1b;
-  --glass: rgba(21, 31, 52, 0.72);
-  --glass-strong: rgba(12, 21, 38, 0.92);
-  --solid: #0c1526; /* gaveta e diálogo */
-  --solid-2: #101a2f; /* cabeçalho fixo de tabela */
-  --solid-row: #111b30; /* coluna fixa de ações (mesma cor do vidro sobre o fundo) */
-  --solid-3: #1c2b47; /* dica (tooltip) */
-  --fill-1: rgba(255, 255, 255, 0.035);
-  --fill-2: rgba(255, 255, 255, 0.06);
-  --fill-3: rgba(255, 255, 255, 0.095);
-  --field: rgba(9, 14, 27, 0.7);
+  --bg: #f6f7fa;
+  --surface: #fff;
+  --surface-2: #f2f4f8;
+  --field: #fff;
+  --hero: linear-gradient(180deg, #fff 0%, #fff 100%);
+  --tile: linear-gradient(180deg, #f4f6fa 0%, #e9edf4 100%);
 
-  /* ---- Linhas (branco de 6 a 18%) ---- */
-  --line-soft: rgba(255, 255, 255, 0.055);
-  --line: rgba(255, 255, 255, 0.085);
-  --line-2: rgba(255, 255, 255, 0.13);
-  --line-3: rgba(255, 255, 255, 0.2);
+  --line: #e6e9f0;
+  --line-2: #d6dbe6;
 
-  /* ---- Texto ---- */
-  --text: rgba(255, 255, 255, 0.94);
-  --text-2: rgba(255, 255, 255, 0.74);
-  --text-3: rgba(255, 255, 255, 0.58); /* legendas: ainda passa em contraste AA sobre o fundo */
-  --text-4: rgba(255, 255, 255, 0.38); /* só decorativo e placeholder */
+  --text: #151a27;
+  --text-2: #4a5265;
+  --text-3: #6b7387;
+  --text-4: #9aa1b3;
 
-  /* ---- Estados (cor cheia para texto e ícone, "soft" para o fundo dos selos, "line" para a borda) ---- */
-  --ok: #4bd4a6;
-  --ok-soft: rgba(75, 212, 166, 0.12);
-  --ok-line: rgba(75, 212, 166, 0.3);
-  --warn: #f3c66f;
-  --warn-soft: rgba(243, 198, 111, 0.12);
-  --warn-line: rgba(243, 198, 111, 0.3);
-  --alert: #ff9a57; /* vencido */
-  --alert-soft: rgba(255, 154, 87, 0.12);
-  --alert-line: rgba(255, 154, 87, 0.3);
-  --danger: #ff8899; /* bloqueado, apagar, erro */
-  --danger-soft: rgba(255, 136, 153, 0.12);
-  --danger-line: rgba(255, 136, 153, 0.34);
-  --danger-solid: #d6405a;
-  --info: #83b9ff;
-  --info-soft: rgba(131, 185, 255, 0.12);
-  --info-line: rgba(131, 185, 255, 0.3);
-  --neutral-soft: rgba(255, 255, 255, 0.07);
+  --ok: #0f7a55;
+  --ok-soft: rgba(15, 122, 85, 0.1);
+  --warn: #9a6200;
+  --warn-soft: rgba(217, 140, 0, 0.12);
+  --alert: #b4400b;
+  --alert-soft: rgba(217, 83, 17, 0.1);
+  --danger: #c4283a;
+  --danger-soft: rgba(196, 40, 58, 0.09);
+  --info: #1d5fd1;
+  --info-soft: rgba(29, 95, 209, 0.09);
 
-  /* ---- Raios ---- */
-  --r-xs: 6px;
+  --shadow-1: 0 1px 2px rgba(21, 26, 39, 0.05);
+  --shadow-2: 0 1px 2px rgba(21, 26, 39, 0.05), 0 10px 28px -14px rgba(21, 26, 39, 0.16);
+  --shadow-3: 0 6px 18px rgba(21, 26, 39, 0.1), 0 30px 60px -20px rgba(21, 26, 39, 0.28);
+  --ring: 0 0 0 3px rgba(61, 104, 240, 0.25);
+
   --r-sm: 8px;
   --r-md: 10px;
   --r-lg: 14px;
-  --r-xl: 16px;
-  --r-2xl: 20px;
   --r-pill: 999px;
 
-  /* ---- Sombras em camadas (discretas) ---- */
-  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-2: 0 1px 0 rgba(255, 255, 255, 0.045) inset, 0 2px 4px rgba(0, 0, 0, 0.3), 0 14px 32px -18px rgba(0, 0, 0, 0.75);
-  --shadow-3: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 8px 18px rgba(0, 0, 0, 0.4), 0 32px 72px -20px rgba(0, 0, 0, 0.8);
-  --shadow-hover: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 6px 14px rgba(0, 0, 0, 0.35), 0 20px 40px -18px rgba(0, 0, 0, 0.8);
-  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent);
-
-  /* ---- Espaços (múltiplos de 4 px) ---- */
-  --s-1: 4px;
-  --s-2: 8px;
-  --s-3: 12px;
-  --s-4: 16px;
-  --s-5: 20px;
-  --s-6: 24px;
-  --s-8: 32px;
-  --s-10: 40px;
-  --s-12: 48px;
-
-  /* ---- Tipografia ---- */
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, 'Liberation Mono', monospace;
-  --fs-title: 27px; /* título da página */
-  --fs-section: 15.5px; /* título de seção e de cartão */
-  --fs-body: 14px;
-  --fs-small: 13px;
-  --fs-caption: 12.5px;
-  --fs-micro: 11px; /* rótulos em caixa alta */
-  --fw-regular: 400;
-  --fw-medium: 500;
-  --fw-semi: 650;
-  --fw-bold: 780;
 
-  /* ---- Medidas ---- */
-  --sidebar-w: 252px;
-  --topbar-h: 60px;
+  --side-w: 248px;
+  --top-h: 64px;
   --content-max: 1360px;
-  --control-h: 38px; /* botões e campos */
-  --control-h-sm: 32px;
-  --drawer-w: 560px;
-
-  /* ---- Camadas ---- */
-  --z-sticky: 5;
-  --z-topbar: 20;
-  --z-sidebar: 30;
-  --z-backdrop: 40;
-  --z-drawer: 50;
-  --z-toast: 70;
-  --z-tooltip: 80;
-
-  /* ---- Movimento (curto e sem exagero) ---- */
-  --t-fast: 120ms;
-  --t-base: 180ms;
-  --t-slow: 220ms;
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --control-h: 38px;
 }
 
-/* ---- Tema claro (29/10/2026) ----
-   Um script no <head> põe data-theme="dark" ou "light" no <html> (escolha salva ou a do sistema).
-   Aqui só se trocam as cores; raios, espaços, tipografia e tempos são os mesmos do escuro.
-   Estados mais escuros que no escuro para passar em contraste AA sobre o branco. */
-:root[data-theme='light'] {
-  color-scheme: light;
+:root[data-theme='dark'] {
+  color-scheme: dark;
 
-  --accent-hover: color-mix(in srgb, var(--accent) 88%, #fff);
-  --accent-press: color-mix(in srgb, var(--accent) 82%, #000);
-  --accent-soft: color-mix(in srgb, var(--accent) 9%, transparent);
-  --accent-line: color-mix(in srgb, var(--accent) 34%, transparent);
-  --accent-text: color-mix(in srgb, var(--accent) 80%, #000); /* AA sobre o branco */
-  --on-accent: #fff;
+  --accent: #668ffb;
+  --accent-hover: #7d9fff;
+  --accent-soft: rgba(102, 143, 251, 0.14);
+  --accent-line: rgba(102, 143, 251, 0.4);
+  --accent-text: #9db8ff;
+  --on-accent: #0b1020;
 
-  --bg: #f3f5fa;
-  --glass: #fff;
-  --glass-strong: rgba(255, 255, 255, 0.96);
-  --solid: #fff;
-  --solid-2: #eef1f8;
-  --solid-row: #fff;
-  --solid-3: #fff;
-  --fill-1: rgba(23, 33, 58, 0.025);
-  --fill-2: rgba(23, 33, 58, 0.05);
-  --fill-3: rgba(23, 33, 58, 0.08);
-  --field: #fff;
+  --bg: #0a0f1d;
+  --surface: #111a2e;
+  --surface-2: #17223a;
+  --field: #0c1425;
+  --hero: linear-gradient(180deg, #131e35 0%, #111a2e 100%);
+  --tile: linear-gradient(180deg, #1a2640 0%, #141e34 100%);
 
-  --line-soft: rgba(23, 33, 58, 0.06);
-  --line: rgba(23, 33, 58, 0.085);
-  --line-2: rgba(23, 33, 58, 0.11);
-  --line-3: rgba(23, 33, 58, 0.14);
+  --line: rgba(255, 255, 255, 0.08);
+  --line-2: rgba(255, 255, 255, 0.14);
 
-  --text: #17213a;
-  --text-2: rgba(23, 33, 58, 0.7);
-  --text-3: rgba(23, 33, 58, 0.58);
-  --text-4: rgba(23, 33, 58, 0.38);
+  --text: rgba(255, 255, 255, 0.94);
+  --text-2: rgba(255, 255, 255, 0.76);
+  --text-3: rgba(255, 255, 255, 0.58);
+  --text-4: rgba(255, 255, 255, 0.38);
 
-  --ok: #12805a;
-  --ok-soft: rgba(18, 128, 90, 0.1);
-  --ok-line: rgba(18, 128, 90, 0.28);
-  --warn: #9a6700;
-  --warn-soft: rgba(154, 103, 0, 0.1);
-  --warn-line: rgba(154, 103, 0, 0.28);
-  --alert: #c2410c;
-  --alert-soft: rgba(194, 65, 12, 0.09);
-  --alert-line: rgba(194, 65, 12, 0.28);
-  --danger: #c62828;
-  --danger-soft: rgba(198, 40, 40, 0.08);
-  --danger-line: rgba(198, 40, 40, 0.3);
-  --danger-solid: #c62828;
-  --info: #1d5fd1;
-  --info-soft: rgba(29, 95, 209, 0.09);
-  --info-line: rgba(29, 95, 209, 0.28);
-  --neutral-soft: rgba(23, 33, 58, 0.05);
+  --ok: #4bd4a6;
+  --ok-soft: rgba(75, 212, 166, 0.12);
+  --warn: #f3c66f;
+  --warn-soft: rgba(243, 198, 111, 0.12);
+  --alert: #ff9a57;
+  --alert-soft: rgba(255, 154, 87, 0.12);
+  --danger: #ff8899;
+  --danger-soft: rgba(255, 136, 153, 0.12);
+  --info: #83b9ff;
+  --info-soft: rgba(131, 185, 255, 0.12);
 
-  --shadow-1: 0 1px 2px rgba(23, 33, 58, 0.05);
-  --shadow-2: 0 1px 2px rgba(23, 33, 58, 0.04), 0 6px 16px -10px rgba(23, 33, 58, 0.1);
-  --shadow-3: 0 4px 12px rgba(23, 33, 58, 0.07), 0 24px 56px -18px rgba(23, 33, 58, 0.2);
-  --shadow-hover: 0 2px 6px rgba(23, 33, 58, 0.06), 0 14px 32px -16px rgba(23, 33, 58, 0.18);
-  --ring: 0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 2px 4px rgba(0, 0, 0, 0.3), 0 14px 32px -18px rgba(0, 0, 0, 0.75);
+  --shadow-3: 0 8px 18px rgba(0, 0, 0, 0.4), 0 32px 72px -20px rgba(0, 0, 0, 0.8);
+  --ring: 0 0 0 3px rgba(102, 143, 251, 0.4);
 }

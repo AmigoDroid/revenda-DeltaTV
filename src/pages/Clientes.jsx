@@ -47,7 +47,7 @@ export default function Clientes() {
             <td><div className="cell-person">{r.clientId ? <b>{r.name}</b> : <span className="muted">Sem cadastro</span>}{r.phone && <small>{wa ? <a href={wa} target="_blank" rel="noopener noreferrer">{r.phone}</a> : r.phone}</small>}</div></td>
             <td className="mono">{r.mac}</td>
             <td>{r.dueDate ? <>{fmtDay(r.dueDate)}<div><DueBadge days={r.daysLeft} /></div></> : <span className="muted">—</span>}</td>
-            <td>{d ? <Badge status={d.status} /> : <span className="muted">TV não ativada</span>}{d?.licenseExpiresAt && d.licenseStatus === 'active' && <div className="muted small">licença até {fmtDate(d.licenseExpiresAt)}</div>}</td>
+            <td>{d ? (d.licenseStatus && d.licenseStatus !== 'active' ? <Badge status="expired" label="Licença vencida" /> : <Badge status={d.status} />) : <span className="muted">TV não ativada</span>}{d?.licenseExpiresAt && d.licenseStatus === 'active' && <div className="muted small">licença até {fmtDate(d.licenseExpiresAt)}</div>}</td>
             <td className="actions"><RowActions items={r.clientId
               ? [{ label: '+1 mês', onClick: () => renew(r) }, { label: 'Editar', onClick: () => form(r) }, { label: 'Excluir', danger: true, onClick: () => del(r) }]
               : [{ label: 'Cadastrar', onClick: () => form(r) }]} /></td>

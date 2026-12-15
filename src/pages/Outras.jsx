@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { api } from '../lib/api.js';
-import { fmtDateTime, fmtDay, fmtMoney, monthsLabel } from '../lib/format.js';
+import { fmtDay, fmtMoney } from '../lib/format.js';
 import { Badge, Empty, ListItem, LoadError, PageHead, Pager, Skeleton, Stat, useLoad } from '../ui.jsx';
 
-const TableCard = ({ head, children, empty, loading, cols }) => (
+export const TableCard = ({ head, children, empty, loading, cols }) => (
   <div className="table-wrap">
     <table className="table"><thead><tr>{head}</tr></thead><tbody>{loading ? <Skeleton rows={5} cols={cols} /> : children}</tbody></table>
     {empty}
@@ -49,34 +49,6 @@ export function Dns() {
   );
 }
 
-const KIND = { grant: 'Entrada', adjust: 'Ajuste', transfer_in: 'Recebida de', transfer_out: 'Enviada para', consume: 'Aplicada em cliente' };
-export function Creditos() {
-  const [page, setPage] = useState(1);
-  const d = useLoad(() => api('/partner/stock', { query: { page, pageSize: 20 } }), [page]);
-  const bal = d.data?.balances || [], led = d.data?.ledger?.data || [];
-  return (
-    <section className="page">
-      <PageHead title="Créditos" />
-      <LoadError error={d.error} onRetry={d.reload} />
-      <div className="stats stats--compact">
-        {bal.length ? bal.map((b) => <Stat key={b.months} label={monthsLabel(b.months)} value={b.quantity} hint="licença(s)" tone="accent" icon="ticket" />) : <Stat label="Estoque" value={d.data ? 0 : '—'} hint="vazio" icon="ticket" />}
-      </div>
-      <div className="card">
-        <div className="card-head"><h2 className="card-title">Movimentações do estoque</h2></div>
-        <TableCard loading={d.loading} cols={6} head={<><th>Quando</th><th>Movimento</th><th>Duração</th><th>Qtd.</th><th>Saldo</th><th>Detalhe</th></>}
-          empty={d.data && !led.length && <Empty icon="layers" title="Sem movimentações" />}>
-          {led.map((r) => (
-            <tr key={r.id}><td>{fmtDateTime(r.at)}</td><td>{KIND[r.kind] || r.kind}{r.counterparty ? ` ${r.counterparty.name}` : ''}</td><td>{monthsLabel(r.months)}</td>
-              <td style={r.delta > 0 ? { color: 'var(--ok)' } : undefined}>{r.delta > 0 ? `+${r.delta}` : r.delta}</td><td>{r.balanceAfter}</td>
-              <td>{[r.unitPriceCents != null ? `${fmtMoney(r.unitPriceCents)} cada` : null, r.note].filter(Boolean).join(' · ') || '—'}</td></tr>
-          ))}
-        </TableCard>
-        <Pager meta={d.data?.ledger?.meta} onPage={setPage} />
-      </div>
-    </section>
-  );
-}
-
 export function Tutoriais() {
   const d = useLoad(() => api('/partner/help'));
   const rows = d.data?.data || d.data?.articles || [];
@@ -106,8 +78,3 @@ export function Faturamento() {
     </section>
   );
 }
-
-export const Soon = ({ title }) => (
-  <section className="page"><PageHead title={title} />
-    <div className="card"><Empty icon="hourglass" title="Em breve" text="Esta tela ainda não tem ligação com o backend." /></div></section>
-);

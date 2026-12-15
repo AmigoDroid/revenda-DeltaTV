@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#090e1b">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f6f7fa">
   <script>
 (function () {
   var root = document.documentElement;
   function saved() { try { return localStorage.getItem('deltatv-theme'); } catch (e) { return null; } }
-  var t = saved(); if (t !== 'light' && t !== 'dark') t = 'dark';
+  var t = saved(); if (t !== 'light' && t !== 'dark') t = 'light';
   root.dataset.theme = t;
   window.ppTheme = {
     get: function () { return root.dataset.theme; },
     set: function (v) { try { localStorage.setItem('deltatv-theme', v); } catch (e) {} root.dataset.theme = v;
-      var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = v === 'light' ? '#f3f5fa' : '#090e1b'; },
+      var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = v === 'light' ? '#f6f7fa' : '#0a0f1d'; },
   };
 })();
   </script>

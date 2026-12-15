@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { api, errMsg } from './lib/api.js';
-import { PLATFORM } from './lib/format.js';
+import { PLATFORM, copyText } from './lib/format.js';
 
 // ---------- Contexto de UI ----------
 const Ui = createContext(null);
@@ -109,14 +109,27 @@ export const PlatformName = ({ p }) => PLATFORM[p] || p || '—';
 // ---------- Blocos de página ----------
 export const PageHead = ({ title, children }) => <header className="page-head"><div><h1>{title}</h1></div>{children}</header>;
 
-export function Stat({ label, value, hint, tone = 'neutral', icon = 'activity', href, live }) {
-  const inner = (
-    <>
-      <b>{value}</b><span className={`stat-icon ${live ? 'is-live' : ''}`}><Icon name={icon} /></span>
-      <span className="stat-label">{label}</span>{hint ? <span className="stat-hint">{hint}</span> : null}
-    </>
+export function Stat({ label, value, hint, tone = 'neutral', href }) {
+  const inner = <><span className="stat-label">{label}</span><b>{value}</b><span className="stat-hint">{hint || ''}</span></>;
+  return href ? <a className={`stat tone-${tone}`} href={href}>{inner}</a> : <div className={`stat tone-${tone}`}>{inner}</div>;
+}
+export function CopyButton({ text, label = 'Copiar', aria, done = 'Copiado.', small = true, icon = true, className = '' }) {
+  const { toast } = useUi();
+  return (
+    <button type="button" className={`btn ${small ? 'small' : ''} ${icon && !label ? 'icon-only' : ''} ${className}`} aria-label={aria || label || 'Copiar'}
+      onClick={async () => { if (!text) return toast('Link ainda não configurado.', 'error'); const ok = await copyText(text); toast(ok ? done : 'Não foi possível copiar.', ok ? 'success' : 'error'); }}>
+      {icon && <Icon name="copy" className="icon--sm" />}{label}
+    </button>
   );
-  return href ? <a className={`stat tone-${tone}`} href={href}>{inner}</a> : <div className={`stat tone-${tone} is-static`}>{inner}</div>;
+}
+export function Tabs({ tabs, value, onChange }) {
+  return (
+    <div className="tabs" role="tablist">
+      {tabs.map(([k, label, count]) => (
+        <button key={k} type="button" role="tab" className="tab" aria-selected={value === k} onClick={() => onChange(k)}>{label}{count ? <span className="tab-count">{count}</span> : null}</button>
+      ))}
+    </div>
+  );
 }
 export const ListItem = ({ left, right }) => <div className="list-item"><div>{left}</div><div>{right}</div></div>;
 export const EmptyOk = ({ text }) => <div className="empty empty--compact"><span className="empty-icon"><Icon name="circle-check" className="icon--xl" /></span><p>{text}</p></div>;

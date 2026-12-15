@@ -1,26 +1,28 @@
-# DeltaTV · Portal do revendedor (v2) — React + Vite
+# DeltaTV · Portal do revendedor (v3) — React + Vite
 
-Front-end novo, em **React 18 + Vite**, com o layout do painel clone (menu lateral, topo com busca rápida, cartões de números,
-tabelas, gaveta, janelas, sino de avisos, tema claro/escuro) e a paleta do DeltaTV (azul `#668ffb`, fundo `#090e1b`).
-Nenhuma tela do painel antigo foi mantida; só os endpoints do backend foram reaproveitados.
+Mesmo layout e funções do painel branco (Play+): menu lateral, topo com **Licenças**, busca, aviso de teste, status do servidor,
+baixar app, tema e usuário; Painel com 6 números, **Plataformas** (com copiar link), **Pede ação** / **Atualizaram o app**,
+faixa de canais oficiais, **Planos**, **Comprar licenças (Pix)** e **Links úteis**. Tema claro por padrão, escuro no botão da lua.
 
 ## Rodar
     npm install
-    cp .env.example .env     # VITE_API_URL=https://sua-api
-    npm run dev              # desenvolvimento
-    npm run build            # gera dist/
+    npm run dev:mock     # dados de demonstração, sem backend (qualquer e-mail/senha entra)
+    cp .env.example .env # depois preencha VITE_API_URL
+    npm run dev          # com o backend de verdade
+    npm run build        # gera dist/
+
+## O que mudou em relação à v2
+- CSS: de 11 arquivos (12 mil linhas de remendos) para **2** (`tokens.css` + `app.css`). Cor da marca: só `--accent` em `tokens.css`.
+- Menu e topo novos (`Shell.jsx`); o botão "Ativar dispositivo" não sobrepõe mais o selo de licenças.
+- Telas novas: `Planos`, `Comprar` (substitui "Créditos"), `Links`. "Relatórios" saiu do menu (não existia no backend).
+- `src/config.js`: canais, plataformas e links de download (por `.env`). O backend pode assumir depois (`/partner/platforms`, `/partner/links`).
+- `src/lib/mock.js`: backend de demonstração com o mesmo contrato de `docs/API.md`.
+
+## Backend
+Veja **`docs/API.md`**: o que o front já usa e existia, o que é novo, e o que cada tela faz quando a rota ainda não existe.
+Rotas novas ausentes não quebram o painel: ele cai para as rotas antigas (Painel) ou mostra "ainda não configurado".
 
 ## Estrutura
-- `src/css/` — CSS do clone. `tokens.css` tem a paleta DeltaTV (escuro e claro).
-- `src/App.jsx` — sessão e rotas (`#/painel`, `#/clientes`...).  `src/Shell.jsx` — menu, topo, sino, busca rápida.
-- `src/ui.jsx` — avisos, janelas, gaveta, selos, tabela paginada (`ListPage`, `useList`, `useLoad`).
-- `src/pages/` — uma tela por arquivo, cada uma com o endpoint que usa.
-- `src/lib/api-client.js` — o mesmo cliente de login/refresh do painel antigo (`iptv-reseller-auth`).
-
-## Telas ligadas ao backend
-Painel, Dispositivos (bloquear/desbloquear/desvincular), Clientes (criar, editar, +1 mês, excluir), Minhas revendas, DNS (leitura),
-Créditos (estoque), Tutoriais, Faturamento (faturas), Configurações (trocar senha), Avisos, Ativar dispositivo (`/partner/stock/apply`), Busca rápida.
-
-## Sem função por enquanto
-Links úteis e Relatórios (sem rota no backend); compra de estoque por Pix, transferir licença, listas e DNS por TV, convites e preços da rede,
-Player Web, planos e aparência. As rotas de várias delas existem no painel antigo (`/partner/pix/*`, `/partner/licenses/*`, `/partner/mac/*`, `/partner/network/*`).
+- `src/Shell.jsx` — menu, topo, sino, busca, status, download.  `src/App.jsx` — sessão e rotas (`#/painel`, `#/comprar`...).
+- `src/ui.jsx` — avisos, janelas, gaveta, selos, tabela paginada, `Stat`, `Tabs`, `CopyButton`.
+- `src/pages/` — uma tela por arquivo.  `src/lib/api-client.js` — login e refresh de token (inalterado).

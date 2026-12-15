@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
-import { api, logout } from './lib/api.js';
-import { fmtDateTime } from './lib/format.js';
+import { PLATFORMS } from './config.js';
+import { api, apiOr, logout } from './lib/api.js';
+import { copyText, fmtAgo } from './lib/format.js';
 import { useUi } from './ui.jsx';
 import ActivateForm from './pages/ActivateForm.jsx';
 
 export const NAV = [
   ['painel', 'layout-dashboard', 'Painel'], ['dispositivos', 'monitor-smartphone', 'Dispositivos'], ['clientes', 'users', 'Clientes'],
-  ['revendedores', 'briefcase', 'Minhas revendas'], ['dns', 'server', 'DNS'], ['creditos', 'layers', 'Créditos'],
-  ['links', 'link', 'Links úteis'], ['tutoriais', 'list-video', 'Tutoriais'], ['relatorios', 'activity', 'Relatórios'], ['faturamento', 'wallet', 'Faturamento'],
+  ['revendedores', 'briefcase', 'Minhas revendas'], ['dns', 'server', 'DNS'], ['planos', 'tag', 'Planos'],
+  ['comprar', 'shopping-cart', 'Comprar licenças'], ['links', 'link', 'Links úteis'], ['tutoriais', 'list-video', 'Tutoriais'], ['faturamento', 'wallet', 'Faturamento'],
 ];
 
 const useOutside = (ref, onOut) => useEffect(() => {
@@ -16,26 +17,26 @@ const useOutside = (ref, onOut) => useEffect(() => {
   document.addEventListener('click', h); return () => document.removeEventListener('click', h);
 }, [ref, onOut]);
 
-function Bell({ forwardOpen }) {
+/** Sino de avisos (fica ao lado da logo, como no Play+). */
+function Bell() {
   const [rows, setRows] = useState(null);
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useOutside(ref, () => setOpen(false));
   const load = useCallback(() => api('/partner/notifications').then((r) => setRows(r.data || [])).catch(() => setRows([])), []);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { forwardOpen.current = () => setOpen(true); }, [forwardOpen]);
   const unread = (rows || []).filter((n) => !n.readAt).length;
   return (
-    <div className="bell-menu" ref={ref}>
-      <button className="btn ghost icon-only" type="button" aria-haspopup="true" aria-expanded={open} aria-label="Avisos" data-tip="Avisos" onClick={() => setOpen(!open)}>
-        <Icon name="bell" />{unread > 0 && <span className="nav-count bell-count">{unread}</span>}
+    <div className="bell-wrap" ref={ref}>
+      <button className="btn ghost icon-only bell-btn" type="button" aria-haspopup="true" aria-expanded={open} aria-label="Avisos" onClick={() => { setOpen(!open); if (!open) load(); }}>
+        <Icon name="bell" />{unread > 0 && <span className="bell-count">{unread}</span>}
       </button>
       {open && (
-        <div className="bell-pop" role="region" aria-label="Avisos">
-          <div className="bell-head"><b>Avisos</b>{unread > 0 && <button type="button" className="btn small ghost" onClick={async () => { await api('/partner/notifications/read-all', { method: 'POST' }).catch(() => {}); load(); }}>Marcar como lidos</button>}</div>
+        <div className="pop" role="region" aria-label="Avisos">
+          <div className="pop-head"><b>Avisos</b>{unread > 0 && <button type="button" className="btn small ghost" onClick={async () => { await api('/partner/notifications/read-all', { method: 'POST' }).catch(() => {}); load(); }}>Marcar como lidos</button>}</div>
           {rows?.length ? rows.slice(0, 12).map((n) => (
             <div key={n.id} className={`bell-item ${n.readAt ? '' : 'is-new'}`} onClick={async () => { if (!n.readAt) { await api(`/partner/notifications/${n.id}/read`, { method: 'POST' }).catch(() => {}); load(); } }}>
-              <b>{n.title || n.label || 'Aviso'}</b><p>{n.message}</p><small>{fmtDateTime(n.createdAt)}</small>
+              <b>{n.title || n.label || 'Aviso'}</b><p>{n.message}</p><small>{fmtAgo(n.createdAt)}</small>
             </div>)) : <p className="muted pad">Nenhum aviso por enquanto.</p>}
         </div>
       )}
@@ -43,86 +44,169 @@ function Bell({ forwardOpen }) {
   );
 }
 
+/** Busca rápida: clientes, dispositivos (MAC) e revendas. */
 function QuickSearch() {
   const [q, setQ] = useState('');
   const [items, setItems] = useState(null);
   const ref = useRef(null);
   useOutside(ref, () => setItems(null));
   useEffect(() => {
-    if (q.trim().length < 2) { setItems(null); return undefined; }
+    const term = q.trim();
+    if (term.length < 2) { setItems(null); return undefined; }
     const t = setTimeout(async () => {
-      const [c, d] = await Promise.all([api('/partner/clients', { query: { q: q.trim(), pageSize: 5 } }).catch(() => ({ data: [] })), api('/partner/devices', { query: { q: q.trim(), pageSize: 5 } }).catch(() => ({ data: [] }))]);
+      const [c, d, n] = await Promise.all([
+        api('/partner/clients', { query: { q: term, pageSize: 5 } }).catch(() => ({ data: [] })),
+        api('/partner/devices', { query: { q: term, pageSize: 5 } }).catch(() => ({ data: [] })),
+        api('/partner/network', { query: { q: term, pageSize: 50 } }).catch(() => ({ children: [] })),
+      ]);
       const cm = new Set((c.data || []).map((r) => r.mac));
-      setItems([...(c.data || []).map((r) => ({ t: r.name || 'Sem cadastro', s: r.mac, go: 'clientes' })), ...(d.data || []).filter((x) => !cm.has(x.mac)).map((r) => ({ t: r.mac, s: 'Dispositivo', go: 'dispositivos' }))]);
+      const low = term.toLowerCase();
+      setItems([
+        ...(c.data || []).map((r) => ({ k: `c${r.mac}`, t: r.name || 'Sem cadastro', s: r.mac, tag: 'Cliente', go: 'clientes' })),
+        ...(d.data || []).filter((x) => !cm.has(x.mac)).map((r) => ({ k: `d${r.mac}`, t: r.mac, s: 'Dispositivo', tag: 'MAC', go: 'dispositivos' })),
+        ...(n.children || []).filter((r) => `${r.name} ${r.email}`.toLowerCase().includes(low)).slice(0, 4).map((r) => ({ k: `r${r.id}`, t: r.name, s: r.email || '', tag: 'Revenda', go: 'revendedores' })),
+      ]);
     }, 250);
     return () => clearTimeout(t);
   }, [q]);
   return (
-    <div className="quick-search" role="search" ref={ref}>
-      <label className="control search"><Icon name="search" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar MAC ou cliente" aria-label="Busca rápida: MAC ou nome do cliente" autoComplete="off" spellCheck={false} /></label>
+    <div className="quick-search top-search" role="search" ref={ref}>
+      <label className="control search"><Icon name="search" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar MAC, cliente ou revenda" aria-label="Busca rápida" autoComplete="off" spellCheck={false} /></label>
       {items && (
-        <div className="qs-pop" role="listbox" aria-label="Resultados da busca">
-          {items.length ? items.map((i) => <button key={i.go + i.s} type="button" className="qs-item" onClick={() => { setItems(null); setQ(''); location.hash = `#/${i.go}`; }}><b>{i.t}</b><small>{i.s}</small></button>) : <p className="muted pad">Nada encontrado.</p>}
+        <div className="qs-pop" role="listbox">
+          {items.length ? items.map((i) => <button key={i.k} type="button" className="qs-item" onClick={() => { setItems(null); setQ(''); location.hash = `#/${i.go}`; }}><span><b>{i.t}</b><span className="qs-tag">{i.tag}</span></span><small>{i.s}</small></button>) : <p className="muted pad">Nada encontrado.</p>}
         </div>
       )}
     </div>
   );
 }
 
-export default function Shell({ me, page, children, onLoggedOut }) {
+/** Ícone de wifi: mostra se o servidor responde e em quanto tempo. */
+function StatusButton() {
+  const [st, setSt] = useState({ up: null, ms: null, at: null });
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useOutside(ref, () => setOpen(false));
+  const check = useCallback(async () => {
+    const t0 = performance.now();
+    try { await api('/partner/devices/presence'); setSt({ up: true, ms: Math.round(performance.now() - t0), at: new Date() }); }
+    catch (ex) { setSt({ up: !!ex?.status && ex.status < 500, ms: null, at: new Date() }); }
+  }, []);
+  useEffect(() => { check(); const t = setInterval(check, 60000); return () => clearInterval(t); }, [check]);
+  return (
+    <div className="pop-wrap top-hide-xs" ref={ref}>
+      <button type="button" className={`btn ghost icon-only status-dot ${st.up == null ? '' : st.up ? 'is-up' : 'is-down'}`} aria-label="Status do servidor" onClick={() => { setOpen(!open); if (!open) check(); }}>
+        <Icon name={st.up === false ? 'wifi-off' : 'wifi'} />
+      </button>
+      {open && (
+        <div className="pop">
+          <div className="pop-head"><div><b>{st.up == null ? 'Verificando…' : st.up ? 'Servidor online' : 'Servidor sem resposta'}</b><small>{st.ms != null ? `Resposta em ${st.ms} ms` : 'Tente de novo em instantes.'}{st.at ? ` · ${st.at.toLocaleTimeString('pt-BR')}` : ''}</small></div></div>
+          <button type="button" className="pop-link" onClick={check}><Icon name="refresh-cw" className="icon--sm" /><b>Verificar agora</b></button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Ícone de download: links do app por plataforma. */
+function DownloadMenu({ platforms }) {
+  const { toast } = useUi();
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useOutside(ref, () => setOpen(false));
+  const copy = async (p) => { if (!p.url) return toast('Link ainda não configurado.', 'error'); const ok = await copyText(p.url); toast(ok ? 'Link copiado.' : 'Não foi possível copiar.', ok ? 'success' : 'error'); };
+  return (
+    <div className="pop-wrap top-hide-xs" ref={ref}>
+      <button type="button" className="btn ghost icon-only" aria-label="Baixar o app" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="download" /></button>
+      {open && (
+        <div className="pop pop--wide">
+          <div className="pop-head"><div><b>Baixar o app</b><small>Abra o link ou copie para enviar ao cliente.</small></div></div>
+          {platforms.filter((p) => p.available).map((p) => (
+            <div key={p.id} className="net-row">
+              <span><b>{p.name}</b><small>{p.store}</small></span>
+              <span style={{ display: 'flex', gap: 4 }}>
+                <button type="button" className="btn small ghost icon-only" aria-label={`Copiar link ${p.name}`} onClick={() => copy(p)}><Icon name="copy" className="icon--sm" /></button>
+                {p.url && <a className="btn small ghost icon-only" href={p.url} target="_blank" rel="noopener noreferrer" aria-label={`Abrir ${p.name}`}><Icon name="external-link" className="icon--sm" /></a>}
+              </span>
+            </div>))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function Shell({ me, page, children, onLoggedOut, platforms = PLATFORMS, setPlatforms }) {
   const { openDrawer } = useUi();
   const [dark, setDark] = useState(window.ppTheme.get() === 'dark');
   const [menu, setMenu] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
   const [stock, setStock] = useState(null);
-  const userRef = useRef(null), bellOpen = useRef(() => {});
+  const userRef = useRef(null);
   useOutside(userRef, () => setUserOpen(false));
 
   const loadStock = useCallback(() => api('/partner/stock', { query: { page: 1, pageSize: 1 } }).then((s) => setStock((s.balances || []).reduce((n, b) => n + Number(b.quantity), 0))).catch(() => setStock(null)), []);
   useEffect(() => { loadStock(); window.addEventListener('data-changed', loadStock); return () => window.removeEventListener('data-changed', loadStock); }, [loadStock]);
+  // Plataformas vindas do backend (quando existir /partner/platforms) sobrescrevem as do config.js
+  useEffect(() => {
+    apiOr('/partner/platforms', {}, { data: [] }).then((r) => {
+      if (!r.data?.length || !setPlatforms) return;
+      const by = Object.fromEntries(r.data.map((x) => [x.id, x]));
+      setPlatforms(PLATFORMS.map((p) => ({ ...p, ...(by[p.id] || {}) })));
+    }).catch(() => {});
+  }, [setPlatforms]);
   useEffect(() => { document.body.dataset.page = page; setMenu(false); window.scrollTo({ top: 0 }); }, [page]);
-  useEffect(() => { document.body.classList.toggle('nav-open', menu); }, [menu]);
+  useEffect(() => { document.body.classList.toggle('nav-open', menu); return () => document.body.classList.remove('nav-open'); }, [menu]);
   useEffect(() => { const h = (e) => { if (e.key === 'Escape') { setMenu(false); setUserOpen(false); } }; document.addEventListener('keydown', h); return () => document.removeEventListener('keydown', h); }, []);
 
   const toggleTheme = () => { window.ppTheme.set(dark ? 'light' : 'dark'); setDark(!dark); };
   const activate = () => { setMenu(false); openDrawer({ kicker: 'Ativar dispositivo', title: 'Ativar TV com licença', meta: 'Informe o MAC que aparece na TV e escolha a duração.', body: ({ close }) => <ActivateForm close={close} /> }); };
   const name = me.name || me.email || '';
-  const link = (k, icon, label) => <a key={k} href={`#/${k}`} data-nav={k} className={page === k ? 'active' : undefined} aria-current={page === k ? 'page' : undefined}><Icon name={icon} />{label}</a>;
+  const trialLeft = me.trialEndsAt ? Math.ceil((new Date(me.trialEndsAt).getTime() - Date.now()) / 86400000) : null;
 
   return (
     <div className="shell">
+      <aside className="side" id="sidebar" aria-label="Menu principal">
+        <div className="side-brand">
+          <a className="side-logo" href="#/painel" aria-label="Painel"><img src="/brand.svg" alt="" />DeltaTV</a>
+          <Bell />
+        </div>
+        <nav className="side-nav">
+          {NAV.map(([k, icon, label]) => <a key={k} href={`#/${k}`} className={page === k ? 'active' : undefined} aria-current={page === k ? 'page' : undefined}><Icon name={icon} />{label}</a>)}
+        </nav>
+        <div className="side-foot">
+          <button className="btn primary" type="button" onClick={activate}><Icon name="plus" />Ativar dispositivo</button>
+          <a className={`btn ghost side-settings ${page === 'conta' ? 'active' : ''}`} href="#/conta"><Icon name="settings" />Configurações</a>
+        </div>
+      </aside>
+      <div className="nav-backdrop" hidden={!menu} onClick={() => setMenu(false)} />
+
       <div className="main">
         <header className="topbar">
-          <div className="top-brand">
-            <a className="top-logo" href="#/painel" aria-label="Painel"><img src="/brand.svg" alt="" /><b>DeltaTV</b></a>
-            <Bell forwardOpen={bellOpen} />
-          </div>
-          <nav className="top-nav" id="sidebar" aria-label="Menu principal">
-            {NAV.map(([k, i, l]) => link(k, i, l))}
-            <a href="#/conta" data-nav="conta" className={`nav-settings ${page === 'conta' ? 'active' : ''}`}><Icon name="settings" />Configurações</a>
-            <button type="button" className="nav-phone" onClick={() => { setMenu(false); bellOpen.current(); }}><Icon name="bell" />Avisos</button>
-            <button type="button" className="nav-phone" onClick={toggleTheme}><Icon name={dark ? 'sun' : 'moon'} /><span>{dark ? 'Tema claro' : 'Tema escuro'}</span></button>
-          </nav>
-          <div className="top-actions">
-            <button className="btn primary" type="button" onClick={activate}><Icon name="plus" /><span className="btn-label">Ativar dispositivo</span></button>
-            <a className={`btn ghost side-settings ${page === 'conta' ? 'active' : ''}`} href="#/conta" data-nav="conta"><Icon name="settings" />Configurações</a>
-            {stock != null && <a className="plan-pill top-credits" href="#/creditos"><Icon name="layers" className="icon--sm" /><span><span className="top-credits-label">Licenças: </span>{stock}</span></a>}
-            <button className="btn ghost icon-only" type="button" aria-label="Trocar tema" onClick={toggleTheme}><Icon name={dark ? 'sun' : 'moon'} /></button>
-            <div className="user-menu" ref={userRef}>
-              <button className="user-chip" type="button" aria-haspopup="true" aria-expanded={userOpen} onClick={() => setUserOpen(!userOpen)}>
-                <i>{name.trim().charAt(0).toUpperCase() || '?'}</i><span className="chip-name">{name}</span><Icon name="chevron-down" className="icon--sm" /></button>
-              {userOpen && (
-                <div className="user-pop">
-                  <div className="user-pop-head"><b>{name}</b><small>{me.kind === 'reseller' || me.kind === 'both' ? 'Revenda' : 'Parceiro'}</small></div>
-                  <a className="user-pop-link" href="#/conta" onClick={() => setUserOpen(false)}><Icon name="settings" className="icon--sm" />Configurações</a>
-                  <button className="user-pop-link" type="button" onClick={async () => { try { await logout(); } catch {} onLoggedOut(); }}><Icon name="log-out" className="icon--sm" />Sair</button>
-                </div>)}
-            </div>
+          <div className="top-left">
             <button className="btn ghost icon-only nav-toggle" type="button" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="menu" className="icon--lg" /></button>
+            {stock != null && <a className="pill pill--credits" href="#/comprar" aria-label={`Licenças em estoque: ${stock}`}><Icon name="layers" className="icon--sm" /><span><span className="pill-label">Licenças: </span>{stock}</span></a>}
           </div>
           <QuickSearch />
+          <div className="top-actions">
+            {trialLeft != null && trialLeft >= 0 && <a className={`pill pill--trial ${trialLeft > 3 ? 'is-ok' : ''}`} href="#/conta"><Icon name="calendar" className="icon--sm" />Teste: vence em {trialLeft} {trialLeft === 1 ? 'dia' : 'dias'}</a>}
+            <StatusButton />
+            <DownloadMenu platforms={platforms} />
+            <button className="btn ghost icon-only" type="button" aria-label="Trocar tema" onClick={toggleTheme}><Icon name={dark ? 'sun' : 'moon'} /></button>
+            <div className="pop-wrap" ref={userRef}>
+              <button className="user-chip" type="button" aria-haspopup="true" aria-expanded={userOpen} onClick={() => setUserOpen(!userOpen)}>
+                <i>{name.trim().charAt(0).toUpperCase() || '?'}</i><span className="chip-name">{name}</span><Icon name="chevron-down" className="icon--sm" />
+              </button>
+              {userOpen && (
+                <div className="pop">
+                  <div className="pop-head"><div><b>{name}</b><small>{me.email}</small></div></div>
+                  <a className="pop-link" href="#/conta" onClick={() => setUserOpen(false)}><Icon name="settings" className="icon--sm" /><b>Configurações</b></a>
+                  <a className="pop-link" href="#/faturamento" onClick={() => setUserOpen(false)}><Icon name="wallet" className="icon--sm" /><b>Faturamento</b></a>
+                  <div className="pop-sep" />
+                  <button className="pop-link" type="button" onClick={async () => { try { await logout(); } catch {} onLoggedOut(); }}><Icon name="log-out" className="icon--sm" /><b>Sair</b></button>
+                </div>)}
+            </div>
+          </div>
         </header>
-        <div className="nav-backdrop" hidden={!menu} onClick={() => setMenu(false)} />
         <main className="content">{children}</main>
       </div>
     </div>
