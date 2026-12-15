@@ -1,0 +1,3737 @@
+/* Play+ · Painel — o que é próprio de cada página.
+   Ordem: entrada (login) · Painel de Controle · Dispositivos e Clientes · DNS · Aparência do app · Configurações · assistente "Ativar dispositivo". */
+
+/* ==========================================================================
+   Entrada: login, esqueci minha senha e criar senha nova
+   ========================================================================== */
+
+.login {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: radial-gradient(640px 360px at 50% -60px, color-mix(in srgb, var(--accent) 13%, transparent), transparent 72%);
+}
+
+.login-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  min-width: 0;
+  padding: 24px 16px;
+}
+
+/* Palco da entrada: aparece só em telas largas (ver o fim deste bloco). */
+.login-stage {
+  display: none;
+}
+
+/* Texto para o cliente (Configurações): variáveis clicáveis e prévia */
+.msg-vars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.msg-vars .chip {
+  font-family: var(--font-mono);
+  font-size: var(--fs-caption);
+}
+
+.msg-actions {
+  display: flex;
+  margin-top: 6px;
+}
+
+.msg-preview {
+  margin: 4px 0 0;
+  padding: 12px 14px;
+  font: inherit;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--text-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--field);
+  border: 1px dashed var(--line-2);
+  border-radius: var(--r-md);
+}
+
+/* Revendas em árvore: cada nível recua e ganha um fio na lateral */
+#resellers .cell-person b {
+  white-space: nowrap;
+}
+
+.cell-person.in-tree {
+  margin-left: calc(var(--depth, 0) * 22px);
+}
+
+/* Sub-revendas abertas (pedido do dono, 09/11/2026): a mãe aberta e as filhas formam um bloco só, com um tom leve da cor de
+   destaque (mais forte a cada nível) e a barra à esquerda ligando a mãe às filhas. A última filha fecha o bloco.
+   Usa o --row-tint da tabela, então a coluna de ações (fixa ao rolar) acompanha o mesmo tom. */
+#resellers tr.tree-open {
+  --row-tint: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+
+#resellers tr.tree-sub {
+  --row-tint: color-mix(in srgb, var(--accent) calc(3% + var(--depth, 1) * 3%), transparent);
+}
+
+#resellers tr.tree-open:hover,
+#resellers tr.tree-sub:hover {
+  --row-tint: color-mix(in srgb, var(--accent) calc(6% + var(--depth, 0) * 3%), transparent);
+}
+
+#resellers tr.tree-open > td:first-child,
+#resellers tr.tree-sub > td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent-line);
+}
+
+#resellers tr.tree-open > td,
+#resellers tr.tree-sub:not(.tree-last) > td {
+  border-bottom-color: transparent;
+}
+
+#resellers tr.tree-last > td {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line-2);
+}
+
+#resellers tr.tree-sub .avatar {
+  width: 22px;
+  height: 22px;
+  font-size: var(--fs-micro);
+}
+
+/* No celular cada revenda é um cartão: a filha fica um pouco recuada, com o mesmo tom e a barra à esquerda */
+@media (max-width: 760px) {
+  #resellers tr.tree-open,
+  #resellers tr.tree-sub {
+    background: linear-gradient(var(--row-tint), var(--row-tint)), var(--glass);
+    border-left: 3px solid var(--accent-line);
+  }
+
+  #resellers tr.tree-sub {
+    margin-left: calc(var(--depth, 1) * 12px);
+  }
+
+  #resellers tr.tree-open > td:first-child,
+  #resellers tr.tree-sub > td:first-child {
+    box-shadow: none;
+  }
+
+  #resellers tr.tree-open > td:not(:last-child),
+  #resellers tr.tree-sub > td:not(:last-child) {
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  #resellers tr.tree-last > td:last-child {
+    padding-bottom: 9px;
+    border-bottom: 0;
+  }
+
+  .cell-person.in-tree {
+    margin-left: 0;
+  }
+}
+
+/* A logo cai e quica, como na abertura do app. */
+#login-form .brand img,
+.stage-logo img {
+  transform-origin: 50% 100%;
+  animation: logo-drop 1.4s linear both;
+}
+
+@keyframes logo-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-150%) rotate(-12deg);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.5);
+  }
+  12% {
+    opacity: 1;
+  }
+  42% {
+    transform: translateY(0) rotate(0) scale(1.12, 0.86);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  }
+  58% {
+    transform: translateY(-22%) scale(1, 1);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+  }
+  74% {
+    transform: translateY(0) scale(1.05, 0.95);
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+  }
+  84% {
+    transform: translateY(-6%) scale(1, 1);
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4);
+  }
+  93%,
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1, 1);
+  }
+}
+
+@keyframes logo-ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  8% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+/* Aviso de Caps Lock, embaixo do campo de senha */
+.caps-hint {
+  margin-top: -8px;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  color: var(--warn);
+}
+
+@media (min-width: 980px) {
+  .login {
+    grid-template-columns: minmax(0, 1.08fr) minmax(440px, 0.92fr);
+    background: none;
+  }
+
+  .login-side {
+    background: radial-gradient(520px 320px at 50% -80px, color-mix(in srgb, var(--accent) 10%, transparent), transparent 72%);
+  }
+
+  /* A marca já está no palco */
+  .login-card .brand {
+    display: none;
+  }
+
+  .login-stage {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 20px;
+    overflow: hidden;
+    padding: 56px clamp(40px, 6vw, 104px) 84px;
+    background: #07080b;
+    border-right: 1px solid var(--line);
+  }
+
+  /* Luz do palco: duas manchas na cor da marca, que se movem devagar */
+  .login-stage::before,
+  .login-stage::after {
+    position: absolute;
+    z-index: -1;
+    width: 640px;
+    height: 640px;
+    content: '';
+    background: var(--accent);
+    border-radius: 50%;
+    filter: blur(96px);
+    opacity: 0.42;
+    animation: stage-drift 24s ease-in-out infinite alternate;
+  }
+
+  .login-stage::before {
+    bottom: -360px;
+    left: -240px;
+  }
+
+  .login-stage::after {
+    top: -420px;
+    right: -300px;
+    opacity: 0.2;
+    animation-duration: 31s;
+    animation-direction: alternate-reverse;
+  }
+}
+
+@keyframes stage-drift {
+  to {
+    transform: translate3d(110px, -70px, 0) scale(1.14);
+  }
+}
+
+.stage-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 30px;
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.03em;
+}
+
+.stage-logo {
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 72px;
+}
+
+.stage-logo img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 26px color-mix(in srgb, var(--accent) 44%, transparent));
+}
+
+.stage-logo i {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  opacity: 0;
+  animation: logo-ring 0.9s ease-out 0.6s both;
+}
+
+.stage-title {
+  max-width: 13em;
+  margin-top: 14px;
+  font-size: clamp(32px, 3.4vw, 50px);
+  font-weight: var(--fw-bold);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.stage-lead {
+  max-width: 30em;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+
+.stage-demo {
+  display: grid;
+  gap: 8px;
+  max-width: 520px;
+  margin-top: 14px;
+}
+
+.stage-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 13px 16px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  backdrop-filter: blur(14px);
+}
+
+.stage-code {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.stage-sub,
+.stage-sub small {
+  overflow: hidden;
+  font-size: var(--fs-small);
+  color: var(--text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage-b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: var(--fw-semi);
+  border: 1px solid;
+  border-radius: var(--r-pill);
+}
+
+.stage-b::before {
+  width: 6px;
+  height: 6px;
+  content: '';
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.stage-b.is-ok {
+  color: var(--ok);
+  background: var(--ok-soft);
+  border-color: var(--ok-line);
+}
+
+.stage-b.is-wait {
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-color: var(--warn-line);
+}
+
+/* A primeira linha mostra uma ativação acontecendo: o selo e o texto trocam, e a linha acende. */
+.stage-swap {
+  display: grid;
+  min-width: 0;
+}
+
+.stage-swap > * {
+  grid-area: 1 / 1;
+}
+
+.stage-swap > .stage-b {
+  justify-self: end;
+}
+
+.stage-swap > :first-child {
+  animation: stage-out 7s infinite;
+}
+
+.stage-swap > :last-child {
+  animation: stage-in 7s infinite;
+}
+
+.stage-row.is-go::after {
+  position: absolute;
+  inset: -1px;
+  content: '';
+  border: 1.5px solid var(--ok);
+  border-radius: inherit;
+  box-shadow: 0 0 28px color-mix(in srgb, var(--ok) 30%, transparent);
+  opacity: 0;
+  animation: stage-flash 7s infinite;
+}
+
+@keyframes stage-out {
+  0%,
+  40% {
+    opacity: 1;
+  }
+  46%,
+  94% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes stage-in {
+  0%,
+  42% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  49%,
+  92% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes stage-flash {
+  0%,
+  41% {
+    opacity: 0;
+  }
+  47% {
+    opacity: 1;
+  }
+  68%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Tira de película no pé do palco */
+.stage-strip {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 28px;
+  background: rgba(0, 0, 0, 0.4) repeat-x 0 50% / 44px 28px
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='28'%3E%3Crect x='10' y='7' width='24' height='14' rx='4' fill='%23fff' fill-opacity='.1'/%3E%3C/svg%3E");
+  border-top: 1px solid var(--line);
+}
+
+.login-card {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  max-width: 404px;
+  padding: 30px 28px 24px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0) 46%),
+    var(--glass-strong);
+  border-color: var(--line-2);
+  border-radius: var(--r-2xl);
+  box-shadow: var(--shadow-3);
+  backdrop-filter: blur(20px);
+  animation: rise-in var(--t-slow) var(--ease);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 20px;
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.02em;
+}
+
+.brand img {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 18px color-mix(in srgb, var(--accent) 36%, transparent));
+}
+
+.login-head h1 {
+  font-size: 22px;
+}
+
+.login-head p {
+  margin-top: 6px;
+  font-size: 13.5px;
+  color: var(--text-3);
+}
+
+.login-card .btn.primary {
+  width: 100%;
+  height: 42px;
+  margin-top: 2px;
+  font-size: 14px;
+}
+
+.link-muted {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: var(--fs-small);
+  color: var(--text-3);
+  text-decoration: none;
+  border-radius: var(--r-xs);
+  transition: color var(--t-fast) var(--ease);
+}
+
+.link-muted:hover {
+  color: var(--accent-text);
+}
+
+/* "Não sou um robô" (Google reCAPTCHA; js/recaptcha.js), na entrada, no "Esqueci a senha" e no teste de Configurações.
+   A caixa do Google tem 304 x 78 px fixos: em espaço menor o JS calcula --rc-scale e ela encolhe. */
+.recaptcha-box {
+  min-width: 0; /* na grade do cartão, não deixa os 304 px esticarem o cartão: a caixa encolhe */
+  height: var(--rc-h, 78px);
+  /* Centralizada no cartão (pedido do dono, 05/11/2026). */
+  display: flex;
+  justify-content: center;
+}
+
+.recaptcha-holder {
+  width: 304px;
+  flex: none;
+  transform: scale(var(--rc-scale, 1));
+  transform-origin: 50% 0;
+}
+
+/* Campo do código de 6 dígitos (entrada e Configurações) */
+.code-input {
+  font-variant-numeric: tabular-nums;
+  font-size: 20px;
+  letter-spacing: 0.35em;
+}
+
+.link-muted[aria-disabled='true'] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.login-foot {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* ==========================================================================
+   Painel de Controle
+   ========================================================================== */
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: var(--s-5);
+}
+
+/* Plataformas: cartões na horizontal, com a logo numa faixa clara em cima (formato escolhido pelo dono). */
+.plat-group {
+  margin: 2px 0 10px;
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-semi);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.platforms {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+/* Telas de computador: as plataformas disponíveis fecham em linhas inteiras (3 por linha; 6 nas telas largas) */
+@media (min-width: 1081px) {
+  .platforms {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1400px) {
+  .platforms {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.platforms:last-child {
+  margin-bottom: 0;
+}
+
+.plat {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 150px;
+  padding: 12px;
+  background: var(--fill-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  transition:
+    border-color var(--t-fast) var(--ease),
+    box-shadow var(--t-base) var(--ease),
+    transform var(--t-base) var(--ease);
+}
+
+.plat:hover {
+  border-color: var(--line-2);
+  box-shadow: var(--shadow-hover);
+  transform: translateY(-2px);
+}
+
+/* A faixa reserva a parte de cima para o selo; a logo fica centralizada embaixo dele, sem encostar. */
+.plat-logo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 84px;
+  margin-bottom: 10px;
+  padding: 28px 16px 10px;
+  background: linear-gradient(180deg, #f4f5f8, #e4e7ed);
+  border-radius: var(--r-md);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+.plat-logo img {
+  max-width: min(82%, 170px);
+  max-height: 42px;
+  object-fit: contain;
+}
+
+/* Selo sobre a faixa clara: cores próprias para manter o contraste */
+.plat-logo .badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  height: 20px;
+  padding: 0 8px;
+  font-size: 11px;
+  color: #0b6b3c;
+  background: #dcf5e7;
+  border-color: transparent;
+}
+
+.plat > b {
+  font-size: 14.5px;
+}
+
+.plat > small {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+}
+
+.plat-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: calc(var(--control-h-sm) + 12px);
+  margin-top: auto;
+  align-self: flex-start;
+  padding-top: 12px;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.plat-foot b {
+  font-size: 18px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.plat-count {
+  white-space: nowrap;
+}
+
+/* Cartão estreito: o botão "Copiar link" fica só com o ícone (a dica continua ao passar o mouse) */
+@container (max-width: 215px) {
+  .plat-copy-label {
+    display: none;
+  }
+
+  .plat-foot .btn {
+    width: var(--control-h-sm);
+    padding: 0;
+  }
+}
+
+.plat.soon {
+  min-height: 0;
+  background: transparent;
+  border-style: dashed;
+  opacity: 0.66;
+}
+
+.plat.soon:hover {
+  border-color: var(--line);
+  box-shadow: none;
+  transform: none;
+}
+
+.plat.soon .plat-logo img {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.plat.soon .plat-logo .badge {
+  color: #4d505a;
+  background: #dfe1e7;
+}
+
+.plat.is-skeleton,
+.plat.is-skeleton:hover {
+  box-shadow: none;
+  transform: none;
+}
+
+/* Pinguim do Linux e maçã do iPhone: desenhos altos, ganham um pouco mais de altura que as logos largas */
+.plat-logo--tall img {
+  max-height: 48px;
+}
+
+/* Samsung e LG lado a lado, seta para baixo e o selo "Media Station X", na mesma faixa de 84 px dos outros blocos.
+   A faixa é clara nos dois temas, como as logos; por isso as cores fixas escuras, iguais às dos selos (.plat-logo .badge). */
+.plat-logo--msx {
+  grid-auto-rows: min-content;
+  align-content: center;
+  gap: 2px;
+  padding: 26px 8px 6px;
+}
+
+.msx-logos {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Três logos (Samsung, LG e Titan OS, 14/11/2026): ocupam a largura do cartão e o espaço entre elas é proporcional. */
+  width: 100%;
+  gap: 3%;
+}
+
+.msx-logos img {
+  max-width: none;
+  height: auto;
+  object-fit: contain;
+}
+
+/* As três logos (Samsung, LG e Titan OS, 14/11/2026) medem por porcentagem da largura do cartão, não em pixels:
+   com largura fixa a terceira ficava cortada nos cartões mais estreitos. As alturas acompanham e ficam parecidas. */
+.msx-logos img[alt='Samsung'] {
+  width: 38%;
+  max-width: 78px;
+}
+
+.msx-logos img[alt='LG'] {
+  width: 19%;
+  max-width: 40px;
+}
+
+.msx-logos img[alt='Titan OS'] {
+  width: 33%;
+  max-width: 68px;
+}
+
+.msx-arrow {
+  display: grid;
+  place-items: center;
+  color: #4d505a;
+}
+
+.msx-arrow .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.msx-pill {
+  padding: 1px 10px;
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-semi);
+  color: #f4f5f8;
+  background: #1b1d23;
+  border-radius: 999px;
+}
+
+/* Painel de Controle: plataformas e versões lado a lado nas telas largas */
+.dash-grid--wide {
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  align-items: start;
+}
+
+/* Dentro da coluna das plataformas os cartões ficam em 3 por linha, mesmo nas telas largas */
+.dash-grid--wide .platforms {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+}
+
+a.plat-count {
+  padding: 2px 6px;
+  margin: -2px -6px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--r-sm);
+  transition: background var(--t-fast) var(--ease);
+}
+
+a.plat-count:hover {
+  background: var(--fill-2);
+}
+
+/* Versões do app: uma linha por versão, com a barra do peso de cada uma (--share de 0 a 1) */
+.versions {
+  display: grid;
+  gap: 14px;
+}
+
+.ver-old {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ver-old:hover {
+  border-color: var(--warn);
+}
+
+.ver-group {
+  display: grid;
+  gap: 2px;
+}
+
+.ver-plat {
+  margin-bottom: 4px;
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-semi);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.ver-row {
+  display: grid;
+  grid-template-columns: minmax(92px, auto) minmax(40px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding: 2px 8px;
+  margin: 0 -8px;
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: var(--r-sm);
+  transition: background var(--t-fast) var(--ease);
+}
+
+.ver-row:hover {
+  background: var(--fill-2);
+}
+
+.ver-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.ver-bar {
+  height: 6px;
+  overflow: hidden;
+  background: var(--fill-2);
+  border-radius: var(--r-pill);
+}
+
+.ver-bar i {
+  display: block;
+  width: calc(var(--share, 0) * 100%);
+  min-width: 3px;
+  height: 100%;
+  background: var(--ok);
+  border-radius: var(--r-pill);
+}
+
+.ver-row.is-old .ver-bar i {
+  background: var(--warn);
+}
+
+/* ==========================================================================
+   Dispositivos e Clientes (filtros e tabelas ficam em components.css)
+   ========================================================================== */
+
+/* Caixa de entrada resumida no topo de Dispositivos: uma faixa baixa, para a lista continuar à vista */
+.inbox--strip {
+  display: block;
+}
+
+.inbox-bar {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-1);
+}
+
+.inbox-bar-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.inbox-bar-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.inbox-bar-head .inbox-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.inbox-bar-head .link-muted {
+  margin-left: auto;
+}
+
+.inbox-bar-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 8px;
+}
+
+.inbox-bar .dev-line {
+  min-height: 48px;
+  padding: 6px 8px 6px 10px;
+}
+
+.inbox-bar .dev-line small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inbox-bar .dev-line .icon-tile {
+  display: none;
+}
+
+.table--devices td.code {
+  font-size: 13.5px;
+}
+
+/* Modelo com o selo "Antiga" ao lado (a versão só aparece quando está atrasada) */
+.cell-device-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cell-device-line .badge {
+  flex: none;
+}
+
+/* Gaveta do aparelho: nome da lista acima da validade; "Mais detalhes" recolhido; anotações dentro do bloco Lista */
+.dev-list-name {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.dev-more-details > .kv {
+  margin-top: 10px;
+}
+
+.dev-note-form {
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.table--devices .cell-clip {
+  max-width: 170px;
+}
+
+/* Código do aparelho com o botão de copiar colado nele (09/11/2026), em todo o painel (copyCodeHtml em core.js).
+   O botão fica do tamanho do ícone e a margem negativa impede que ele aumente a altura da linha; a área de toque
+   continua maior pelo ::before do .btn.small. */
+.code-copy,
+.secret-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.code-copy .btn.icon-only,
+.secret-inline .btn.icon-only {
+  width: auto;
+  height: auto;
+  min-height: 0;
+  padding: 3px;
+  margin-block: -3px;
+  font-family: inherit;
+  letter-spacing: normal;
+  color: var(--text-3);
+}
+
+.code-copy .btn.icon-only:hover,
+.code-copy .btn.icon-only:focus-visible,
+.secret-inline .btn.icon-only:hover,
+.secret-inline .btn.icon-only:focus-visible {
+  color: var(--text);
+}
+
+/* Dados da lista ocultos até clicar no olho (secretHtml em core.js, 09/11/2026) */
+.secret-mask {
+  color: var(--text-3);
+  font-style: italic;
+}
+
+/* O IP oculto não usa itálico (os pontos ficam alinhados como o número) */
+.secret-inline .secret-mask {
+  font-style: normal;
+}
+
+/* Colunas juntas à esquerda e o espaço que sobra fica entre o IP e os botões (pedido do dono, 09/11/2026): cada coluna
+   ocupa só o que precisa e a coluna dos botões fica com o resto. Só em tela larga (no celular a tabela vira cartão). */
+@media (min-width: 761px) {
+  .table--devices th:not(.actions),
+  .table--devices td:not(.actions) {
+    width: 1%;
+    padding-left: 38px;
+    padding-right: 38px;
+  }
+
+  .table--devices td:not(.actions) {
+    white-space: nowrap;
+  }
+
+  /* O nome do aparelho precisa de espaço para ler (o corte com "..." fica só para nomes bem compridos). A largura
+     mínima vai no bloco de dentro: em célula de tabela o navegador ignora min-width. */
+  .table--devices td[data-label="Aparelho"] .cell-device {
+    min-width: 260px;
+  }
+
+  .table--devices td[data-label="Aparelho"] .cell-clip {
+    max-width: 220px;
+  }
+
+  .table--devices th.actions,
+  .table--devices td.actions {
+    width: auto;
+  }
+}
+
+/* Cabeçalho de duas palavras pode quebrar em duas linhas ("Último acesso") */
+.table th.th--wrap {
+  white-space: normal;
+}
+
+.th--wrap .th-sort {
+  max-width: 84px;
+  line-height: 1.25;
+  text-align: left;
+}
+
+/* Clientes: em telas mais estreitas o login vai para baixo do nome (uma coluna a menos) */
+.narrow-only {
+  display: none;
+}
+
+.table--customers .cell-person b,
+.table--customers .cell-one-line {
+  display: block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 1500px) {
+  .table--customers .col-login {
+    display: none;
+  }
+
+  .table--customers .narrow-only {
+    display: block;
+  }
+}
+
+/* ==========================================================================
+   DNS
+   ========================================================================== */
+
+.dns-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: end;
+  gap: 14px;
+}
+
+.dns-form .card-head,
+.dns-form .row,
+.dns-form .error {
+  grid-column: 1 / -1;
+}
+
+.dns-form .card-head {
+  margin-bottom: 0;
+}
+
+/* Campos do DNS (js/dns-form.js): na página entram direto na grade do formulário; na janela "Novo DNS", um embaixo do outro */
+.dns-fields {
+  display: contents;
+}
+
+/* Chave "Buscar episódios pelo nosso servidor" (14/11/2026): linha inteira do formulário, como os alternativos */
+.dns-form .switch-row,
+.dns-modal-fields .switch-row {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: 760px;
+}
+
+/* Na página DNS (computador): a chave vai para a coluna da direita, ao lado de "Nome que o cliente vê", no espaço que
+   sobrava embaixo do Endereço (pedido do dono, 16/11/2026). No celular a grade tem uma coluna e ela volta para baixo. */
+@media (min-width: 761px) {
+  #dns-form .switch-row {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: start;
+    max-width: none;
+  }
+}
+
+/* Janela do link M3U com endereço novo (assistente): o endereço quebra em qualquer ponto no celular */
+.dns-link-url {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* DNS alternativos (12/12/2026, pedido do dono: simples e objetivo): sem quadro nem texto; só o link "+ DNS alternativo"
+   embaixo do Endereço DNS e, para cada um, um campo com o X para tirar. A explicação fica na dica do link. */
+.dns-alts {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.dns-alt-list {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dns-alt-list:empty {
+  display: none;
+}
+
+.dns-alt-list li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dns-alt-list input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dns-alt-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+
+/* Na tabela: coluna "DNS alternativos" (a quantidade abre a lista, na ordem em que o app tenta).
+   O número começa na mesma posição do título da coluna (sem recuo à esquerda); a setinha vem depois dele. */
+.dns-alt-details > summary {
+  margin: -6px 0;
+  padding-left: 0;
+  font-size: inherit;
+}
+
+/* Coluna "Listas": o número abre quem usa o DNS; alinhado ao título como os outros números */
+.dns-count {
+  margin: -4px 0;
+  padding-left: 0;
+  padding-right: 0;
+  font-size: inherit;
+}
+
+/* Tabela da janela "Quem usa o DNS": cabe na janela (sem a largura mínima das tabelas de página), textos longos
+   quebram e Aparelhos/Situação ficam sempre inteiros. No celular vira cartões como as outras tabelas. */
+.table.dns-usage {
+  min-width: 0;
+}
+
+.dns-usage td {
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 761px) {
+  .dns-usage td[data-label='Aparelhos'],
+  .dns-usage td[data-label='Situação'] {
+    width: 1%;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+}
+
+/* Riscos na caixa "Migrar DNS" */
+.dns-risks {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.dns-alt-urls {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+/* Abas da tela DNS (03/12/2026): cada aba mantém o espaçamento da página */
+.dns-tab {
+  display: grid;
+  gap: var(--s-5);
+  min-width: 0;
+}
+
+/* "DNS antigos": botão só-texto (.link-btn) embaixo da tabela; a setinha gira quando abre, como os <details> */
+.dns-archived {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.dns-archived-toggle .icon {
+  transition: transform var(--t-fast) var(--ease);
+}
+
+.dns-archived-toggle.is-open .icon {
+  transform: rotate(90deg);
+}
+
+/* Código do provedor com os botões de copiar e de editar, na mesma linha */
+.dns-code {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Edição do DNS em linha (09/11/2026): a linha do DNS abre e o formulário aparece logo abaixo dela, na largura da tabela.
+   Os campos usam a mesma grade do "Novo DNS" do topo; o código do provedor vem por último, com o aviso de troca. */
+#dns-list .dns-row {
+  cursor: pointer;
+}
+
+/* DNS aberto em destaque (12/12/2026, pedido do dono): a linha e a edição embaixo dela ficam com um fundo azul bem
+   leve e uma barra azul à esquerda, como um bloco só. Azul de "selecionado": o vermelho dava a ideia de problema. */
+#dns-list .dns-row.is-editing > td {
+  background: var(--info-soft);
+  border-bottom-color: transparent;
+}
+
+#dns-list .dns-row.is-editing > td:first-child {
+  box-shadow: inset 3px 0 0 var(--info);
+}
+
+#dns-list .dns-edit-row > td {
+  padding: var(--s-4);
+  background: color-mix(in srgb, var(--info-soft) 50%, var(--fill-2));
+  box-shadow: inset 3px 0 0 var(--info);
+  cursor: default;
+}
+
+/* Cadastro e edição do DNS com o mesmo desenho (12/12/2026, pedido do dono). Em cima, três colunas: Nome interno,
+   Endereço DNS e Nome que o cliente vê. Embaixo: o Código do provedor (embaixo do nome) e os DNS alternativos (embaixo
+   do Endereço DNS). No celular, uma coluna só, na ordem do formulário. */
+@media (min-width: 761px) {
+  #dns-form,
+  .dns-form--inline {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+  #dns-form .dns-code-edit,
+  .dns-form--inline .dns-code-edit {
+    grid-column: 1;
+    grid-row: 4;
+  }
+  #dns-form .dns-alts,
+  .dns-form--inline .dns-alts {
+    grid-column: 2;
+    grid-row: 4;
+  }
+  .dns-form--inline .dns-code-edit,
+  .dns-form--inline .dns-alts {
+    grid-row: 3;
+  }
+}
+
+@media (max-width: 760px) {
+  #dns-form,
+  .dns-form--inline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* "Código do provedor" com a mesma cara dos outros campos (rótulo pequeno) e o botão de gerar ao lado do campo. */
+#dns-form .dns-code-edit,
+.dns-form--inline .dns-code-edit {
+  gap: 6px;
+}
+#dns-form .dns-code-edit legend,
+.dns-form--inline .dns-code-edit legend {
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+#dns-form .dns-code-field,
+.dns-form--inline .dns-code-field {
+  flex-wrap: nowrap;
+}
+
+.dns-form--inline .row,
+.dns-form--inline .error {
+  grid-column: 1 / -1;
+}
+
+.dns-code-edit {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.dns-code-edit legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.dns-code-field {
+  align-items: center;
+}
+
+.dns-code-edit .dns-code-field > input {
+  flex: none;
+  width: 9em;
+  min-width: 0;
+}
+
+.dns-code-edit .callout,
+.dns-form--inline .error {
+  margin: 0;
+  max-width: 760px;
+  text-align: left;
+}
+
+/* No celular (tabela em cartões) a edição ocupa o cartão inteiro, logo abaixo do DNS */
+@media (max-width: 760px) {
+  #dns-list .dns-edit-row > td {
+    display: block;
+    width: 100%;
+    padding: var(--s-4) var(--s-3);
+  }
+}
+
+/* ==========================================================================
+   Aparência do app
+   ========================================================================== */
+
+.appearance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: start;
+  gap: 22px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 14px;
+}
+
+.form-grid > * {
+  grid-column: 1 / -1;
+}
+
+.form-grid > .field--half {
+  grid-column: span 1;
+}
+
+.logo-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: var(--fill-1);
+  border: 1px dashed var(--line-2);
+  border-radius: var(--r-lg);
+}
+
+.logo-field img {
+  max-width: 180px;
+  max-height: 56px;
+  padding: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: var(--r-sm);
+}
+
+.preview-wrap {
+  position: sticky;
+  top: calc(var(--topbar-h) + 20px);
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+
+/* Grupo de campos com título (Identidade, Textos no app, Suporte...) */
+.form-group {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.form-group:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.form-group > * {
+  grid-column: 1 / -1;
+}
+
+.form-group > .field--half {
+  grid-column: span 1;
+}
+
+.form-group legend {
+  float: left; /* dentro da grade, como um título normal */
+  width: 100%;
+  padding: 0;
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-semi);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  color: var(--text-2);
+}
+
+/* ---- "Como o cliente vê": só o que os campos desta página mudam de verdade ---- */
+
+.pv {
+  gap: 16px;
+}
+
+.pv-block {
+  display: grid;
+  gap: 8px;
+}
+
+.pv-label {
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-semi);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.pv-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: #111214;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+
+.pv-brand img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.pv-brand b {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.pv-notice {
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+/* Cartão do aviso como o app mostra: logo, "Olá, nome" e o texto. */
+.pv-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, #1b1c21, #131417);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.pv-note-tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: #0b0c10;
+  border-radius: 10px;
+}
+.pv-note-tile img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+.pv-note-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+.pv-note-text small {
+  color: var(--text-3);
+  font-size: 11px;
+}
+.pv-note-text b {
+  font-weight: 600;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.pv-hint {
+  margin: 8px 0 0;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.pv-text {
+  padding: 12px 14px;
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  color: var(--text-2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  background: #111214;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+
+.pv-notice.is-empty,
+.pv-text.is-empty,
+.pv-bubble.is-empty {
+  font-style: italic;
+  color: var(--text-3);
+  background: transparent;
+  border: 1px dashed var(--line-2);
+}
+
+.pv-chat {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  background: #0b141a;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+
+.pv-chat-to {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+}
+
+.pv-bubble {
+  justify-self: end;
+  max-width: 92%;
+  padding: 9px 12px;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  background: #005c4b;
+  border-radius: 12px 12px 3px 12px;
+}
+
+.pv-foot {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+/* ==========================================================================
+   Configurações (conta, mensalidade e versões dos apps)
+   ========================================================================== */
+
+/* Configurações: uma aba por assunto (ver o comentário no index.html). Abas fixas no topo da área de conteúdo. */
+.settings {
+  display: block;
+  min-width: 0; /* as abas rolam por dentro, sem alargar a página */
+  max-width: 1040px;
+}
+
+.settings-tabs {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: var(--z-sticky);
+  display: flex;
+  gap: 4px;
+  margin-bottom: var(--s-5);
+  padding-top: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  background: rgba(5, 6, 8, 0.88);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.stab {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  font: inherit;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semi);
+  color: var(--text-3);
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+  margin-bottom: -1px;
+  cursor: pointer;
+  transition:
+    color var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
+}
+
+.stab:hover {
+  color: var(--text);
+  background: var(--fill-1);
+}
+
+.stab[aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.stab:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Ponto discreto: a aba tem algo que pede ação */
+.stab-dot {
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  background: var(--warn);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--warn-soft);
+}
+
+/* Abas da página Dispositivos (Todos / Ativados via código): mesmo visual das abas de Configurações, sem fixar no topo */
+.dev-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: var(--s-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.dev-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* Abas + total da lista no canto direito (04/11/2026; Dispositivos, e toda página com abas e contador):
+   <div class="tabs-bar"><div class="dev-tabs">...</div><b class="tabs-total"></b></div>.
+   As abas rolam na horizontal; o total não encolhe e continua a linha de baixo das abas. */
+.tabs-bar {
+  display: flex;
+  align-items: stretch;
+  min-width: 0; /* na grade da página, as abas rolam em vez de alargar a página no celular */
+  margin-bottom: var(--s-4);
+}
+
+.tabs-bar > .dev-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.tabs-total {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding-left: var(--s-3);
+  padding-right: var(--s-3); /* afastado da margem, como em Clientes (04/11/2026) */
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semi);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs-total:empty {
+  display: none;
+}
+
+.stab-count {
+  margin-left: 8px;
+  padding: 1px 7px;
+  font-size: 12px;
+  font-weight: var(--fw-semi);
+  color: var(--text-3);
+  background: var(--fill-1);
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stab-count:empty {
+  display: none;
+}
+
+/* Cartões da mesma aba lado a lado; cartão largo ocupa a linha inteira */
+.settings-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: var(--s-5);
+  align-items: start;
+}
+
+.settings-cols > .card.wide {
+  grid-column: 1 / -1;
+}
+
+/* Vizinhos com a mesma altura (Minha conta, Apps, Ajuda): o conteúdo fica no alto e o cartão acompanha o maior */
+.settings-cols--even {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  align-items: stretch;
+}
+
+.settings-cols--even > .card {
+  align-content: start;
+}
+
+/* Minha conta (02/12/2026, pedido do dono): cartões em colunas que se encaixam, sem buraco embaixo do cartão curto.
+   Os cartões descem pela 1ª coluna e continuam na 2ª; no celular vira uma coluna só. */
+.settings-cols--masonry {
+  display: block;
+  columns: 4 340px; /* quantas colunas couberem (até 4): sem sobra vazia à direita em tela larga (02/12/2026) */
+  column-gap: var(--s-5);
+}
+
+/* Na aba Minha conta a página usa a largura toda (as outras abas seguem no limite de 1040 px). */
+.settings:has(> #cfg-conta:not([hidden])) {
+  max-width: none;
+}
+
+.settings-cols--masonry > * {
+  break-inside: avoid;
+  margin-bottom: var(--s-5);
+}
+
+/* Cartão curto ao lado de um alto: o botão desce para o pé do cartão, alinhado com o vizinho */
+#password-form {
+  display: flex;
+  flex-direction: column;
+}
+
+#password-form > .btn {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+/* Os dois textos para o cliente, lado a lado (sem a margem que um bloco tem quando vem depois de outro) */
+.msg-pair > .form-section {
+  align-content: start;
+  margin: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.msg-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--s-5);
+}
+
+.narrow {
+  display: grid;
+  gap: 14px;
+  max-width: 460px;
+}
+
+.settings-cols .narrow {
+  max-width: none;
+}
+
+.narrow > .card-head {
+  margin-bottom: 0;
+}
+
+/* Botão de salvar com a largura do texto (na gaveta ele ocupa a linha inteira) */
+.narrow > .btn,
+.form-grid > .btn {
+  justify-self: start;
+  min-width: 168px;
+}
+
+.card-head + .form-section {
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* Bloco dentro de um formulário (Android, Windows) */
+.form-section {
+  display: grid;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.form-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-section h3 .icon {
+  color: var(--text-3);
+}
+
+/* Mensalidade: situação em destaque (Configurações da revenda e gaveta do revendedor) */
+.plan-big {
+  font-size: 24px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.plan-big.plan-soon {
+  color: var(--warn);
+}
+
+.plan-big.plan-expired-text {
+  color: var(--danger);
+}
+
+/* Botões de plano da gaveta: grandes, dois por linha no celular */
+.plan-btns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.plan-btns .btn {
+  min-height: 48px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.plan-days > label {
+  min-width: 0;
+}
+
+.plan-log-title {
+  margin: 0 0 4px;
+  font-size: var(--fs-caption);
+  font-weight: 650;
+  color: var(--text-3);
+}
+
+/* Coluna Plano da lista de revendedores */
+.plan-text {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-text.plan-soon {
+  color: var(--warn);
+}
+
+.plan-via {
+  color: var(--text-3);
+}
+
+.badge.plan-expired {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: var(--danger-line);
+  justify-self: start;
+}
+
+/* Revendedores (05/11/2026): totais em 3 colunas logo abaixo do título; busca à esquerda e "Novo revendedor" à direita
+   na mesma linha. No celular os totais empilham e o botão vira só "+" ao lado da busca (texto para leitor de tela). */
+.res-stats {
+  grid-template-columns: repeat(3, minmax(0, 240px));
+}
+
+#res-filters .res-new {
+  flex: none;
+}
+
+/* Filtro por situação (10/12/2026): ao lado da busca, do tamanho dos seletores de Aparelhos. */
+#res-filters .res-status {
+  width: auto;
+  max-width: 220px;
+  height: var(--control-h);
+  padding-left: 10px;
+}
+
+/* Link de cadastro de revendas (07/11/2026): cartão no alto de Revendedores e selo "Pelo link" ao lado do nome. */
+.ref-card {
+  max-width: 760px;
+}
+
+.ref-card .card-head {
+  flex-wrap: wrap;
+  row-gap: var(--s-2);
+}
+
+.ref-card .card-title {
+  flex: 1 1 260px;
+}
+
+.ref-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--fill-1);
+}
+
+.ref-url {
+  flex: 1 1 220px;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.ref-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.ref-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-2);
+}
+
+.ref-tag {
+  flex: none;
+}
+
+@media (max-width: 760px) {
+  #res-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #res-filters .res-new {
+    order: 1;
+    width: var(--control-h);
+    padding: 0;
+  }
+
+  #res-filters .filters-total {
+    order: 3;
+    grid-column: 1 / -1;
+  }
+
+  /* No celular o filtro ganha a linha de baixo da busca, sempre à vista (aqui não há o botão "Filtros"). */
+  #res-filters .res-status {
+    order: 2;
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+
+  #res-filters .filters-total:empty {
+    display: none;
+  }
+}
+
+/* Atalhos do teclado */
+.keys {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 14px;
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.keys dt,
+.keys dd {
+  margin: 0;
+}
+
+/* Verificação em duas etapas: passos curtos */
+.step h3 {
+  gap: 10px;
+}
+
+.step-n {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+  font-weight: var(--fw-bold);
+  color: var(--text-2);
+  background: var(--fill-3);
+  border-radius: 50%;
+}
+
+.step .btn {
+  justify-self: start;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+/* Textos para o cliente: modelos em mini-abas, um por vez */
+.msg-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mtab {
+  min-height: var(--control-h-sm);
+  padding: 0 14px;
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semi);
+  color: var(--text-2);
+  background: var(--fill-1);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  transition:
+    color var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease);
+}
+
+.mtab:hover {
+  color: var(--text);
+  border-color: var(--line-3);
+}
+
+.mtab[aria-selected='true'] {
+  color: var(--text);
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+}
+
+.msg-vars-box {
+  display: grid;
+  gap: 8px;
+}
+
+.msg-vars-box > summary {
+  justify-self: start;
+}
+
+.msg-pane {
+  display: grid;
+  gap: 12px;
+}
+
+.msg-edit {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--s-5);
+}
+
+.msg-edit > .form-section {
+  align-content: start;
+  margin: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.msg-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Apps: um cartão por plataforma, alinhados na grade */
+.apps-form {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.app-card {
+  display: grid;
+  gap: 14px;
+}
+
+.app-card .card-head {
+  margin-bottom: 0;
+}
+
+/* DNS seguro dos apps (11/12/2026): cartão próprio abaixo das versões, com o mesmo respiro da grade. */
+.doh-card {
+  margin-top: var(--s-5, 24px);
+}
+
+.doh-card .card-head {
+  margin-bottom: 0;
+}
+
+/* Ajuda: perguntas em lista que abre e fecha */
+.faq {
+  display: grid;
+}
+
+.faq > details {
+  padding: 4px 0;
+}
+
+.faq > details + details {
+  border-top: 1px solid var(--line);
+}
+
+.faq > details > summary {
+  display: flex;
+  width: 100%;
+  padding: 8px 6px;
+}
+
+.faq > details > .help {
+  margin: 0 0 8px 30px;
+}
+
+/* ==========================================================================
+   Assistente "Ativar dispositivo"
+   Três blocos numerados (Cliente, Aparelho, Lista e prazo) e, no fim, o texto para o cliente.
+   ========================================================================== */
+
+.modal--wizard {
+  width: min(780px, calc(100vw - 32px));
+}
+
+/* Aviso discreto embaixo do Usuário quando o digitado já está em uso (06/11/2026). */
+.wz-user-hint {
+  color: var(--warn);
+}
+
+.wz-user-hint .link-btn {
+  display: inline;
+  padding: 0;
+  font-size: inherit;
+}
+
+.wz {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.wz-step {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: var(--fill-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+}
+
+.wz-step > h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+
+/* Número do bloco: fica verde quando o bloco está preenchido */
+.wz-num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-2);
+  background: var(--fill-3);
+  border-radius: 50%;
+  transition:
+    background var(--t-base) var(--ease),
+    color var(--t-base) var(--ease);
+}
+
+.wz-step.is-done .wz-num {
+  color: #04130c;
+  background: var(--ok);
+}
+
+.wz-results,
+.wz-waiting {
+  display: grid;
+  gap: 6px;
+}
+
+.wz-waiting {
+  max-height: 252px;
+  overflow-y: auto;
+}
+
+.wz-caption {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+}
+
+.wz .segmented {
+  flex-wrap: wrap;
+}
+
+.seg-count {
+  min-width: 18px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-radius: var(--r-pill);
+}
+
+/* Campo do código: letras grandes e espaçadas, como na tela do aparelho */
+.code-input {
+  max-width: 280px;
+}
+
+.code-input input {
+  height: 44px;
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.code-input input::placeholder {
+  font-weight: 400;
+  letter-spacing: 0.12em;
+}
+
+.wz-sub {
+  display: grid;
+  gap: 10px;
+}
+
+.wz-sub + .wz-sub {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.wz-sub > h4 {
+  margin: 0;
+  font-size: var(--fs-micro);
+  font-weight: var(--fw-semi);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+/* Rodapé: resumo do que vai ser gravado à esquerda, botões à direita */
+.wz-summary {
+  flex: 1 1 200px;
+  min-width: 0;
+  margin-right: auto;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+}
+
+.wz-error {
+  flex: 1 1 100%;
+}
+
+.wz-done {
+  display: grid;
+  gap: 16px;
+}
+
+.wz-done-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.wz-done-head h3 {
+  font-size: 18px;
+}
+
+/* Texto para o cliente: o título e os botões de copiar ficam em cima, sempre à vista */
+.wz-msg {
+  display: grid;
+  gap: 8px;
+}
+
+.wz-msg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wz-done textarea {
+  min-height: 0;
+  font-size: 13.5px;
+}
+
+/* Lista dentro do bloco Cliente do assistente (29/10/2026) */
+.wz-list-area { margin-top: var(--space-3, 12px); }
+
+/* ==========================================================================
+   Tema claro (29/10/2026)
+   Só o que aqui foi escrito para o fundo escuro. :where() deixa a regra com o mesmo peso da original.
+   ========================================================================== */
+
+:where([data-theme='light']) .login-stage {
+  background: #f8f9fb;
+}
+
+:where([data-theme='light']) .plat-logo {
+  box-shadow: inset 0 0 0 1px rgba(15, 17, 21, 0.06);
+}
+
+/* "Como o cliente vê" imita o app, que é escuro: os quadros continuam escuros, com o texto claro. */
+:where([data-theme='light']) .pv-brand,
+:where([data-theme='light']) .pv-note,
+:where([data-theme='light']) .pv-text:not(.is-empty),
+:where([data-theme='light']) .pv-chat {
+  --text: rgba(255, 255, 255, 0.94);
+  --text-2: rgba(255, 255, 255, 0.74);
+  --text-3: rgba(255, 255, 255, 0.58);
+  --line: rgba(255, 255, 255, 0.085);
+  --line-2: rgba(255, 255, 255, 0.13);
+  color: var(--text);
+}
+
+:where([data-theme='light']) .pv-note {
+  box-shadow: 0 8px 20px -10px rgba(15, 17, 21, 0.3);
+}
+
+/* A logo enviada costuma ser clara (vai sobre o app escuro): mostra sobre o mesmo fundo do app. */
+:where([data-theme='light']) .logo-field img {
+  background: #111214;
+}
+
+:where([data-theme='light']) .settings-tabs {
+  background: rgba(245, 246, 248, 0.9);
+}
+
+:where([data-theme='light']) .wz-step.is-done .wz-num {
+  color: #fff;
+}
+
+/* ---------- Créditos: "Para que servem os créditos" (04/11/2026) ---------- */
+.credits-why-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--s-4) var(--s-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.credits-why-list li {
+  display: flex;
+  gap: var(--s-3);
+  align-items: flex-start;
+}
+
+.credits-why-ic {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border-radius: var(--r-md);
+}
+
+.credits-why-list li > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.credits-why-list b {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semi);
+}
+
+.credits-why-list li > div > span {
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.credits-why-list a {
+  color: var(--accent-text);
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .credits-why-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Créditos: loja (02/11/2026) ---------- */
+.shop-tiers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.shop-tier {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 16px;
+  background: var(--fill-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.shop-tier-name {
+  font-size: 12px;
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.shop-tier small {
+  color: var(--text-3);
+}
+
+.shop-tier b {
+  margin-top: 8px;
+  font-size: 26px;
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.02em;
+}
+
+.shop-tier.is-on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.shop-tier .shop-tier-here {
+  font-weight: var(--fw-semi);
+  color: var(--accent);
+}
+
+.shop-buy {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--s-5);
+  margin-top: var(--s-5);
+}
+
+.shop-stepper {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 56px;
+  gap: 10px;
+}
+
+.shop-stepper .btn {
+  height: 56px;
+  font-size: 22px;
+  justify-content: center;
+}
+
+.shop-stepper input {
+  height: 56px;
+  font-size: 26px;
+  font-weight: var(--fw-bold);
+  text-align: center;
+}
+
+.shop-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shop-picks .btn {
+  min-width: 56px;
+  justify-content: center;
+  border-radius: var(--r-pill);
+}
+
+.shop-sum-label {
+  font-size: 12px;
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.shop-total {
+  font-size: 44px;
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.shop-lines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin: 0;
+}
+
+.shop-lines dt,
+.shop-lines dd {
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.shop-lines dt {
+  color: var(--text-2);
+}
+
+.shop-lines dd {
+  font-weight: var(--fw-semi);
+  text-align: right;
+}
+
+.shop-pay {
+  justify-content: center;
+  height: 52px;
+  font-size: 16px;
+}
+
+@media (max-width: 760px) {
+  .shop-buy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Oferta especial de créditos (09/11/2026): cartão da revenda, lista do administrador e bloco da ficha da revenda */
+.shop-offer .card-title {
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+
+.shop-offer .shop-pay {
+  justify-self: start;
+  min-width: 220px;
+}
+
+.log-item.offer-row {
+  grid-template-columns: 118px minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.offer-box {
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--line);
+}
+
+.offer-open > .btn {
+  justify-self: start;
+}
+
+.offer-open {
+  display: grid;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .shop-offer .shop-pay {
+    justify-self: stretch;
+    min-width: 0;
+  }
+
+  .log-item.offer-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .log-item.offer-row .btn {
+    justify-self: start;
+  }
+}
+
+/* Assinatura e pagamento por Pix (02/11/2026) */
+.shop-plan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  margin-bottom: var(--s-5);
+}
+
+.pay-modal {
+  width: min(420px, calc(100vw - 32px));
+}
+
+.pay-body {
+  justify-items: center;
+  text-align: center;
+}
+
+.pay-what {
+  font-weight: var(--fw-semi);
+}
+
+#pay-qr {
+  width: 240px;
+  height: 240px;
+  background: #fff;
+  border-radius: var(--r-md);
+  image-rendering: pixelated;
+}
+
+.pay-body label,
+.pay-body textarea {
+  width: 100%;
+}
+
+.pay-body textarea {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.pay-status {
+  color: var(--text-2);
+}
+
+.pay-status.is-ok {
+  color: var(--ok);
+  font-weight: var(--fw-semi);
+}
+
+.pay-status.is-bad {
+  color: var(--danger);
+}
+
+/* ---------- Planos (02/11/2026) ---------- */
+.plans-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: var(--s-5);
+  align-items: start;
+}
+
+/* Plano e "Como funciona" com a mesma altura (12/12/2026, pedido do dono). */
+.plans-grid > .plan-offer,
+.plans-grid > .plan-howto {
+  align-self: stretch;
+}
+
+/* Criar cliente: e-mail e telefone recolhidos (22/11/2026). */
+.wz-contact > .row {
+  margin-top: 8px;
+}
+
+/* Escolha de meses na assinatura (22/11/2026): ocupa a largura do bloco, alinhada ao botão de pagar. */
+.plan-months {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)); /* 1 ou 3 meses (07/12/2026) */
+  width: 100%;
+  justify-self: stretch;
+}
+
+.plan-months > .btn {
+  justify-content: center;
+  height: 36px;
+  padding: 0 6px;
+  font-size: 13px;
+}
+
+.plan-offer-price {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.plan-offer-price b {
+  font-size: 44px;
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.plan-offer-price span {
+  color: var(--text-3);
+}
+
+.plan-offer-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-offer-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+}
+
+.plan-offer-list .icon {
+  color: var(--ok);
+}
+
+.plan-status {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-weight: var(--fw-semi);
+}
+
+.howto {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding-left: 22px;
+}
+
+.howto li::marker {
+  font-weight: var(--fw-bold);
+  color: var(--accent);
+}
+
+.howto b {
+  display: block;
+}
+
+.howto span {
+  display: block;
+  margin-top: 2px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+@media (max-width: 860px) {
+  .plans-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Links úteis (02/11/2026) ---------- */
+/* Agrupados por categoria (04/11/2026): título no estilo .plat-group (Downloads) em cima de cada grade. */
+.links-groups {
+  display: grid;
+  gap: var(--s-6);
+}
+
+.links-group .plat-group {
+  margin: 0 0 var(--s-3);
+}
+
+.links-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--s-4);
+}
+
+.link-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--s-3) var(--s-4);
+  align-items: start;
+}
+
+.link-card-ic {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.link-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.link-card-text small {
+  color: var(--text-3);
+}
+
+.link-card-url {
+  color: var(--text-2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* Código para digitar no app (DGDown, Downloader, NTDown; 08/12/2026) */
+.link-card-logo {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  margin-block: 4px 2px;
+  /* No meio do cartão (pedido do dono, 09/12/2026): centraliza na coluna do texto e volta metade da largura do ícone
+     + o espaço entre eles (40px + --s-4), que ficam à esquerda. */
+  align-self: center;
+  transform: translateX(calc((40px + var(--s-4)) / -2));
+}
+
+.link-card-code {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.link-card-code .code {
+  font-size: 17px;
+  letter-spacing: 0.06em;
+  color: var(--text);
+}
+
+.link-card-actions {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+/* Cartão com código (DGDown, Downloader, NTDown): código e "Copiar código" também no meio, como a logo (pedido do dono,
+   09/12/2026). O botão ocupa a linha inteira do cartão. */
+.link-card--code .link-card-code {
+  align-self: center;
+  transform: translateX(calc((40px + var(--s-4)) / -2));
+}
+
+.link-card--code .link-card-actions {
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+
+.link-edit-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.3fr) minmax(0, 0.6fr) minmax(0, 1.3fr) auto;
+  gap: var(--s-3);
+  align-items: end;
+  padding-bottom: var(--s-3);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+@media (max-width: 1280px) {
+  .link-edit-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .link-edit-row [data-del] {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+
+@media (max-width: 760px) {
+  .links-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .link-edit-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .link-edit-row label {
+    grid-column: 1;
+  }
+  .link-edit-row [data-del] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+/* Totais à esquerda e link de cadastro à direita na mesma linha no computador (07/11/2026). Abaixo de 1100 px empilham. */
+.res-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+@media (min-width: 1100px) {
+  .res-top {
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .res-top > #res-stats {
+    order: 0;
+    flex: 0 0 auto;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 190px;
+  }
+
+  .res-top > .ref-card {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 760px;
+  }
+}
+
+/* Canto direito das abas de Dispositivos: chave "Todos da árvore" (só o admin, 10/11/2026) + total da lista */
+.tabs-side {
+  flex: none;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs-side > .tabs-total {
+  border-bottom: 0;
+}
+
+.tree-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: var(--s-3);
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semi);
+  color: var(--text-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .tabs-side {
+    margin-left: auto;
+    padding-top: var(--s-2);
+    border-bottom: 0;
+  }
+
+  .tabs-side > .tabs-total {
+    padding: 0 0 0 var(--s-3);
+  }
+}
+
+/* Clientes: chave "Todos da árvore" no canto da linha da busca, antes do total (09/11/2026) */
+.filters-switch {
+  margin-left: auto;
+  align-self: center;
+  padding-right: var(--s-3);
+}
+
+.filters-switch:not([hidden]) + .filters-total {
+  margin-left: 0;
+}
+
+/* Modo só pagamento (10/11/2026): revenda com a mensalidade/teste vencido entra só para assinar. Só Planos e a conta (Sair). */
+body.pay-only #sidebar a:not([data-nav="planos"]),
+body.pay-only #sidebar .nav-settings,
+body.pay-only #new-access,
+body.pay-only #side-settings,
+body.pay-only #top-credits,
+body.pay-only #top-plan,
+body.pay-only .dl-menu,
+body.pay-only #status-btn,
+body.pay-only #bell-btn,
+body.pay-only #nav-bell,
+body.pay-only #menu-count,
+body.pay-only .user-pop a[data-nav] {
+  display: none !important;
+}
+
+/* Convite para assinar (10/11/2026, js/pages/resellers.js openInvites): barra em "Testes encerrados" e lista na gaveta. */
+.res-invite-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.res-invite-bar[hidden] {
+  display: none;
+}
+.invite-tools {
+  display: flex;
+  gap: 16px;
+}
+.invite-list {
+  display: grid;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+.invite-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.invite-item + .invite-item {
+  border-top: 1px solid var(--line);
+}
+.invite-item input {
+  margin-top: 3px;
+}
+.invite-item .cell-stack {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.invite-new {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.invite-msg {
+  display: grid;
+  gap: 6px;
+}
+.invite-msg[hidden] {
+  display: none;
+}
+.invite-msg textarea {
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+}
+
+/* ---------- Tutoriais (10/11/2026, js/pages/tutorials.js) ---------- */
+.tut-groups {
+  display: grid;
+  gap: var(--s-6);
+}
+.tut-group .plat-group {
+  margin: 0;
+}
+.tut-group-text {
+  margin: 0 0 var(--s-3);
+}
+#tut-tabs {
+  margin-bottom: var(--s-4);
+}
+.tut-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--s-4);
+}
+.tut-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-3);
+}
+.tut-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--r-md);
+  background: #000;
+  cursor: pointer;
+}
+.tut-thumb img,
+.tut-thumb video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tut-thumb video {
+  object-fit: contain;
+}
+.tut-play {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.tut-play .icon {
+  width: 18px;
+  height: 18px;
+  margin-left: 3px;
+  fill: currentColor;
+}
+.tut-thumb:hover .tut-play,
+.tut-thumb:focus-visible .tut-play {
+  transform: scale(1.08);
+  background: var(--accent);
+}
+.tut-dur {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.tut-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.tut-text small {
+  color: var(--text-3);
+}
+.tut-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin-top: auto;
+}
+.tut-actions .muted {
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Pix entre revendas (01/12/2026): cartão em Créditos e bloco em Planos ---------- */
+.shop-area {
+  display: grid;
+  gap: var(--s-5);
+}
+
+.shop-area[hidden] {
+  display: none;
+}
+
+.recv-status {
+  color: var(--text-2);
+}
+
+.recv-status.is-ok {
+  color: var(--ok);
+  font-weight: var(--fw-semi);
+}
+
+.recv-status.is-warn {
+  color: var(--warn);
+  font-weight: var(--fw-semi);
+}
+
+.recv-actions,
+.up-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.recv-steps {
+  display: grid;
+  gap: var(--s-2);
+  margin: var(--s-2) 0 0;
+  padding-left: 28px;
+  color: var(--text-2);
+}
+
+.up-offer {
+  font-size: var(--fs-section);
+  font-weight: var(--fw-semi);
+}
+
+/* QR, tempo e botão de copiar centralizados (pedido do dono, 01/12/2026). */
+.up-pix {
+  justify-items: center;
+  text-align: center;
+}
+
+.up-pix label {
+  text-align: left;
+}
+
+.up-pix img {
+  width: 240px;
+  max-width: 100%;
+  height: auto;
+  background: #fff;
+  border-radius: var(--r-md);
+}
+
+.up-pix label,
+.up-pix textarea {
+  width: 100%;
+}
+
+.up-pix textarea {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  word-break: break-all;
+}
+
+.up-timer {
+  margin: 0;
+  text-align: center;
+  font-weight: var(--fw-semi);
+  font-variant-numeric: tabular-nums;
+}
+
+.up-actions > .up-timer {
+  width: 100%;
+}
+
+.up-help {
+  justify-items: center;
+  text-align: center;
+}
+
+.up-help .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .up-actions .btn.primary {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* ---------- Loja de créditos das masters (11/12/2026; js/pages/credit-shop.js) ---------- */
+.ms-area + .ms-area,
+.shop-area + .ms-area {
+  margin-top: var(--s-5);
+}
+
+.ms-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+
+.ms-state {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.ms-state.is-ok {
+  color: var(--ok);
+  font-weight: var(--fw-semi);
+}
+
+.ms-state.is-warn {
+  color: var(--warn);
+  font-weight: var(--fw-semi);
+}
+
+.ms-lines {
+  max-width: 420px;
+}
+
+.ms-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: var(--s-5);
+  align-items: start;
+}
+
+.ms-block {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding: var(--s-4) 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.ms-block legend {
+  /* float: o título sai de cima da linha e fica logo abaixo dela, dentro do bloco (11/12/2026, pedido do dono) */
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-weight: var(--fw-semi);
+}
+
+.ms-block > .btn {
+  justify-self: start;
+}
+
+.ms-rows {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.ms-rows:empty {
+  display: none;
+}
+
+.ms-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--s-2);
+  align-items: end;
+}
+
+.ms-row--promo {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+}
+
+.ms-table {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.ms-preview .ms-table > .card {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+}
+
+.ms-preview .ms-table > .card.ms-promo {
+  padding: var(--s-4);
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.ms-packs .btn {
+  justify-self: start;
+  margin-top: 8px;
+}
+
+@media (max-width: 1024px) {
+  .ms-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .ms-row,
+  .ms-row--promo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .ms-row > .btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .ms-head {
+    flex-direction: column;
+  }
+}
+
+/* ---------- Faturamento (05/12/2026, só o administrador; js/pages/billing.js) ---------- */
+
+.bill-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-4); }
+.bill-dot.bill-renewal, .bill-stack .bill-renewal { background: var(--info); }
+.bill-dot.bill-activation, .bill-stack .bill-activation { background: var(--ok); }
+.bill-dot.bill-credits, .bill-stack .bill-credits { background: var(--warn); }
+
+/* No menu: cartão com o total do mês e as três partes */
+.top-nav a.nav-bill {
+  display: grid;
+  gap: 2px;
+  height: auto;
+  min-height: 0;
+  margin-top: var(--s-2);
+  padding: var(--s-3);
+  font-size: var(--fs-small);
+  color: var(--text-2);
+  background: var(--fill-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.top-nav a.nav-bill:hover { background: var(--fill-2); }
+.top-nav a.nav-bill.active { border-color: var(--line-2); background: var(--fill-2); }
+.nav-bill-head { display: flex; align-items: center; gap: var(--s-2); color: var(--text-3); }
+.nav-bill-head .icon { width: 16px; height: 16px; }
+.nav-bill-total { font-size: var(--fs-title); font-weight: var(--fw-bold); color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.25; }
+.nav-bill-split { display: grid; gap: 1px; font-size: var(--fs-caption); color: var(--text-3); }
+.nav-bill-split span { display: flex; align-items: center; gap: 6px; }
+.nav-bill-split b { margin-left: auto; font-weight: var(--fw-medium); color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+/* Página */
+.bill-period { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3); }
+.bill-presets { flex-wrap: wrap; }
+.bill-custom { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-2); }
+.bill-custom label { display: grid; gap: 4px; font-size: var(--fs-caption); color: var(--text-3); }
+.bill-legend { display: flex; flex-wrap: wrap; gap: var(--s-3); font-size: var(--fs-caption); color: var(--text-3); }
+.bill-legend span, .bill-tag { display: inline-flex; align-items: center; gap: 6px; }
+
+.bill-bars {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  align-items: end;
+  gap: 4px;
+  height: 200px;
+  padding-top: var(--s-2);
+}
+.bill-col { display: grid; grid-template-rows: 1fr auto; height: 100%; min-width: 0; gap: 4px; }
+.bill-col > span { justify-self: center; font-size: var(--fs-micro); color: var(--text-4); white-space: nowrap; }
+.bill-bars.is-dense .bill-col:not(:nth-child(5n + 1)) > span { visibility: hidden; }
+.bill-stack {
+  align-self: end;
+  display: flex;
+  flex-direction: column-reverse;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 3px 3px 0 0;
+  background: var(--fill-2);
+}
+.bill-stack:not([style*='height:0.0%']) { min-height: 2px; }
+.bill-stack i { display: block; min-height: 0; }
+
+.bill-projection { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s-5); }
+.bill-proj { display: grid; gap: var(--s-2); align-content: start; min-width: 0; }
+.bill-proj-title { margin: 0; color: var(--text-3); font-size: var(--fs-small); }
+.bill-proj-total { font-size: var(--fs-title); font-variant-numeric: tabular-nums; }
+.bill-proj-list { display: grid; gap: 6px; margin: 0; font-size: var(--fs-small); }
+.bill-proj-list div { display: flex; justify-content: space-between; gap: var(--s-3); }
+.bill-proj-list dt { color: var(--text-3); }
+.bill-proj-list dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bill-proj-note dt { color: var(--text-4); }
+.bill-proj-help { grid-column: 1 / -1; margin: 0; }
+
+.bill-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bill-table tr.is-zero td { color: var(--text-4); }
+@media (max-width: 600px) {
+  #page-faturamento .card-head { flex-wrap: wrap; }
+  .bill-bars { height: 160px; gap: 2px; }
+}
+
+/* WhatsApp da revenda na lista (10/12/2026): embaixo do e-mail, abre a conversa. */
+.res-wa { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; color: inherit; text-decoration: none; white-space: nowrap; }
+.res-wa:hover, .res-wa:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Venda de créditos da master (11/12/2026): abas e aviso de requisitos */
+#page-creditos.cr-on-sell #shop-area { display: none !important; }
+#page-creditos.cr-on-buy #ms-sell { display: none !important; }
+/* Aba "Pacotes" (13/12/2026): em "Venda de créditos" os pacotes somem; em "Pacotes" só eles (e o aviso de requisitos) */
+#page-creditos.cr-on-sell:not(.cr-on-packs) #ms-packs-area { display: none !important; }
+#page-creditos.cr-on-packs #ms-sell > :not(#ms-packs-area):not(#ms-req) { display: none !important; }
+.ms-packs-area { display: grid; gap: var(--s-5); }
+.ms-packs-card > #ms-pack-add { justify-self: start; }
+#ms-sell.ms-locked > :not(#ms-req) { display: none !important; }
+.ms-req-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.ms-req-list li { display: flex; align-items: flex-start; gap: 10px; line-height: 1.45; }
+.ms-req-list .ms-req-mark { flex: 0 0 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+.ms-req-list .is-ok .ms-req-mark { background: var(--ok-soft); color: var(--ok); }
+.ms-req-list .is-miss .ms-req-mark { background: var(--danger-soft); color: var(--danger); }
+.ms-req-list small { display: block; color: var(--text-2, inherit); }
+
+/* Aba "Venda de créditos": o bloco vem logo abaixo das abas (sem o espaço de quem vem depois da loja). */
+.cr-on-sell #ms-sell {
+  margin-top: 0;
+}
+
+/* "Para que servem os créditos" recolhido (11/12/2026) */
+.credits-why-sum { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.credits-why-sum::-webkit-details-marker { display: none; }
+.credits-why-sum::after { content: '›'; margin-left: auto; font-size: 20px; line-height: 1; transition: transform .15s ease; }
+.credits-why[open] > .credits-why-sum::after { transform: rotate(90deg); }
+.credits-why-body { margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .credits-why-sum::after { transition: none; } }
+
+/* Lixeira vermelha das faixas, pacotes e oferta (11/12/2026) */
+.ms-del { color: var(--danger); align-self: end; }
+.ms-del:hover { background: var(--danger-soft); color: var(--danger); }
+
+/* Loja da master (12/12/2026): 1ª faixa travada, pacote em oferta, ofertas individuais e marca "oferta" nas vendas. */
+.ms-del-spacer { width: var(--control-h-sm); }
+.ms-row--first input[readonly] { color: var(--text-3); background: var(--fill-1); cursor: default; }
+.ms-row--deal { grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1.4fr); }
+/* Oferta: lixeira ao lado do Salvar (13/12/2026) */
+.ms-offer-actions { display: flex; align-items: center; gap: var(--s-2); }
+.ms-offer-actions .ms-del { align-self: center; }
+/* Validade da oferta: o campo de data do iPhone tem largura própria e passava da borda do cartão (13/12/2026) */
+.ms-row--deal input[type="datetime-local"],
+.ms-row--personal input[type="datetime-local"] { display: block; width: 100%; min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; }
+.ms-row--personal { grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1.4fr) auto; }
+.ms-row--personal > .btn { align-self: end; }
+.ms-offers { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.ms-offers li { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--fill-1); }
+.ms-offers li > span { display: grid; gap: 2px; min-width: 0; }
+.ms-offers small { color: var(--text-2); }
+.ms-offers .ms-del { align-self: center; }
+.ms-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: var(--fw-semi); }
+.ms-promo > .btn { justify-self: start; }
+.ms-promo.is-on { border-color: var(--accent); }
+
+@media (max-width: 760px) {
+  .ms-row--deal,
+  .ms-row--personal { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ms-row--deal > label:nth-child(3),
+  .ms-row--personal > label:first-child,
+  .ms-row--personal > label:nth-child(4) { grid-column: 1 / -1; }
+  .ms-row--personal > .btn { grid-column: 1 / -1; justify-self: stretch; }
+  .ms-del-spacer { display: none; }
+}
+
+/* Busca da revenda na oferta individual (11/12/2026) */
+.ms-buyer { display: grid; gap: 6px; min-width: 0; }
+.ms-buyer select { width: 100%; }
+
+/* Seletor de revenda com busca (combobox) da oferta individual (11/12/2026) */
+.ms-combo { position: relative; min-width: 0; }
+.ms-combo-box { position: relative; display: block; }
+.ms-combo-box input { width: 100%; padding-right: 34px; }
+.ms-combo-caret { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; opacity: .7; }
+.ms-combo-pop { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; max-height: 260px; overflow-y: auto; padding: 4px; border-radius: var(--r-md); background: var(--bg); border: 1px solid var(--line-2, var(--line)); box-shadow: 0 12px 32px rgba(0,0,0,.35); }
+.ms-combo-item { padding: 9px 10px; border-radius: var(--r-sm); cursor: pointer; }
+.ms-combo-item:hover, .ms-combo-item.is-active { background: var(--fill-2); }
+.ms-combo-empty { padding: 10px; opacity: .7; font-size: var(--fs-small); }
+
+#dns-form .dns-code-edit .dns-code-field > input,
+.dns-form--inline .dns-code-edit .dns-code-field > input {
+  width: 7em;
+}
+
+/* Alinhamento da 2ª linha do DNS (12/12/2026, pedido do dono): "DNS alternativos" tem rótulo igual ao "Código do
+   provedor", então o 1º campo alternativo fica na mesma altura do campo do código; sem alternativos, o link
+   "+ DNS alternativo" fica no meio da altura do campo do código. */
+.dns-alts .dns-alts-label {
+  float: left;
+  width: 100%;
+  margin: 0; /* o espaço até o campo vem do gap do quadro, igual ao do código */
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.dns-alts .dns-alts-label + * {
+  clear: both;
+}
+.dns-alt-list:empty + .dns-alt-add {
+  min-height: 38px; /* a altura do campo do código: o link fica no meio dela */
+}
+
+/* Linha discreta entre os dados principais do DNS (nome, endereço e nome do cliente) e o resto (12/12/2026). */
+.dns-sep {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 0;
+  margin: 2px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+/* Faixas de preço recolhidas depois de salvas (12/12/2026): só o resumo e o botão "Editar faixas". */
+.ms-block.is-collapsed > .help,
+.ms-block.is-collapsed > .ms-rows,
+.ms-block.is-collapsed > #ms-tier-add {
+  display: none;
+}
+.ms-tiers-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ms-tiers-sum > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ms-chip {
+  padding: 4px 10px;
+  font-size: 13px;
+  color: var(--text-2);
+  background: var(--fill-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+}
+.ms-chip b {
+  color: var(--text-1, inherit);
+}
+.ms-tiers-sum[hidden] {
+  display: none;
+}
+
+/* Compra de créditos (12/12/2026): botões de quantidade na largura toda e maiores; o bloco fica no meio da altura. */
+.shop-picks {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.shop-picks .btn {
+  height: 44px;
+  font-size: 15px;
+}
+.shop-buy > .card:first-child {
+  justify-content: center;
+  align-content: center;
+}
+
+/* Compra de créditos (13/12/2026, pedido do dono): todas as quantidades em botões (1, de 5 em 5 até 50, de 10 em 10 até
+   100), numa grade; o escolhido fica vermelho. Sem campo de digitar nem lista suspensa. */
+.shop-picks--all { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.shop-picks--all .btn { height: 48px; font-size: 17px; font-weight: var(--fw-bold); }
+/* Recolhida: só a 1ª linha (1, 5, 10, 15); "Mais quantidades" abre as outras (13/12/2026, pedido do dono). */
+.shop-picks--all:not(.open) .btn:nth-child(n+5) { display: none; }
+.shop-more { margin-top: -4px; }
+/* Botão "+" ao lado da 1ª linha (14/12/2026, pedido do dono): no lugar do link "Mais quantidades"; aberto, vira "−". */
+.shop-picks-row { display: flex; align-items: flex-start; gap: 10px; }
+.shop-picks-row > .shop-picks { flex: 1; min-width: 0; }
+.shop-picks-row > .shop-more { margin: 0; flex: none; width: 48px; height: 48px; padding: 0; }
+.shop-picks-row > .shop-more .icon { width: 22px; height: 22px; stroke-width: 2.75; }
+
+/* Lançar valor no Faturamento (14/12/2026): valor e data lado a lado (um embaixo do outro no celular). */
+.bill-entry-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 520px) { .bill-entry-row { grid-template-columns: 1fr; } }
+
+/* WhatsApp com país, DDD e telefone (14/12/2026; js/phone.js). Celular: país numa linha, DDD e número embaixo. */
+.field-group { display: grid; gap: 6px; }
+.phone-field { display: grid; grid-template-columns: minmax(0, 1.5fr) 76px minmax(0, 1.4fr); gap: 8px; align-items: center; }
+.phone-field:has([data-other]:not([hidden])) { grid-template-columns: minmax(0, 1.2fr) 72px 76px minmax(0, 1.3fr); }
+.phone-field select, .phone-field input { width: 100%; min-width: 0; }
+@media (max-width: 520px) {
+  .phone-field { grid-template-columns: 84px minmax(0, 1fr); }
+  .phone-field select { grid-column: 1 / -1; }
+  .phone-field:has([data-other]:not([hidden])) { grid-template-columns: 72px 84px minmax(0, 1fr); }
+}
+
+/* Lançar valor: busca da revenda com a lista filtrada embaixo (14/12/2026). */
+.bill-pick { position: relative; }
+.bill-pick-list { position: absolute; z-index: 5; left: 0; right: 0; top: 100%; margin-top: 4px; max-height: 260px; overflow-y: auto; padding: 4px; border-radius: var(--r-lg); border: 1px solid var(--line-2); background: #11141b; box-shadow: var(--shadow-3); }
+:where([data-theme='light']) .bill-pick-list { background: var(--solid); }
+.bill-pick-item { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.bill-pick-item small { color: var(--text-3); font-size: 12px; }
+.bill-pick-item:hover, .bill-pick-item:focus-visible { background: var(--fill-2); outline: none; }
+.bill-pick-empty { padding: 8px 10px; margin: 0; }
+

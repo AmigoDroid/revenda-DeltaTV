@@ -1,0 +1,710 @@
+/* Play+ · Painel — barra única no topo (29/10/2026), no lugar do menu lateral.
+   Carregado por último. Só usa tokens de cor, para valer nos temas claro e escuro.
+   Largo: marca | páginas no meio | Ativar, tema e conta. Até 1100 px: as páginas abrem pelo botão de menu. */
+
+.shell {
+  display: block;
+}
+
+.topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  min-height: var(--topbar-h);
+  padding: 0 var(--s-8);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(16px) saturate(150%);
+}
+
+/* ---------- Marca ---------- */
+
+.top-logo {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  text-decoration: none;
+  color: var(--text);
+}
+
+.top-logo img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.top-logo b {
+  overflow: hidden;
+  font-size: 15.5px;
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Páginas (no meio) ---------- */
+
+.top-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.top-nav a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 13.5px;
+  font-weight: var(--fw-medium);
+  color: var(--text-3);
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: var(--r-pill);
+  transition:
+    color var(--t-fast) var(--ease),
+    background var(--t-fast) var(--ease);
+}
+
+.top-nav a:hover {
+  color: var(--text);
+}
+
+.top-nav a.active {
+  color: var(--text);
+  font-weight: 600;
+  background: var(--fill-2);
+}
+
+.top-nav .nav-count {
+  margin-left: 0;
+}
+
+/* ---------- Ações à direita ---------- */
+
+.top-actions {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 0;
+}
+
+/* No Painel o cabeçalho já tem o botão "Ativar dispositivo" */
+body[data-page='painel'] .top-actions #new-access {
+  display: none;
+}
+
+.top-actions #theme-toggle {
+  width: var(--control-h);
+  padding: 0;
+}
+
+/* Conta: inicial + seta; abre o menu com nome, mensalidade, Configurações e Sair */
+.user-menu {
+  position: relative;
+}
+
+.user-menu .user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--control-h);
+  padding: 0 8px 0 4px;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+}
+
+.user-menu .user-chip:hover,
+.user-menu .user-chip[aria-expanded='true'] {
+  background: var(--fill-1);
+  color: var(--text);
+}
+
+.user-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: calc(var(--z-topbar) + 1);
+  display: grid;
+  gap: 2px;
+  width: 248px;
+  padding: 8px;
+  background: var(--solid);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-3);
+  animation: rise-in var(--t-base) var(--ease);
+}
+
+.user-pop-head {
+  display: grid;
+  gap: 1px;
+  padding: 6px 10px 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.user-pop-head b {
+  overflow: hidden;
+  font-size: var(--fs-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-pop-head {
+  text-align: center;
+}
+
+.user-pop-head small {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+}
+
+.user-pop .plan-pill,
+.user-pop .filter-toggle {
+  justify-content: center; /* opções do menu da conta centralizadas (pedido do dono, 04/11/2026) */
+  width: 100%;
+  margin-bottom: 4px;
+}
+
+/* Mensalidade e créditos no menu da conta: quebram linha em vez de passar da margem (04/11/2026; "Mensalidade: em dia até
+   02/12/2026" ficava cortado à direita). */
+.user-pop .plan-pill {
+  height: auto;
+  min-height: var(--control-h-sm);
+  padding-block: 6px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: var(--r-md);
+}
+
+.user-pop .plan-pill .icon {
+  flex-shrink: 0;
+}
+
+/* Créditos (03/11/2026): ficam no alto; a linha no menu da conta só aparece onde o alto não tem espaço (responsive.css) */
+.user-pop .pop-credits {
+  display: none;
+}
+
+/* "Está funcionando?" (18/11/2026): no computador é o símbolo do wifi no alto; no celular vira linha daqui */
+.user-pop .pop-status {
+  display: none;
+}
+
+/* Sem a página Créditos para quem está logado: só mostra o número, sem levar a lugar nenhum */
+.plan-pill:not([href]) {
+  cursor: default;
+}
+
+.user-pop .filter-toggle .switch {
+  margin-left: auto;
+}
+
+.user-pop-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-md);
+}
+
+.user-pop-link:hover,
+.user-pop-link.active {
+  background: var(--fill-2);
+  color: var(--text);
+}
+
+.user-pop-link .icon {
+  color: var(--text-3);
+}
+
+/* ---------- Baixar o app (só a seta, ao lado do tema; 04/11/2026) ---------- */
+
+.dl-menu {
+  position: relative;
+}
+
+/* Configurações no pé do menu lateral: só no computador (sidebar.css); até 1100 px fica no menu do celular (.nav-settings) */
+.top-actions .side-settings {
+  display: none;
+}
+@media (min-width: 1101px) {
+  .top-nav .nav-settings {
+    display: none;
+  }
+}
+
+/* ---------- Sino de avisos (ao lado da logo; 04/11/2026) ---------- */
+
+.top-brand {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bell-menu {
+  position: relative;
+}
+
+#bell-btn {
+  position: relative;
+}
+
+/* Bolinha com o número de avisos não lidos */
+.bell-count {
+  position: absolute;
+  top: 1px;
+  right: -2px;
+  min-width: 18px;
+  margin: 0;
+  padding: 1px 5px;
+  font-size: var(--fs-micro);
+  line-height: 1.35;
+  color: #fff;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.bell-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: calc(var(--z-topbar) + 1);
+  display: flex;
+  flex-direction: column;
+  width: 380px;
+  max-width: calc(100vw - 24px);
+  max-height: min(72vh, 600px);
+  background: var(--solid);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-3);
+  animation: rise-in var(--t-base) var(--ease);
+}
+
+.bell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 12px 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.bell-head b {
+  font-size: var(--fs-section);
+}
+
+.bell-list {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: 0;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.bell-item {
+  padding: 10px;
+  border-radius: var(--r-md);
+}
+
+.bell-item.is-new {
+  background: var(--fill-1);
+}
+
+/* Aviso fixado (04/11/2026): sempre no topo do sino; borda e fundo discretos para destacar sem gritar. */
+.bell-item.is-pinned {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.bell-item.is-pinned + .bell-item:not(.is-pinned) {
+  margin-top: 6px;
+}
+
+.bell-pin .icon {
+  transform: rotate(35deg);
+}
+
+.bell-item p a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.bell-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.bell-item-head b {
+  min-width: 0;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.bell-item-meta {
+  margin-top: 2px;
+  font-size: var(--fs-micro);
+  color: var(--text-3);
+}
+
+.bell-item p {
+  margin-top: 6px;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--text-2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.bell-item-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.bell-list .empty {
+  padding: 28px 12px;
+}
+
+.dl-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: calc(var(--z-topbar) + 1);
+  width: 420px;
+  max-width: calc(100vw - 24px);
+  padding: 12px;
+  background: var(--solid);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-3);
+  animation: rise-in var(--t-base) var(--ease);
+}
+
+.dl-title {
+  padding: 2px 4px 10px;
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+}
+
+.dl-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dl-tile {
+  position: relative;
+  border-radius: var(--r-md);
+  background: var(--fill-1);
+  border: 1px solid var(--line);
+}
+
+.dl-open,
+.dl-tile.is-soon {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 14px 8px 12px;
+  text-align: center;
+  text-decoration: none;
+  color: var(--text);
+  border-radius: inherit;
+}
+
+.dl-open:hover {
+  background: var(--fill-2);
+}
+
+/* As logos são largas (marca escrita) e feitas para fundo claro (têm partes brancas e pretas): ficam numa faixa
+   clara, como nos cartões de Plataformas, nos dois temas (01/11/2026: no escuro apareciam pedaços brancos). */
+.dl-tile img {
+  box-sizing: content-box;
+  width: 84px;
+  height: 26px;
+  padding: 7px 12px;
+  margin-bottom: 6px;
+  object-fit: contain;
+  background: linear-gradient(180deg, #f4f5f8, #e4e7ed);
+  border-radius: var(--r-sm);
+}
+
+/* "Ocultar revendedores" no topo: só o ícone e a chave (o nome fica na dica), para não apertar as páginas */
+#only-mine-box > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.dl-tile b {
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.dl-tile small {
+  font-size: var(--fs-micro);
+  color: var(--text-3);
+}
+
+.dl-tile.is-soon {
+  opacity: 0.55;
+}
+
+/* Copiar o link: aparece no canto do quadro ao passar o mouse ou com o foco do teclado */
+.dl-copy {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--text-3);
+  cursor: pointer;
+  background: var(--solid);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+}
+
+.dl-tile:hover .dl-copy,
+.dl-copy:focus-visible {
+  opacity: 1;
+}
+
+.dl-copy:hover {
+  color: var(--text);
+}
+
+
+@media (hover: none) {
+  .dl-copy {
+    opacity: 1;
+  }
+}
+
+/* Sem menu lateral: os avisos voltam para o meio, embaixo */
+.shell:not([hidden]) ~ .toasts {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* Botão de menu: só quando as páginas não cabem na barra */
+.btn.nav-toggle {
+  display: none;
+}
+
+/* ---------- Telas médias e celular ---------- */
+
+@media (max-width: 1100px) {
+  /* Acima do fundo escuro do menu aberto (a lista de páginas mora dentro da barra) */
+  .topbar {
+    z-index: var(--z-sidebar);
+    display: flex;
+    gap: 10px;
+    padding: 0 20px;
+  }
+
+  .top-actions {
+    margin-left: auto;
+  }
+
+  /* Nada no alto encolhe (18/11/2026): com a barra em flex, a marca e os botões eram espremidos até "caber" na
+     largura, mas o desenho de dentro (logo, sino) não encolhe junto e passava por cima do vizinho — no celular a
+     logo aparecia cortada e o botão "Ativar dispositivo" em cima dela. Agora cada peça guarda o seu tamanho;
+     só o NOME do app encurta com "…". */
+  .top-brand {
+    flex: 0 0 auto;
+  }
+
+  .top-logo {
+    max-width: 46vw;
+  }
+
+  .top-logo img,
+  .bell-menu,
+  .top-actions > * {
+    flex: 0 0 auto;
+  }
+
+  .btn.nav-toggle {
+    display: inline-flex;
+    margin-right: -6px;
+  }
+
+  /* As páginas descem numa lista logo abaixo da barra */
+  .top-nav {
+    position: fixed;
+    top: var(--topbar-h);
+    left: 0;
+    right: 0;
+    z-index: var(--z-sidebar);
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--s-1); /* um pouco mais de ar entre as páginas (04/11/2026) */
+    padding: var(--s-3) 14px var(--s-4);
+    background: var(--solid);
+    border-bottom: 1px solid var(--line-2);
+    box-shadow: var(--shadow-3);
+    visibility: hidden;
+    opacity: 0;
+    transform: translateY(-6px);
+    transition:
+      opacity var(--t-base) var(--ease),
+      transform var(--t-base) var(--ease),
+      visibility 0s linear var(--t-base);
+  }
+
+  body.nav-open .top-nav {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity var(--t-base) var(--ease),
+      transform var(--t-base) var(--ease),
+      visibility 0s;
+  }
+
+  .top-nav a {
+    min-height: 46px;
+    padding: 0 14px;
+    font-size: 15px;
+    border-radius: var(--r-md);
+  }
+
+  .top-nav .nav-count {
+    margin-left: auto;
+  }
+
+  .nav-backdrop {
+    top: var(--topbar-h);
+    z-index: calc(var(--z-sidebar) - 1);
+  }
+}
+
+/* Tablet e celular (18/11/2026): "Está funcionando?" é o botão de menor uso do alto e, a partir daqui, sobrava
+   item para a largura (a 768 px a barra passava da tela; no celular a logo saía cortada). A função continua
+   inteira, como uma linha do menu da conta (.pop-status), junto com a mensalidade e os créditos. */
+@media (max-width: 900px) {
+  .top-actions #status-btn {
+    display: none;
+  }
+
+  .user-pop a.pop-status {
+    display: flex;
+  }
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    gap: 6px;
+    padding: 0 12px;
+  }
+
+  .top-logo b {
+    display: none;
+  }
+
+  .dl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dl-pop,
+  .bell-pop {
+    position: fixed;
+    top: calc(var(--topbar-h) + 6px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+  }
+
+  .top-brand {
+    gap: 2px;
+  }
+
+  .top-actions {
+    gap: 6px;
+  }
+
+  /* responsive.css deixa #logout só ícone no celular; aqui ele é uma linha do menu da conta */
+  .user-pop #logout {
+    width: 100%;
+    padding: 0 10px;
+  }
+
+  .user-pop .plan-long {
+    display: inline;
+  }
+
+  .user-pop .plan-short {
+    display: none;
+  }
+}
+
+/* Celular estreito (04/11/2026; passou de 359 para 420 px em 18/11/2026, quando a revenda com o selo de créditos
+   ainda estourava a 360, 390 e 412): a conta fica só com a inicial (sem a setinha) e os espaços diminuem. */
+@media (max-width: 420px) {
+  .topbar,
+  .top-actions {
+    gap: 4px;
+  }
+
+  .user-menu .user-chip {
+    padding: 0 4px;
+  }
+
+  .user-menu .user-chip > .icon {
+    display: none;
+  }
+}
+
+/* Nome ao lado da inicial: só no menu lateral do computador (sidebar.css) */
+.user-chip .chip-name {
+  display: none;
+}
+
+/* Busca rápida (10/12/2026): só no computador, com o menu na lateral (sidebar.css). No celular e até 1100 px, não aparece. */
+.quick-search {
+  display: none;
+}

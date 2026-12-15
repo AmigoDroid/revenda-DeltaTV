@@ -1,0 +1,129 @@
+/* Play+ · Painel — layout: barra superior e área de conteúdo (a barra única fica em topbar.css). */
+
+.shell {
+  min-height: 100vh;
+}
+
+/* Fundo escuro atrás do menu, quando ele abre como gaveta no celular */
+.nav-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-sidebar) - 1);
+  background: rgba(2, 3, 5, 0.62);
+  backdrop-filter: blur(3px);
+  animation: fade-in var(--t-base) var(--ease);
+}
+
+/* ---------- Barra superior ---------- */
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-topbar);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--topbar-h);
+  padding: 0 var(--s-8);
+  background: rgba(5, 6, 8, 0.7);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(16px) saturate(150%);
+}
+
+/* Botão do menu: só aparece quando o menu lateral vira gaveta (responsive.css) */
+.btn.nav-toggle {
+  display: none;
+}
+
+.crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-small);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.crumb b {
+  overflow: hidden;
+  font-weight: 600;
+  color: var(--text);
+  text-overflow: ellipsis;
+}
+
+.crumb .icon {
+  color: var(--text-4);
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+/* ---------- Conteúdo ---------- */
+
+.content {
+  flex: 1;
+  min-width: 0;
+  padding: 28px var(--s-8) 56px;
+}
+
+.page {
+  display: grid;
+  gap: var(--s-5);
+  max-width: var(--content-max);
+  margin: 0 auto;
+  animation: rise-in var(--t-slow) var(--ease);
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-bottom: 4px;
+}
+
+/* Título sem subtítulo: no meio da altura do botão ao lado (13/12/2026, pedido do dono: "Clientes" ficava abaixo do
+   "Novo cliente" no celular). Com subtítulo continua alinhado por baixo. */
+.page-head:not(:has(.page-sub)) {
+  align-items: center;
+}
+
+/* Chave "Todos da árvore" na altura do título (Dispositivos, 13/12/2026) */
+.page-head > .head-switch {
+  padding-left: 0;
+}
+
+.page-sub {
+  max-width: 720px;
+  margin-top: 6px;
+  font-size: var(--fs-body);
+  color: var(--text-3);
+}
+
+/* Aviso de falha ao carregar: fica acima da página aberta */
+.load-error {
+  max-width: var(--content-max);
+  margin: 0 auto var(--s-4);
+}
+
+/* ---------- Tema claro (29/10/2026): fundos translúcidos claros no lugar dos escuros ---------- */
+
+:where([data-theme='light']) .nav-backdrop {
+  background: rgba(15, 17, 21, 0.28);
+}
+
+:where([data-theme='light']) .topbar {
+  background: rgba(245, 246, 248, 0.82);
+}

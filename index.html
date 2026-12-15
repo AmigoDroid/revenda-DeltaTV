@@ -1,30 +1,30 @@
 <!doctype html>
 <html lang="pt-BR">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="referrer" content="no-referrer" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0b1323" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235d86ff'/%3E%3Cpath d='M16 7l9 17H7z' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&display=swap" rel="stylesheet" />
-    <title>Portal do Revendedor · DeltaTV</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module">
-      const isReset = /^\/redefinir-senha\/?$/.test(window.location.pathname);
-      if (isReset) {
-        const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-        window.__DELTA_PASSWORD_RESET_TOKEN__ = hash.get("token") || "";
-        window.history.replaceState(window.history.state, "", "/redefinir-senha");
-      }
-      const entry = isReset ? import("./src/reset-entry.jsx") : import("./src/main.jsx");
-      entry.catch(error => {
-        console.error("[delta-revenda] Falha ao carregar a interface", error);
-        document.getElementById("root").textContent = "Não foi possível carregar o portal. Atualize a página.";
-      });
-    </script>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#090e1b">
+  <script>
+(function () {
+  var root = document.documentElement;
+  function saved() { try { return localStorage.getItem('deltatv-theme'); } catch (e) { return null; } }
+  var t = saved(); if (t !== 'light' && t !== 'dark') t = 'dark';
+  root.dataset.theme = t;
+  window.ppTheme = {
+    get: function () { return root.dataset.theme; },
+    set: function (v) { try { localStorage.setItem('deltatv-theme', v); } catch (e) {} root.dataset.theme = v;
+      var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = v === 'light' ? '#f3f5fa' : '#090e1b'; },
+  };
+})();
+  </script>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <title>DeltaTV · Portal do revendedor</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Inter:wght@400..800&display=swap">
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
+</body>
 </html>

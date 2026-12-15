@@ -1,0 +1,747 @@
+/* Play+ · Painel — telas menores. Carregado por último: só ajusta o que os outros arquivos definiram.
+   1180 px: prévia da Aparência vai para baixo do formulário.
+   1024 px: o menu lateral vira gaveta (botão no topo).
+    760 px: celular — tabelas viram cartões, tudo em uma coluna. */
+
+@media (max-width: 1360px) {
+  /* Notebook (1280 px): menu um pouco mais estreito e menos margem, para a lista de aparelhos caber inteira */
+  :root {
+    --sidebar-w: 224px;
+  }
+
+  .topbar {
+    padding: 0 22px;
+  }
+
+  .content {
+    padding: 24px 22px 48px;
+  }
+
+  /* Tabelas mais justas: células com menos respiro */
+  .table th,
+  .table td {
+    padding-right: 9px;
+    padding-left: 9px;
+  }
+
+  .table--devices .cell-clip {
+    max-width: 128px;
+  }
+
+  .table--customers .cell-person b,
+  .table--customers .cell-one-line {
+    max-width: 180px;
+  }
+
+  .note-cell {
+    max-width: 190px;
+  }
+}
+
+@media (max-width: 1180px) {
+  .appearance,
+  .dash-grid--wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preview-wrap {
+    position: static;
+  }
+}
+
+@media (max-width: 1024px) {
+  :root {
+    --drawer-w: 520px;
+  }
+
+  .btn.nav-toggle {
+    display: inline-flex;
+    margin-left: -6px;
+  }
+
+  .topbar {
+    padding: 0 20px;
+  }
+
+  .content {
+    padding: 22px 20px 48px;
+  }
+
+  .shell:not([hidden]) ~ .toasts {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+
+@media (max-width: 760px) {
+  :root {
+    --fs-title: 23px;
+  }
+
+  /* 16 px evita o zoom automático do iPhone ao tocar num campo */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .topbar {
+    gap: 8px;
+    padding: 0 12px;
+  }
+
+  .content {
+    padding: 18px 14px 44px;
+  }
+
+  .page {
+    gap: var(--s-4);
+  }
+
+  .crumb span,
+  .crumb .icon {
+    display: none;
+  }
+
+  .crumb b {
+    font-size: 14.5px;
+  }
+
+  .top-actions {
+    gap: 6px;
+  }
+
+  /* Barra superior compacta: só os ícones; os textos continuam para leitores de tela */
+  .filter-toggle {
+    gap: 7px;
+    padding: 0 10px;
+  }
+
+  .filter-toggle > span,
+  .btn .btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  /* Mensalidade no topo: só o texto curto ("até 26/07/27"), sem quebrar linha */
+  .plan-pill {
+    padding: 0 10px;
+    white-space: nowrap;
+  }
+
+  .plan-long {
+    display: none;
+  }
+
+  .plan-short {
+    display: inline;
+  }
+
+  .user-chip {
+    padding: 0 4px;
+  }
+
+  .user-chip-text {
+    display: none;
+  }
+
+  #logout,
+  #new-access {
+    width: var(--control-h);
+    padding: 0;
+  }
+
+  /* ---- Filtros: busca e botão "Filtros" na mesma linha; os seletores abrem ao tocar no botão ---- */
+  .filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+
+  .filters .search {
+    max-width: none;
+  }
+
+  .filters-toggle {
+    display: inline-flex;
+    height: var(--control-h);
+  }
+
+  /* Abas + total: as abas ficam com a largura toda (rolando) e o total desce, alinhado à direita */
+  .tabs-bar {
+    flex-wrap: wrap;
+  }
+
+  .tabs-bar > .dev-tabs {
+    flex-basis: 100%;
+  }
+
+  .tabs-total {
+    margin-left: auto;
+    padding: var(--s-2) 0 0;
+    border-bottom: 0;
+  }
+
+  /* No computador a .filter-row "some" (display: contents); aqui ela volta a ser a linha dos seletores */
+  .filters .filter-row {
+    display: flex;
+    grid-column: 1 / -1;
+  }
+
+  .filters:not(.is-open) .filter-row {
+    display: none;
+  }
+
+  .filters.is-open .filters-toggle {
+    color: #fff;
+    background: var(--accent-soft);
+    border-color: var(--accent-line);
+  }
+
+  /* Dispositivos: sem o botão "Filtros"; Situação e Plataforma sempre à vista, o resto em "Mais filtros" */
+  .filters--more {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filters--more:not(.is-open) .filter-row {
+    display: flex;
+  }
+
+  /* Caixa de entrada no topo de Dispositivos: só o primeiro item e os totais */
+  .inbox-bar-items > :nth-child(n + 2) {
+    display: none;
+  }
+
+  /* Assistente: os três jeitos de informar o aparelho dividem a largura */
+  .wz .segmented {
+    display: flex;
+    width: 100%;
+  }
+
+  .wz .segmented > .btn {
+    flex: 1 1 auto;
+  }
+
+  .filter-row select {
+    flex: 1 1 calc(50% - 4px);
+    max-width: none;
+    height: var(--control-h);
+  }
+
+  .toggle-chip {
+    flex: 1 1 calc(50% - 4px);
+    justify-content: center;
+    height: var(--control-h);
+  }
+
+  /* ---- Caixa de entrada e linhas de aparelho: os botões descem para baixo do texto ---- */
+  .inbox {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inbox-head {
+    flex-wrap: wrap;
+  }
+
+  .dev-line {
+    flex-wrap: wrap;
+  }
+
+  .dev-line-text {
+    flex: 1 1 60%;
+  }
+
+  .dev-line-actions {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+  }
+
+  /* ---- Janela: ocupa a tela inteira no celular ---- */
+  .modal,
+  .modal--small,
+  .modal--wizard {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .modal-head {
+    padding: 14px 10px 12px 16px;
+  }
+
+  .modal-body {
+    padding: 14px 14px 18px;
+  }
+
+  .modal-foot {
+    padding: 10px 14px;
+  }
+
+  .modal-foot .btn {
+    flex: 1 1 auto;
+    height: 42px;
+  }
+
+  .wz-step {
+    padding: 14px 12px;
+  }
+
+  .wz-summary {
+    flex-basis: 100%;
+  }
+
+  .choices--plans {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .code-input {
+    max-width: none;
+  }
+
+  .quick-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  /* O "Mais ações" (⋮) fica do tamanho dele */
+  .quick-actions .btn.icon-only {
+    flex: none;
+  }
+
+  .form-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cell-clip {
+    max-width: none;
+  }
+
+  .pager-word {
+    display: none;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .card {
+    padding: var(--s-4);
+  }
+
+  .dash-grid,
+  .dns-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .platforms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .plat-foot {
+    flex-wrap: wrap;
+  }
+
+  .search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  /* ---- Tabelas viram cartões: cada linha é um cartão, cada célula mostra o nome da coluna (data-label) ---- */
+  .table-wrap,
+  .table-wrap--scroll {
+    max-height: none;
+    overflow: visible;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .table {
+    display: block;
+    min-width: 0;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .table tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .table tbody tr,
+  .table tbody tr:nth-child(even) {
+    display: block;
+    padding: 6px 14px;
+    background: var(--glass);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-1);
+  }
+
+  .table tbody tr:hover td:first-child {
+    box-shadow: none;
+  }
+
+  .table td {
+    position: relative;
+    display: block;
+    min-height: 38px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .table td:last-child {
+    border-bottom: 0;
+  }
+
+  .table td[data-label] {
+    padding-left: 40%;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .table td[data-label]::before {
+    content: attr(data-label);
+    position: absolute;
+    top: 10px;
+    left: 0;
+    width: 38%;
+    font-size: var(--fs-caption);
+    color: var(--text-3);
+    text-align: left;
+  }
+
+  .table td.cell-main {
+    font-size: 15px;
+  }
+
+  .table td.actions {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    width: auto;
+    background: none;
+  }
+
+  .table td.actions .btn + .btn {
+    margin-left: 0;
+  }
+
+  .table td[data-label] .cell-stack {
+    justify-items: end;
+  }
+
+  .table td[data-label] .cell-stack > * {
+    text-align: right;
+  }
+
+  .note-cell {
+    max-width: 100%;
+    white-space: normal;
+  }
+
+  .table-wrap > .empty {
+    background: var(--glass);
+    border: 1px dashed var(--line-2);
+    border-radius: var(--r-xl);
+  }
+
+  /* ---- Gaveta, diálogo e avisos ---- */
+  .drawer-head {
+    padding: 14px 10px 12px 16px;
+  }
+
+  .drawer-body {
+    padding: 16px 16px 24px;
+  }
+
+  .drawer-foot {
+    padding: 10px 16px;
+  }
+
+  .kv {
+    grid-template-columns: 112px minmax(0, 1fr);
+  }
+
+  /* Item de lista com botões: os botões descem para a linha de baixo quando falta espaço para o texto */
+  .list-item {
+    flex-wrap: wrap;
+  }
+
+  .list-item > div:first-child {
+    flex: 1 1 62%;
+  }
+
+  .log-item {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .dialog-actions {
+    flex-direction: column-reverse;
+  }
+
+  .dialog-actions .btn {
+    width: 100%;
+    height: 42px;
+  }
+
+  .toasts,
+  .shell:not([hidden]) ~ .toasts {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+
+  .login-card {
+    padding: 26px 20px 22px;
+  }
+
+  .pager-info {
+    flex-basis: 100%;
+    margin: 4px 0 0;
+    text-align: center;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Assistente: "Cadastrar cliente novo" e "Associar a cliente" um embaixo do outro */
+  .pick-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 380px) {
+  .platforms {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  /* Vencimentos da semana: nome e data em cima; situação e botão embaixo */
+  .expiry-row {
+    flex-wrap: wrap;
+  }
+
+  .expiry-text {
+    flex: 1 1 60%;
+  }
+
+  .expiry-when {
+    margin-left: 46px;
+  }
+
+  .expiry-wa {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 40px;
+  }
+}
+
+/* Configurações: abas com rolagem na horizontal e cartões em uma coluna no celular */
+@media (max-width: 760px) {
+  .settings-tabs {
+    margin-right: calc(-1 * 14px);
+    margin-left: calc(-1 * 14px);
+    padding-right: 14px;
+    padding-left: 14px;
+  }
+
+  .settings-cols,
+  .settings-cols--even {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Tema claro (29/10/2026): fundo e sombra do menu em gaveta, texto do botão "Filtros" aberto ---------- */
+@media (max-width: 1024px) {
+}
+
+@media (max-width: 760px) {
+  :where([data-theme='light']) .filters.is-open .filters-toggle {
+    color: var(--accent-text);
+  }
+}
+
+/* Selo do plano no alto (02/11/2026): em telas médias sem a palavra Plano/Teste; no celular não cabe no topo e some
+   (a data continua no menu da conta, na frase do Painel e no aviso de 5 dias). */
+@media (max-width: 900px) {
+  .top-plan-label {
+    display: none;
+  }
+}
+
+/* 29/11/2026 (pedido do dono): no celular o selo do plano volta ao alto em versão curta ("20/12", "3 dias");
+   o lugar sai do sino e do tema, que passam para o menu dos 3 tracinhos (.nav-phone). O número de avisos não
+   lidos aparece no próprio botão do menu (#menu-count) e na linha "Avisos". */
+.top-plan-mini,
+.top-nav .nav-phone,
+.nav-toggle .menu-count {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .top-plan-full {
+    display: none;
+  }
+
+  .top-plan-mini {
+    display: inline;
+  }
+
+  .top-actions #top-plan.is-unlimited,
+  .top-actions #theme-toggle,
+  .top-brand #bell-btn {
+    display: none;
+  }
+
+  .nav-toggle {
+    position: relative;
+  }
+
+  .nav-toggle .menu-count:not([hidden]) {
+    display: inline-block;
+    position: absolute;
+    top: 1px;
+    right: -2px;
+    min-width: 18px;
+    margin: 0;
+    padding: 1px 5px;
+    font-size: var(--fs-micro);
+    line-height: 1.35;
+    color: #fff;
+    background: var(--accent);
+    pointer-events: none;
+  }
+
+  .top-nav .nav-phone {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 46px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: var(--fw-medium);
+    color: var(--text-3);
+    text-align: left;
+    background: none;
+    border: 0;
+    border-radius: var(--r-md);
+    cursor: pointer;
+  }
+
+  .top-nav .nav-phone:hover {
+    color: var(--text);
+  }
+
+  #nav-bell {
+    border-top: 1px solid var(--line-2);
+    border-radius: 0 0 var(--r-md) var(--r-md);
+    margin-top: var(--s-1);
+  }
+}
+
+/* Créditos no alto (03/11/2026): no celular sem a palavra "Créditos" (só o ícone e o número). Onde não cabe no alto
+   (administrador até 600 px, que já tem "Ocultar revendedores"; qualquer conta até 420 px), vai para o menu da conta.
+   A palavra sai a partir de 900 px (18/11/2026, o mesmo limite do selo da mensalidade): com ela a barra da revenda
+   passava da tela no tablet em pé (768 px). */
+@media (max-width: 900px) {
+  .top-credits-label {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .top-actions #top-credits.is-unlimited {
+    display: none;
+  }
+
+  .user-pop .pop-credits.is-unlimited {
+    display: inline-flex;
+  }
+}
+
+/* 18/11/2026: passou de 359 para 420 px. Com o selo de créditos no alto, a barra da revenda não cabia a 360, 390 e
+   412 px (a logo saía cortada e o "Ativar dispositivo" ficava em cima dela); nessas larguras os créditos descem
+   para o menu da conta, como já acontecia nos celulares mais estreitos. */
+/* 24/11/2026 (pedido do dono): até 420 px os créditos voltam para o alto e quem sai é o botão de baixar o app. */
+@media (max-width: 420px) {
+  .top-actions .dl-menu {
+    display: none;
+  }
+}
+
+/* Celular (12/12/2026, pedido do dono): o selo "Vencido" do plano encostado à direita, como os outros valores do cartão. */
+@media (max-width: 760px) {
+  .table td[data-label] .cell-stack > .badge.plan-expired {
+    justify-self: end;
+  }
+}
+
+/* DNS aberto no celular (13/12/2026): o destaque azul vai no cartão inteiro, com a barra na borda do cartão; antes a
+   barra ficava na célula do nome, grudada no texto. */
+@media (max-width: 760px) {
+  #dns-list .dns-row.is-editing {
+    background: var(--info-soft);
+    box-shadow: inset 4px 0 0 var(--info), var(--shadow-1);
+  }
+
+  #dns-list .dns-row.is-editing > td,
+  #dns-list .dns-row.is-editing > td:first-child {
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+/* Créditos no celular (13/12/2026): as três abas (Comprar, Venda, Pacotes) cabem sem rolar */
+@media (max-width: 760px) {
+  #cr-tabs {
+    gap: 0;
+  }
+
+  #cr-tabs .stab {
+    padding: 0 10px;
+  }
+}
+
+/* Faixas e pacotes fechados no celular (13/12/2026, pedido do dono): a lixeira fica na mesma linha dos dois campos,
+   em vez de descer sozinha para a linha de baixo. */
+@media (max-width: 760px) {
+  #ms-tiers .ms-row,
+  #ms-packs .ms-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  #ms-tiers .ms-row > .btn,
+  #ms-packs .ms-row > .btn {
+    grid-column: auto;
+    align-self: end;
+  }
+
+  #ms-tiers .ms-row > .ms-del-spacer {
+    display: block;
+  }
+}

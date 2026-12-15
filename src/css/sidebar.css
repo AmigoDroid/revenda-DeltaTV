@@ -1,0 +1,354 @@
+/* Play+ · Painel — menu na lateral esquerda no computador (de volta em 01/11/2026: o topo de 29/10 ficou confuso).
+   Carregado depois de topbar.css e só vale acima de 1100 px: é a mesma barra (.topbar), reorganizada em coluna.
+   Até 1100 px continua a barra no topo com o botão de menu (topbar.css). Só usa tokens de cor (temas claro e escuro). */
+
+@media (min-width: 1101px) {
+  :root {
+    --side-w: 248px;
+  }
+
+  .main {
+    padding-left: var(--side-w);
+  }
+
+  .topbar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--z-sidebar);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    width: var(--side-w);
+    min-height: 0;
+    padding: 18px 14px 16px;
+    overflow-y: auto;
+    background: var(--solid);
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+    backdrop-filter: none;
+  }
+
+  /* ---------- Marca ---------- */
+
+  /* Logo à esquerda e o sino de avisos à direita, na mesma linha (04/11/2026) */
+  .top-brand {
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: var(--s-10); /* mais espaço entre a logo e a primeira página (pedido do dono, 04/11/2026) */
+  }
+
+  .top-logo {
+    padding: 0 8px;
+  }
+
+  /* O quadro dos avisos abre ao lado do menu lateral, no alto */
+  .bell-pop {
+    position: fixed;
+    top: 14px;
+    left: calc(var(--side-w) + 12px);
+    z-index: calc(var(--z-topbar) + 3); /* por cima do selo de créditos e da busca rápida (10/12/2026), que também ficam no alto */
+  }
+
+  .top-logo img {
+    width: 30px;
+    height: 30px;
+  }
+
+  /* ---------- Páginas ---------- */
+
+  .top-nav {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--s-1);
+  }
+
+  /* Itens mais altos e arejados (04/11/2026); em janela baixa (abaixo), voltam ao tamanho antigo para o pé caber sem rolar */
+  .top-nav a {
+    gap: var(--s-3);
+    min-height: 46px;
+    padding: 0 var(--s-3);
+    font-size: var(--fs-section);
+    border-radius: var(--r-md);
+  }
+
+  .top-nav a .icon {
+    color: var(--text-3);
+  }
+
+  .top-nav a:hover {
+    background: var(--fill-1);
+  }
+
+  .top-nav a.active .icon {
+    color: var(--accent, var(--text));
+  }
+
+  .top-nav .nav-count {
+    margin-left: auto;
+  }
+
+  /* ---------- Embaixo: Ativar, Ocultar revendedores e Configurações (no lugar de "Baixar o app", 04/11/2026) ---------- */
+
+  .top-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 18px;
+  }
+
+  .top-actions #new-access,
+  .top-actions #only-mine-box,
+  .top-actions .side-settings {
+    grid-column: 1 / -1;
+  }
+
+  .top-actions #new-access { order: 1; }
+  .top-actions #only-mine-box { order: 2; }
+  .top-actions .side-settings { order: 3; }
+
+  /* O Painel já tem o seu "Ativar dispositivo" no cabeçalho, mas na lateral ele fica sempre no mesmo lugar */
+  body[data-page='painel'] .top-actions #new-access {
+    display: inline-flex;
+  }
+
+  .top-actions #new-access {
+    justify-content: center;
+    width: 100%;
+  }
+
+  /* Configurações: texto e ícone centralizados no botão (pedido do dono, 04/11/2026) */
+  .top-actions .side-settings {
+    display: inline-flex;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+    padding: 0 12px;
+    border-radius: var(--r-md);
+  }
+
+  .top-actions .side-settings .icon {
+    color: var(--text-3);
+  }
+
+  .top-actions .side-settings.active {
+    color: var(--text);
+    background: var(--fill-2);
+  }
+
+  /* "Ocultar revendedores": na lateral cabe o nome */
+  #only-mine-box {
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: var(--r-md);
+  }
+
+  #only-mine-box > span {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+
+  #only-mine-box .switch {
+    margin-left: auto;
+  }
+
+  /* Conta (o círculo com a inicial) e tema: no alto, à direita, numa faixa fixa sobre o conteúdo (pedido do dono, 01/11/2026).
+     A faixa é o ::before da .main; o conteúdo desce para não ficar embaixo dela. */
+  .main::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: var(--side-w);
+    right: 0;
+    z-index: var(--z-topbar);
+    height: var(--topbar-h); /* os grudados das páginas (pages.css) param logo abaixo */
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .content {
+    padding-top: 92px;
+  }
+
+  .top-actions .user-menu,
+  .top-actions .dl-menu,
+  .top-actions #status-btn,
+  .top-actions #theme-toggle {
+    position: fixed;
+    top: calc((var(--topbar-h) - var(--control-h)) / 2);
+    z-index: calc(var(--z-topbar) + 1);
+  }
+
+  .top-actions .user-menu {
+    right: var(--s-8);
+  }
+
+  /* o círculo + a setinha têm largura fixa: o tema fica sempre logo à esquerda */
+  .user-menu .user-chip {
+    justify-content: center;
+    width: 62px;
+  }
+
+  .top-actions #theme-toggle {
+    right: calc(var(--s-8) + 62px + 8px);
+  }
+
+  /* Baixar o app: a seta logo à esquerda do tema (04/11/2026); o quadro abre para baixo, alinhado à direita */
+  .top-actions .dl-menu {
+    right: calc(var(--s-8) + 62px + 8px + var(--control-h) + 8px);
+  }
+
+  /* "Está funcionando?" (wifi) logo à esquerda do Baixar o app (09/11/2026) */
+  .top-actions #status-btn {
+    right: calc(var(--s-8) + 62px + 8px + 2 * var(--control-h) + 16px);
+  }
+
+  /* Vencimento do plano (revenda), à esquerda do Baixar o app (02/11/2026) */
+  .top-actions #top-plan {
+    position: fixed;
+    top: calc((var(--topbar-h) - var(--control-h-sm)) / 2);
+    right: calc(var(--s-8) + 62px + 8px + 3 * var(--control-h) + 26px);
+    z-index: calc(var(--z-topbar) + 1);
+  }
+
+  /* Créditos de quem está logado (03/11/2026): no espaço vazio do alto, logo à direita do menu lateral,
+     alinhado com o título da página (pedido do dono) */
+  .top-actions #top-credits {
+    position: fixed;
+    top: calc((var(--topbar-h) - var(--control-h-sm)) / 2);
+    left: calc(var(--side-w) + var(--s-8));
+    z-index: calc(var(--z-topbar) + 1);
+  }
+
+  .user-pop {
+    top: calc(100% + 8px);
+    bottom: auto;
+    left: auto;
+    right: 0;
+    width: 232px;
+  }
+
+  /* Janela baixa (menos de 700 px de altura): menu mais junto, para Ativar e Configurações caberem sem rolar */
+  @media (max-height: 700px) {
+    .top-brand {
+      margin-bottom: var(--s-5);
+    }
+
+    .top-nav {
+      gap: 2px;
+    }
+
+    .top-nav a {
+      min-height: 40px;
+    }
+  }
+
+  /* Avisos (toasts) no meio da área de conteúdo, não da janela toda */
+  .shell:not([hidden]) ~ .toasts {
+    left: calc(50% + var(--side-w) / 2);
+  }
+}
+
+/* Busca rápida no alto (10/12/2026, pedido do dono): na faixa fixa, entre os créditos (à esquerda) e os botões da
+   direita. A revenda tem o vencimento do plano à direita: a busca fica um pouco mais estreita (body[data-role], app.js). */
+@media (min-width: 1101px) {
+  .quick-search {
+    --qs-left: calc(var(--side-w) + var(--s-8) + 200px);
+    --qs-right: 260px;
+    position: fixed;
+    top: calc((var(--topbar-h) - var(--control-h)) / 2);
+    left: var(--qs-left);
+    z-index: calc(var(--z-topbar) + 2);
+    display: block;
+    width: min(400px, calc(100vw - var(--qs-left) - var(--qs-right)));
+  }
+
+  body[data-role='reseller'] .quick-search {
+    --qs-right: 410px;
+  }
+
+  .quick-search .search {
+    max-width: none;
+  }
+
+  .qs-pop {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    width: max(100%, 360px);
+    max-height: min(480px, 70vh);
+    padding: var(--s-2);
+    overflow-y: auto;
+    background: var(--solid);
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-3);
+    animation: rise-in var(--t-base) var(--ease);
+  }
+
+  .qs-group {
+    padding: var(--s-2) var(--s-2) var(--s-1);
+    font-size: var(--fs-micro);
+    font-weight: var(--fw-semi);
+    color: var(--text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .qs-item {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    width: 100%;
+    padding: var(--s-2);
+    font: inherit;
+    font-size: var(--fs-body);
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: var(--r-md);
+  }
+
+  .qs-item > .icon {
+    flex: none;
+    color: var(--text-3);
+  }
+
+  .qs-item > span {
+    display: grid;
+    min-width: 0;
+  }
+
+  .qs-item b,
+  .qs-item small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .qs-item small {
+    font-size: var(--fs-caption);
+    color: var(--text-3);
+  }
+
+  .qs-item:hover,
+  .qs-item.is-active {
+    background: var(--fill-2);
+  }
+
+  .qs-empty {
+    padding: var(--s-3);
+    font-size: var(--fs-small);
+    color: var(--text-3);
+  }
+}

@@ -1,0 +1,340 @@
+/* Play+ · Painel — camada "mínima" (29/10/2026).
+   Pedido do dono: páginas mais objetivas, com pouco texto e uma cor de destaque só para a ação principal.
+   Painel de Controle: cabeçalho em cartão (quem está logado + "Ativar dispositivo"), 4 números e o conteúdo em abas.
+   Relatórios e Problemas: a mesma barra de abas no topo, como se fossem uma página só.
+   Regra deste arquivo: SÓ tokens de cor (var(--...)), nunca cor escrita, para valer no tema escuro e no claro.
+   Vem depois de premium.css; para voltar ao visual anterior, basta tirar o <link>. */
+
+/* ==========================================================================
+   Painel de Controle: cabeçalho em cartão
+   ========================================================================== */
+
+.dash-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding: var(--s-5) var(--s-6);
+}
+
+.dash-hero-text {
+  min-width: 0;
+}
+
+.dash-hero h1 {
+  font-size: 22px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.dash-hero-sub {
+  margin-top: 4px;
+  font-size: var(--fs-small);
+  color: var(--text-3);
+}
+
+.dash-hero-sub:empty {
+  display: none;
+}
+
+/* Mensalidade perto do fim ou vencida: só o texto muda de cor */
+.dash-hero-sub.is-warn {
+  color: var(--warn);
+}
+
+.dash-hero .btn {
+  flex: none;
+}
+
+/* ==========================================================================
+   Canais oficiais (08/11/2026): cartão compacto entre o cabeçalho e os números.
+   Botões neutros; só o ícone ganha a cor do canal (verde do WhatsApp = --ok, azul do Telegram = --info).
+   ========================================================================== */
+
+.dash-channels {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-4) var(--s-5);
+  padding-right: calc(var(--s-5) + 28px); /* espaço do "×" no canto */
+}
+
+.dash-channels-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.dash-channels-sub {
+  margin-top: 2px;
+  font-size: var(--fs-small);
+  color: var(--text-3);
+}
+
+.dash-channels-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  flex: none;
+}
+
+.dash-channel-wa .icon {
+  color: var(--ok);
+}
+
+.dash-channel-tg .icon {
+  color: var(--info);
+}
+
+.dash-channels-close {
+  position: absolute;
+  top: var(--s-2);
+  right: var(--s-2);
+  color: var(--text-3);
+}
+
+/* ==========================================================================
+   Números no estilo da referência: rótulo pequeno em cima, número grande, uma linha discreta embaixo.
+   Sem ícone colorido (menos cor na tela).
+   ========================================================================== */
+
+.stats--minimal .stat {
+  grid-template-areas:
+    'label'
+    'value'
+    'hint';
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+  padding: var(--s-4) var(--s-5);
+  /* Fundo: o mesmo do .stat (o tema claro cuida dele) */
+}
+
+.stats--minimal .stat:hover {
+  border-color: var(--line-3);
+  transform: none;
+}
+
+.stats--minimal .stat-icon {
+  display: none;
+}
+
+.stats--minimal .stat-label {
+  margin-top: 0;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  color: var(--text-3);
+}
+
+.stats--minimal .stat > b {
+  margin-top: 6px;
+  font-size: 30px;
+  color: var(--text);
+}
+
+.stats--minimal .stat-hint {
+  margin-top: 2px;
+  color: var(--text-3);
+}
+
+/* ==========================================================================
+   Abas dentro da página (Painel; Relatórios/Problemas). Usam .stab como Dispositivos e Configurações.
+   ========================================================================== */
+
+/* As abas ficam coladas no conteúdo que elas trocam */
+#page-painel .dev-tabs,
+.report-tabs,
+.tabs-bar.report-bar {
+  margin-bottom: calc(var(--s-1) - var(--s-5));
+}
+
+/* Relatórios e Problemas: a chave "Todos da árvore" afastada da margem, como o total em Dispositivos */
+.report-bar .tree-switch {
+  padding-right: var(--s-3);
+}
+
+/* Relatórios e Problemas: as abas são links (uma rota cada), marcadas pela página aberta */
+a.stab {
+  text-decoration: none;
+}
+
+.stab[aria-current='page'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+/* Cartão de quem atualizou o app: sem cabeçalho, a aba já diz o que é */
+#dash-updated-card {
+  padding-top: var(--s-3);
+}
+
+/* Linha de cima do cartão (só o administrador, 10/12/2026): o período à esquerda e a chave "Todos da árvore" à direita */
+.updated-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2) var(--s-3);
+  margin-bottom: var(--s-3);
+}
+
+.updated-head[hidden] {
+  display: none;
+}
+
+.updated-head > .tree-switch {
+  padding-left: 0;
+}
+
+/* ==========================================================================
+   Celular (~375 px): cabeçalho empilha, números em 2 colunas, abas rolando na horizontal
+   ========================================================================== */
+
+@media (max-width: 760px) {
+  .dash-hero {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--s-4);
+  }
+
+  .dash-hero h1 {
+    font-size: 20px;
+  }
+
+  .dash-hero .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .dash-channels {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--s-4);
+  }
+
+  .dash-channels-text {
+    padding-right: 28px; /* o "×" fica no canto, ao lado do título */
+  }
+
+  .dash-channels-actions .btn {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+
+  .stats--minimal {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats--minimal .stat {
+    padding: var(--s-3) var(--s-4);
+  }
+
+  .stats--minimal .stat > b {
+    font-size: 26px;
+  }
+
+  #page-painel .dev-tabs,
+  .report-tabs {
+    margin-bottom: calc(var(--s-1) - var(--s-4));
+    overflow-x: auto;
+  }
+
+  .tabs-bar.report-bar {
+    margin-bottom: calc(var(--s-1) - var(--s-4));
+  }
+}
+
+/* ---------- Painel: metade Plataformas, metade Aguardando ativação (29/10/2026) ----------
+   auto-fit: com o bloco dos aguardando escondido (revenda), as plataformas ocupam a largura toda. */
+.dash-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: var(--s-5);
+  align-items: start;
+}
+
+.dash-split .card-head {
+  margin-bottom: var(--s-3);
+}
+
+/* Coluna da direita: Aguardando ativação e, embaixo, as abas Pede ação / Atualizaram o app */
+.dash-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  min-width: 0;
+}
+
+/* Aguardando ativação: 5 à vista, o resto com rolagem (a altura de 5 linhas é medida em dashboard.js) */
+#dash-wait-list {
+  max-height: 340px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.dash-wait .card-title .stab-count:empty {
+  display: none;
+}
+
+/* Barra da seleção: Todos, quantos, Excluir e Cancelar */
+.wait-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  margin-bottom: var(--s-3);
+  background: var(--fill-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+
+.wait-bulk #dash-wait-n {
+  margin-right: auto;
+}
+
+.wait-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+/* Linha: a caixinha só aparece no modo de seleção */
+.wait-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: var(--r-md);
+}
+
+.wait-row > .dev-line {
+  flex: 1;
+  min-width: 0;
+}
+
+.wait-check {
+  display: none;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.is-selecting .wait-check {
+  display: block;
+}
+
+.is-selecting .wait-row {
+  cursor: pointer;
+}
+
+.wait-row.is-picked {
+  background: var(--accent-soft);
+}
+
+/* Na metade da tela, os quadros das plataformas se ajustam à largura do bloco (pages.css fixa 3 ou 6 colunas pela tela) */
+.dash-plat .platforms {
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+}

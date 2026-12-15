@@ -1,0 +1,72 @@
+/* Play+ · Painel — utilitários: classes pequenas, de uma função só, usadas em qualquer lugar. */
+
+.muted {
+  color: var(--text-3);
+}
+
+.small {
+  font-size: var(--fs-caption);
+}
+
+.strong {
+  font-weight: 650;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.is-link {
+  cursor: pointer;
+}
+
+.is-link:hover {
+  color: var(--accent-text);
+}
+
+/* Existe para leitores de tela, não aparece na página */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 0;
+  clip: rect(0, 0, 0, 0);
+}
+
+/* Coluna curta centralizada (contadores, datas curtas, situação): título e conteúdo no meio da coluna, a setinha de
+   ordenar vai junto do texto. Pedido do dono, 05/11/2026. Só em tela larga: no celular a tabela vira cartão e a
+   célula segue o padrão do cartão (nome da coluna à esquerda, valor à direita). */
+@media (min-width: 761px) {
+  .table th.c,
+  .table td.c {
+    text-align: center;
+  }
+
+  .table th.c .th-sort {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .table td.c .cell-stack {
+    justify-items: center;
+  }
+
+  /* Selo "Teste terminou"/"Vencida" no meio da coluna Plano, alinhado com a data embaixo (08/12/2026). */
+  .table td.c .cell-stack > .badge.plan-expired {
+    justify-self: center;
+  }
+
+  /* Aparelho no meio da coluna (09/11/2026): o bloco ícone + nome fica centralizado, mas as duas linhas do nome seguem
+     alinhadas uma embaixo da outra, encostadas no ícone. */
+  .table td.c .cell-device .cell-stack {
+    justify-items: start;
+  }
+}

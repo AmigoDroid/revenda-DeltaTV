@@ -1,0 +1,1256 @@
+/* Play+ · Painel — camada "premium" (25/10/2026).
+   Pedido do dono: botões e selos de situação mais bonitos, sem o aspecto de painel tradicional.
+   Fica por cima de components.css e pages.css; para voltar ao visual anterior, basta tirar o <link> deste arquivo.
+   Ideia: superfícies escuras com borda de luz (mais clara em cima), formas em cápsula, selos com um ícone
+   redondo na cor da situação e o texto claro, sem moldura colorida. */
+
+:root {
+  --font-sans: 'Geist', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --surface-btn: #14171e;
+  --surface-btn-hover: #1b1f28;
+  --edge-top: rgba(255, 255, 255, 0.16);
+  --edge-bottom: rgba(255, 255, 255, 0.04);
+  --capsule: #11141a;
+  --tone: var(--text-3);
+}
+
+/* Tema claro: superfícies brancas, borda em cinza (mais escura embaixo, como a luz vinda de cima). Regras no fim do arquivo. */
+:root[data-theme='light'] {
+  --surface-btn: #fff;
+  --surface-btn-hover: #f3f4f6;
+  --edge-top: rgba(15, 17, 21, 0.1);
+  --edge-bottom: rgba(15, 17, 21, 0.17);
+  --capsule: #f1f2f4;
+}
+
+body {
+  font-feature-settings: 'ss01', 'cv11';
+  letter-spacing: -0.005em;
+}
+
+/* ==========================================================================
+   Botões: cápsula, borda de luz e brilho suave na ação principal
+   ========================================================================== */
+
+.btn {
+  --btn-bg: var(--surface-btn);
+  --btn-bg-hover: var(--surface-btn-hover);
+  height: 40px;
+  padding: 0 18px;
+  font-size: 13.5px;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background:
+    linear-gradient(var(--btn-bg), var(--btn-bg)) padding-box,
+    linear-gradient(180deg, var(--edge-top), var(--edge-bottom)) border-box;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 18px -12px rgba(0, 0, 0, 0.9);
+}
+
+.btn:hover {
+  background:
+    linear-gradient(var(--btn-bg-hover), var(--btn-bg-hover)) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.06)) border-box;
+  border-color: transparent;
+  transform: none;
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn.primary {
+  --btn-fg: #fff;
+  font-weight: 620;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, #fff), var(--accent)) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.05)) border-box;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.5),
+    0 10px 28px -12px color-mix(in srgb, var(--accent) 90%, transparent);
+}
+
+.btn.primary:hover {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, #fff), color-mix(in srgb, var(--accent) 94%, #fff)) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.08)) border-box;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.5),
+    0 14px 34px -12px var(--accent);
+}
+
+.btn.danger {
+  --btn-fg: #ff8a8a;
+  --btn-bg: color-mix(in srgb, var(--danger) 9%, var(--surface-btn));
+  --btn-bg-hover: color-mix(in srgb, var(--danger) 16%, var(--surface-btn));
+  background:
+    linear-gradient(var(--btn-bg), var(--btn-bg)) padding-box,
+    linear-gradient(180deg, rgba(255, 107, 107, 0.45), rgba(255, 107, 107, 0.1)) border-box;
+}
+
+.btn.danger:hover {
+  background:
+    linear-gradient(var(--btn-bg-hover), var(--btn-bg-hover)) padding-box,
+    linear-gradient(180deg, rgba(255, 107, 107, 0.6), rgba(255, 107, 107, 0.15)) border-box;
+}
+
+.btn.danger.solid {
+  --btn-fg: #fff;
+  background:
+    linear-gradient(180deg, #e04848, #c22f2f) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.05)) border-box;
+}
+
+.btn.ghost,
+.btn.ghost:hover {
+  background: transparent;
+  box-shadow: none;
+}
+
+.btn.ghost:hover {
+  background: var(--fill-2);
+}
+
+.btn.ghost.danger:hover {
+  background: var(--danger-soft);
+}
+
+.btn.small {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  border-radius: var(--r-pill);
+}
+
+.btn.icon-only {
+  width: 40px;
+  padding: 0;
+}
+
+.btn.small.icon-only {
+  width: 32px;
+}
+
+/* ==========================================================================
+   Selos de situação (refeito em 26/10/2026 a pedido do dono): pílula pequena e leve,
+   fundo bem suave na cor da situação, ponto colorido e o texto na mesma cor. Sem ícone, sem brilho.
+   ========================================================================== */
+
+.badge {
+  height: 22px;
+  padding: 0 9px;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--text-2);
+  background: var(--fill-2);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.badge.active,
+.badge.pending,
+.badge.expired,
+.badge.blocked,
+.badge.online {
+  color: color-mix(in srgb, var(--tone) 82%, #fff);
+  background: color-mix(in srgb, var(--tone) 11%, transparent);
+  border-color: color-mix(in srgb, var(--tone) 24%, transparent);
+}
+
+.badge.active::before,
+.badge.pending::before,
+.badge.expired::before,
+.badge.blocked::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: var(--tone);
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+.badge.active { --tone: var(--ok); }
+.badge.pending { --tone: var(--warn); }
+.badge.expired { --tone: var(--alert); }
+.badge.blocked { --tone: var(--danger); }
+
+.badge.online {
+  --tone: var(--ok);
+}
+
+.badge.online i {
+  width: 6px;
+  height: 6px;
+  background: var(--ok);
+}
+
+/* Selo sobre a faixa clara das plataformas: pílula branca com o ponto verde */
+.plat-logo .badge.active {
+  height: 20px;
+  padding: 0 8px;
+  font-size: 11px;
+  color: #0b6b3c;
+  background: #fff;
+  border-color: rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.plat-logo .badge.active::before {
+  background: #16a35f;
+}
+
+.plat.soon .plat-logo .badge {
+  color: #4d505a;
+  background: #fff;
+  border-color: rgba(0, 0, 0, 0.08);
+}
+
+/* Selos pequenos dentro da linha ("Antiga", "Atual", "Teste"): cápsula fina com a cor só no texto e no ícone */
+.badge--mini,
+.badge--mini:not(.active):not(.pending):not(.expired):not(.blocked):not(.online) {
+  height: 20px;
+  padding: 0 8px;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.badge.warn,
+.badge.ok,
+.badge.info {
+  border-color: color-mix(in srgb, var(--mini) 24%, transparent);
+  background: color-mix(in srgb, var(--mini) 11%, transparent);
+  color: color-mix(in srgb, var(--mini) 82%, #fff);
+}
+
+.badge.warn { --mini: var(--warn); }
+.badge.ok { --mini: var(--ok); }
+.badge.info { --mini: var(--info); }
+
+.badge--mini.pending::before {
+  display: none;
+}
+
+.badge--mini.pending {
+  padding-left: 8px;
+}
+
+/* ==========================================================================
+   Chave liga/desliga em pílula
+   ========================================================================== */
+
+input.switch {
+  flex: none;
+  width: 42px;
+  height: 24px;
+  background: #0b0d12;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(#0b0d12, #0b0d12) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.04)) border-box;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+}
+
+input.switch::before {
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  background: linear-gradient(180deg, #f2f3f5, #b9bdc6);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+input.switch:checked {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent)) padding-box,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.05)) border-box;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25), 0 6px 16px -8px var(--accent);
+}
+
+input.switch:checked::before {
+  background: #fff;
+  transform: translateX(18px);
+}
+
+/* Linha com chave: texto à esquerda, chave à direita (substitui a caixa de marcar) */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  font-size: var(--fs-small);
+  color: var(--text);
+  background: var(--fill-1);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  cursor: pointer;
+}
+
+.switch-row > span {
+  display: grid;
+  gap: 2px;
+  font-weight: 560;
+}
+
+.switch-row .check-help {
+  font-weight: 400;
+}
+
+.switch-row:has(input:disabled) {
+  cursor: default;
+  opacity: 0.75;
+}
+
+/* ==========================================================================
+   Chips de filtro e abas: mesma linguagem de cápsula
+   ========================================================================== */
+
+.chip {
+  height: 28px;
+  padding: 0 8px 0 12px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--surface-btn), var(--surface-btn)) padding-box,
+    linear-gradient(180deg, var(--edge-top), var(--edge-bottom)) border-box;
+}
+
+/* Números do topo: valor maior, mais fino, com algarismos alinhados */
+.stat > b {
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   "Ativar dispositivo" como menu lateral (26/10/2026): abre pela direita, na altura da tela,
+   no lugar da janela no meio. Mesmo formulário; no celular continua em tela cheia (responsive.css).
+   ========================================================================== */
+
+.modal.modal--wizard {
+  width: min(560px, 100vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  border: 0;
+  border-left: 1px solid var(--line-2);
+  border-radius: 0;
+  box-shadow: -30px 0 80px rgba(0, 0, 0, 0.6);
+}
+
+.modal.modal--wizard[open] {
+  animation: drawer-in var(--t-slow) var(--ease);
+}
+
+.modal--wizard .wz-step {
+  padding: 14px;
+}
+
+/* ==========================================================================
+   Entrada em cartão de duas colunas (26/10/2026, modelo escolhido pelo dono):
+   formulário à esquerda, marca à direita, a tela do app desfocada no fundo e as plataformas embaixo.
+   ========================================================================== */
+
+.login {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 36px;
+  padding: 40px max(16px, env(safe-area-inset-right, 0px)) 28px max(16px, env(safe-area-inset-left, 0px));
+  overflow: hidden;
+  background: #090e1b;
+}
+
+.login::before {
+  position: absolute;
+  inset: -40px;
+  z-index: -1;
+  content: '';
+  background: radial-gradient(60% 60% at 20% 15%, rgba(102, 143, 251, 0.28), transparent 70%), radial-gradient(50% 50% at 85% 85%, rgba(93, 134, 255, 0.16), transparent 70%), #090e1b;
+}
+
+.login-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(1000px, 100%);
+  overflow: hidden;
+  background: #0c1526;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 22px;
+  box-shadow: 0 40px 100px -30px rgba(0, 0, 0, 0.9);
+  animation: rise-in var(--t-slow) var(--ease);
+}
+
+.login .login-side {
+  align-items: stretch;
+  gap: 14px;
+  padding: 40px clamp(20px, 4vw, 44px) 28px;
+  background: none;
+}
+
+.login .login-card {
+  gap: 14px;
+  max-width: none;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  animation: none;
+}
+
+.login-head h1 {
+  font-size: 28px;
+  letter-spacing: -0.03em;
+}
+
+.login .login-card .btn.primary {
+  height: 46px;
+  font-size: 14.5px;
+  border-radius: 14px;
+}
+
+.link-forgot {
+  justify-self: end;
+  margin-top: -4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+.link-forgot:hover {
+  text-decoration: underline;
+}
+
+/* "Ainda não tem uma conta?" com um traço de cada lado */
+.login-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.login-or::before,
+.login-or::after {
+  flex: 1;
+  height: 1px;
+  content: '';
+  background: var(--line);
+}
+
+#trial-open {
+  height: 44px;
+  border-radius: 14px;
+  --btn-fg: var(--accent-text);
+  background:
+    linear-gradient(var(--surface-btn), var(--surface-btn)) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 70%, transparent), color-mix(in srgb, var(--accent) 30%, transparent)) border-box;
+}
+
+.login .login-foot {
+  text-align: center;
+}
+
+/* Lado da marca: a tela do app escurecida atrás do texto */
+@media (min-width: 980px) {
+  .login {
+    display: flex;
+    background: #090e1b;
+  }
+
+  .login-shell {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .login .login-stage {
+    justify-content: flex-start;
+    gap: 14px;
+    padding: 44px 40px 36px;
+    /* Sem a imagem da tela do app aqui: o título do destaque aparecia por trás da logo (pedido do dono, 26/10/2026). */
+    background:
+      radial-gradient(520px 320px at 85% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+      #0c1526;
+    border-right: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .login .login-stage::before,
+  .login .login-stage::after {
+    opacity: 0.16;
+  }
+}
+
+.login .stage-brand {
+  gap: 12px;
+  font-size: 22px;
+}
+
+.login .stage-logo {
+  width: 44px;
+  height: 44px;
+}
+
+.login .stage-title {
+  margin-top: 28px;
+  font-size: clamp(28px, 2.6vw, 36px);
+}
+
+.login .stage-lead {
+  font-size: 14.5px;
+}
+
+.stage-label {
+  margin-top: auto;
+  padding-top: 18px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  border-top: 1px solid var(--line);
+}
+
+.login .stage-demo {
+  margin-top: 0;
+}
+
+/* Recursos do painel passando sozinhos no espaço vazio do palco (02/11/2026): um de cada vez, 4 s cada, só com CSS. */
+.stage-feats {
+  position: relative;
+  display: grid;
+  margin-top: 26px;
+  min-height: 118px;
+}
+
+.stage-feat {
+  display: flex;
+  grid-area: 1 / 1;
+  align-items: flex-start;
+  gap: 14px;
+  max-width: 30em;
+  opacity: 0;
+  animation: stage-feat 16s ease-in-out infinite;
+}
+
+.stage-feat:nth-child(2) { animation-delay: 4s; }
+.stage-feat:nth-child(3) { animation-delay: 8s; }
+.stage-feat:nth-child(4) { animation-delay: 12s; }
+
+.stage-feat-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 14px;
+}
+
+.stage-feat-ic .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.stage-feat b {
+  display: block;
+  font-size: 17px;
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.01em;
+}
+
+.stage-feat small {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+@keyframes stage-feat {
+  0% { opacity: 0; transform: translateY(12px); }
+  4%, 21% { opacity: 1; transform: none; }
+  25%, 100% { opacity: 0; transform: translateY(-12px); }
+}
+
+/* Pontinhos: o de cada recurso acende junto com ele */
+.stage-dots {
+  position: absolute;
+  bottom: 0;
+  left: 58px;
+  display: flex;
+  gap: 6px;
+}
+
+.stage-dots i {
+  width: 18px;
+  height: 4px;
+  background: var(--line-3, rgba(255, 255, 255, 0.18));
+  border-radius: 2px;
+  animation: stage-dot 16s linear infinite;
+}
+
+.stage-dots i:nth-child(2) { animation-delay: 4s; }
+.stage-dots i:nth-child(3) { animation-delay: 8s; }
+.stage-dots i:nth-child(4) { animation-delay: 12s; }
+
+@keyframes stage-dot {
+  0%, 24% { background: var(--accent); }
+  25%, 100% { background: var(--line-3, rgba(255, 255, 255, 0.18)); }
+}
+
+/* Telas baixas: sem espaço sobrando, não mostra. Reduzir movimento: os quatro em lista, parados. */
+@media (max-height: 760px) {
+  .stage-feats { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-feats { gap: 14px; min-height: 0; }
+  .stage-feat { grid-area: auto; opacity: 1; animation: none; }
+  .stage-dots { display: none; }
+}
+
+/* Plataformas embaixo do cartão */
+.login-platforms {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+
+.login-platforms p {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.login-platforms div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 18px 30px;
+}
+
+.login-platforms img {
+  width: auto;
+  height: 24px;
+  object-fit: contain;
+  /* Versões brancas próprias (img/login/plat-*.png), com os recortes do desenho preservados. */
+  opacity: 0.72;
+}
+
+/* Tamanhos ajustados para todas parecerem do mesmo tamanho (as imagens têm proporções muito diferentes). */
+.login-platforms img[src*='android-tv'] {
+  height: 20px;
+}
+
+.login-platforms img[src*='samsung'] {
+  height: 18px;
+}
+
+.login-platforms img[src*='firetv'] {
+  height: 32px;
+}
+
+.login-platforms img[src*='lg'] {
+  height: 28px;
+}
+
+.login-platforms img[src*='titan'] {
+  height: 20px;
+}
+
+/* ==========================================================================
+   Entrada: idioma (BR/EN/ES) e "Confira seu e-mail" (26/10/2026, pedidos do dono no modelo do MaxPlayer).
+   Textos e troca do idioma em js/login-i18n.js.
+   ========================================================================== */
+
+.login .login-side {
+  position: relative;
+}
+
+/* Seletor no canto de cima do cartão, na altura do título (no celular, na altura da marca). */
+.lang-pick {
+  position: absolute;
+  top: 34px;
+  right: clamp(20px, 4vw, 44px);
+  z-index: 5;
+}
+
+.lang-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-h-sm);
+  padding: 0 10px 0 9px;
+  font-size: var(--fs-small);
+  font-weight: var(--fw-semi);
+  color: var(--text);
+  background: var(--neutral-soft);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+
+.lang-btn:hover,
+.lang-btn[aria-expanded='true'] {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.lang-btn .icon {
+  color: var(--text-3);
+}
+
+.lang-flag {
+  display: inline-block;
+  flex: none;
+  width: 20px;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.lang-flag svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lang-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  gap: 2px;
+  min-width: 210px;
+  padding: 6px;
+  background: var(--solid);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-3);
+  animation: fade-in var(--t-fast) var(--ease);
+}
+
+.lang-menu[hidden] {
+  display: none;
+}
+
+.lang-menu button {
+  display: grid;
+  grid-template-columns: auto 28px 1fr;
+  align-items: center;
+  gap: 10px;
+  height: var(--control-h);
+  padding: 0 10px;
+  font-size: var(--fs-small);
+  color: var(--text-2);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+
+.lang-menu button:hover,
+.lang-menu button:focus-visible {
+  color: var(--text);
+  background: var(--neutral-soft);
+}
+
+.lang-menu button[aria-checked='true'] {
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+/* Em tela larga o título é a primeira linha do cartão: sobra espaço para o seletor ao lado dele. */
+@media (min-width: 980px) {
+  .login .login-head h1 {
+    padding-right: 96px;
+  }
+}
+
+/* Confira seu e-mail */
+.check-mail-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--r-xl);
+}
+
+.check-mail-icon .icon {
+  width: 26px;
+  height: 26px;
+}
+
+#check-email {
+  color: var(--text);
+  word-break: break-all;
+}
+
+/* Pronto! (teste liberado no cadastro, 08/11/2026) */
+.check-mail-icon--ok {
+  color: var(--ok);
+  background: var(--ok-soft);
+  border-color: var(--ok-line);
+}
+
+#ready-until,
+#ready-email,
+.email-verify-addr {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* "Você quis dizer ...?" (js/email-typo.js) */
+.email-typo {
+  margin-top: -4px;
+}
+
+.email-typo .link {
+  font-weight: var(--fw-bold);
+  overflow-wrap: anywhere;
+}
+
+/* Janela "Confirme seu e-mail" (js/email-verify.js) */
+.email-verify-modal h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.email-verify-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.check-tips {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 16px;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  color: var(--text-2);
+  list-style: none;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+
+.check-tips li {
+  position: relative;
+  padding-left: 16px;
+}
+
+.check-tips li::before {
+  position: absolute;
+  top: 0.6em;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  content: '';
+  background: var(--accent);
+  border-radius: 50%;
+}
+
+.check-tips .link-forgot {
+  margin: 0;
+  font-size: inherit;
+}
+
+.check-resend {
+  text-align: center;
+  font-size: var(--fs-small);
+  color: var(--text-3);
+}
+
+.check-resend .link-forgot {
+  margin: 0;
+  font-size: inherit;
+}
+
+#check-resend[aria-disabled='true'] {
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+/* Gaveta (26/10/2026): "Voltar" no topo e os botões do rodapé numa linha só, com "Apagar" no fim. */
+.drawer-back {
+  margin: -4px 0 8px -10px;
+}
+
+.drawer-foot {
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 12px 18px;
+}
+
+.drawer-foot .btn {
+  height: 36px;
+  padding: 0 13px;
+  font-size: 12.5px;
+}
+
+.drawer-foot .btn.ghost.danger {
+  flex: none;
+  margin-left: auto;
+}
+
+@media (max-width: 560px) {
+  .drawer-foot {
+    flex-wrap: wrap;
+  }
+}
+
+/* Páginas do painel ocupam a largura toda da janela (pedido do dono, 26/10/2026: sem as faixas vazias dos lados). */
+:root {
+  --content-max: none;
+}
+
+/* ==========================================================================
+   Tema claro (29/10/2026): só o que aqui foi escrito pensando no fundo escuro
+   (brilho branco nas bordas, sombras pesadas, fundos escuros fixos, texto clareado com #fff).
+   ========================================================================== */
+
+:where([data-theme='light']) .btn {
+  box-shadow: 0 1px 2px rgba(15, 17, 21, 0.06);
+}
+
+:where([data-theme='light']) .btn:hover {
+  background:
+    linear-gradient(var(--btn-bg-hover), var(--btn-bg-hover)) padding-box,
+    linear-gradient(180deg, rgba(15, 17, 21, 0.14), rgba(15, 17, 21, 0.22)) border-box;
+}
+
+:where([data-theme='light']) .btn.primary {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 94%, #fff), var(--accent)) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, #000), color-mix(in srgb, var(--accent) 70%, #000)) border-box;
+  box-shadow:
+    0 1px 2px rgba(15, 17, 21, 0.12),
+    0 8px 20px -12px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+:where([data-theme='light']) .btn.primary:hover {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, #fff), color-mix(in srgb, var(--accent) 96%, #fff)) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, #000), color-mix(in srgb, var(--accent) 70%, #000)) border-box;
+  box-shadow:
+    0 1px 2px rgba(15, 17, 21, 0.12),
+    0 12px 26px -12px var(--accent);
+}
+
+:where([data-theme='light']) .btn.danger {
+  --btn-fg: var(--danger);
+  --btn-bg: var(--surface-btn);
+  --btn-bg-hover: var(--danger-soft);
+  background:
+    linear-gradient(var(--btn-bg), var(--btn-bg)) padding-box,
+    linear-gradient(180deg, var(--danger-line), color-mix(in srgb, var(--danger) 42%, transparent)) border-box;
+}
+
+:where([data-theme='light']) .btn.danger:hover {
+  background:
+    linear-gradient(var(--btn-bg-hover), var(--btn-bg-hover)) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--danger) 45%, transparent), color-mix(in srgb, var(--danger) 60%, transparent)) border-box;
+}
+
+:where([data-theme='light']) .btn.danger.solid {
+  --btn-fg: #fff;
+  background:
+    linear-gradient(180deg, #d23a3a, #b72222) padding-box,
+    linear-gradient(180deg, #a91f1f, #921b1b) border-box;
+}
+
+:where([data-theme='light']) .btn.ghost,
+:where([data-theme='light']) .btn.ghost:hover {
+  background: transparent;
+  box-shadow: none;
+}
+
+:where([data-theme='light']) .btn.ghost:hover {
+  background: var(--fill-2);
+}
+
+:where([data-theme='light']) .btn.ghost.danger:hover {
+  background: var(--danger-soft);
+}
+
+/* Selos: no claro o texto vai na própria cor da situação, um pouco mais escura (no escuro ela é clareada com #fff). */
+:where([data-theme='light']) .badge.active,
+:where([data-theme='light']) .badge.pending,
+:where([data-theme='light']) .badge.expired,
+:where([data-theme='light']) .badge.blocked,
+:where([data-theme='light']) .badge.online {
+  color: color-mix(in srgb, var(--tone) 90%, #000);
+  background: color-mix(in srgb, var(--tone) 9%, transparent);
+  border-color: color-mix(in srgb, var(--tone) 22%, transparent);
+}
+
+:where([data-theme='light']) .badge.warn,
+:where([data-theme='light']) .badge.ok,
+:where([data-theme='light']) .badge.info {
+  color: color-mix(in srgb, var(--mini) 90%, #000);
+  background: color-mix(in srgb, var(--mini) 9%, transparent);
+  border-color: color-mix(in srgb, var(--mini) 22%, transparent);
+}
+
+/* A faixa das plataformas já é clara: o selo ganha uma borda para não sumir. */
+:where([data-theme='light']) .plat-logo .badge.active,
+:where([data-theme='light']) .plat.soon .plat-logo .badge {
+  border-color: rgba(15, 17, 21, 0.1);
+}
+
+:where([data-theme='light']) input.switch {
+  background:
+    linear-gradient(#e3e5e9, #e3e5e9) padding-box,
+    linear-gradient(180deg, rgba(15, 17, 21, 0.12), rgba(15, 17, 21, 0.06)) border-box;
+  box-shadow: inset 0 1px 2px rgba(15, 17, 21, 0.12);
+}
+
+:where([data-theme='light']) input.switch::before {
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 17, 21, 0.25);
+}
+
+:where([data-theme='light']) input.switch:checked {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, #fff), var(--accent)) padding-box,
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 80%, #000), color-mix(in srgb, var(--accent) 70%, #000)) border-box;
+  box-shadow: inset 0 1px 2px rgba(15, 17, 21, 0.15);
+}
+
+:where([data-theme='light']) .modal.modal--wizard {
+  box-shadow: -24px 0 60px rgba(15, 17, 21, 0.14);
+}
+
+/* Entrada no claro: fundo cinza-claro sem a imagem escura do app, cartão branco. */
+:where([data-theme='light']) .login {
+  background: var(--bg);
+}
+
+:where([data-theme='light']) .login::before {
+  display: none;
+}
+
+:where([data-theme='light']) .login-shell {
+  background: #fff;
+  border-color: var(--line);
+  box-shadow: 0 1px 2px rgba(15, 17, 21, 0.04), 0 30px 80px -30px rgba(15, 17, 21, 0.22);
+}
+
+@media (min-width: 980px) {
+  :where([data-theme='light']) .login {
+    background: var(--bg);
+  }
+
+  :where([data-theme='light']) .login .login-stage {
+    background:
+      radial-gradient(520px 320px at 85% -10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+      #f8f9fb;
+    border-left-color: var(--line);
+  }
+
+  :where([data-theme='light']) .login .login-stage::before,
+  :where([data-theme='light']) .login .login-stage::after {
+    opacity: 0.07;
+  }
+}
+
+/* As logos das plataformas são versões brancas: no claro viram silhueta escura. */
+:where([data-theme='light']) .login-platforms img {
+  filter: brightness(0);
+  opacity: 0.5;
+}
+
+:where([data-theme='light']) .lang-btn:hover,
+:where([data-theme='light']) .lang-btn[aria-expanded='true'] {
+  background: var(--fill-3);
+  border-color: var(--line-3);
+}
+
+:where([data-theme='light']) .lang-flag {
+  box-shadow: 0 0 0 1px rgba(15, 17, 21, 0.12);
+}
+
+/* Sub-revenda vencida na entrada (10/11/2026, app.js showLoginHelp): com quem falar e pedido ao suporte. */
+.login-help {
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px;
+  font-size: var(--fs-small);
+  line-height: 1.45;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.login-help[hidden] {
+  display: none;
+}
+.login-help p {
+  margin: 0;
+}
+.login-help-row {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.login-help-row + .login-help-row {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.login-help-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.login-help-done {
+  justify-self: stretch;
+}
+.login .login-card .login-help .btn {
+  width: auto;
+  height: 36px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+
+/* Teste vencido (12/11/2026): QR code do WhatsApp da revenda de cima, sempre em fundo branco (o leitor precisa). */
+.login-help-qr { display: flex; align-items: center; gap: 14px; margin: 10px 0 12px; }
+.login-help-qr img { width: 168px; height: 168px; padding: 8px; background: #fff; border-radius: 12px; image-rendering: pixelated; flex: none; }
+.login-help-qr span { font-size: 13.5px; color: var(--muted, #6b7280); }
+
+/* Tela de teste vencido (12/11/2026): QR code grande, em fundo branco, no centro. */
+#expired-form { text-align: center; }
+.expired-qr { display: grid; justify-items: center; gap: 8px; margin: 6px 0 4px; }
+.expired-qr[hidden] { display: none; }
+.expired-qr img { width: 220px; height: 220px; padding: 10px; background: #fff; border-radius: 14px; image-rendering: pixelated; box-shadow: 0 6px 24px rgba(0,0,0,.12); }
+.expired-qr p { margin: 0; font-size: 13.5px; color: var(--muted, #6b7280); }
+#expired-wa { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.expired-support { margin: 4px 0 0; font-size: 13.5px; }
+/* Título e texto da tela de teste vencido centralizados (pedido do dono, 12/11/2026). */
+#expired-form .login-head, #expired-form .login-head h1, #expired-form .login-head p { text-align: center; justify-content: center; margin-left: auto; margin-right: auto; }
+
+/* Página Planos, master em teste (12/11/2026): falar com o administrador. */
+.plan-talk { text-align: center; align-items: center; }
+.plan-talk .expired-qr img { width: 200px; height: 200px; }
+.plan-talk .btn { display: inline-flex; align-items: center; gap: 8px; }
+.plan-talk .card-title { width: 100%; text-align: center; justify-content: center; }
+
+/* Revenda de cima (master) não renovou: tela por cima de tudo, sem fechar (10/12/2026) */
+.upstream-lock { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; padding: 24px max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px)); background: rgba(8, 10, 16, .72); backdrop-filter: blur(6px); }
+.upstream-lock[hidden] { display: none; }
+.upstream-lock-card { width: min(440px, 100%); display: grid; gap: 14px; padding: 28px; border-radius: var(--r-xl); background: var(--bg); color: var(--text); border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.35); text-align: center; }
+.upstream-lock-card .brand { justify-content: center; }
+.upstream-lock-card h2 { margin: 0; font-size: var(--fs-title); }
+.upstream-lock-card p { margin: 0; line-height: 1.5; }
+.upstream-lock-card .btn { justify-content: center; }
+.upstream-lock-mail { font-size: var(--fs-small); opacity: .8; }
+.upstream-lock-mail .selectable { user-select: all; }
+
+/* ==========================================================================
+   Selos no modelo D (12/12/2026, escolha do dono): bloco suave, cantos menos redondos, sem borda e com um símbolo
+   para cada situação (Ativo ✓, Aguardando relógio, Vencido calendário, Bloqueado proibido, Teste ampulheta).
+   Os selos neutros ("Sem login", "REV: …", "Offline") ficam só com o fundo cinza, sem símbolo.
+   ========================================================================== */
+.badge {
+  height: 24px;
+  padding: 0 9px;
+  gap: 5px;
+  font-weight: 600;
+  border: 0;
+  border-radius: 6px;
+  background: var(--fill-2);
+}
+.badge--mini {
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 5px;
+}
+.badge.active,
+.badge.pending,
+.badge.expired,
+.badge.blocked,
+.badge.online,
+.badge.warn,
+.badge.ok,
+.badge.info {
+  border: 0;
+}
+.badge.active::before,
+.badge.pending::before,
+.badge.expired::before,
+.badge.blocked::before,
+.badge.warn::before,
+.badge.ok::before,
+.badge.info::before {
+  content: '';
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 0;
+  background: currentColor;
+  -webkit-mask: var(--badge-ic) center / contain no-repeat;
+  mask: var(--badge-ic) center / contain no-repeat;
+}
+.badge--mini::before {
+  width: 11px;
+  height: 11px;
+}
+.badge.active { --badge-ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%206%209%2017l-5-5%22%2F%3E%3C%2Fsvg%3E"); }
+.badge.pending { --badge-ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22M12%207v5l3%202%22%2F%3E%3C%2Fsvg%3E"); }
+.badge.expired { --badge-ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%2218%22%20height%3D%2216%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22M3%2010h18M8%203v4M16%203v4M10%2014l4%204M14%2014l-4%204%22%2F%3E%3C%2Fsvg%3E"); }
+.badge.blocked { --badge-ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%2F%3E%3Cpath%20d%3D%22m5.7%205.7%2012.6%2012.6%22%2F%3E%3C%2Fsvg%3E"); }
+.badge.info { --badge-ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M6%203h12M6%2021h12M7%203c0%205%2010%205%2010%209s-10%204-10%209M17%203c0%205-10%205-10%209s10%204%2010%209%22%2F%3E%3C%2Fsvg%3E"); }
+.badge.warn { --badge-ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%204%202.5%2020h19z%22%2F%3E%3Cpath%20d%3D%22M12%2010v4M12%2017.5v.01%22%2F%3E%3C%2Fsvg%3E"); }
+.badge.ok { --badge-ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M20%206%209%2017l-5-5%22%2F%3E%3C%2Fsvg%3E"); }
+.badge--mini.pending::before {
+  display: block;
+}
+.badge-link:hover,
+.badge-link:focus-visible {
+  background: var(--fill-3, var(--fill-2));
+}
+/* Nas tabelas, o selo um pouco mais compacto (a coluna de botões fixa à direita fica perto). */
+td .badge {
+  gap: 4px;
+  padding: 0 7px;
+}
+td .badge::before {
+  width: 11px !important;
+  height: 11px !important;
+}
+/* "Vencido" e "Teste terminou" do plano com o mesmo símbolo do Vencido. */
+.badge.plan-expired { --badge-ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%2218%22%20height%3D%2216%22%20rx%3D%222%22%2F%3E%3Cpath%20d%3D%22M3%2010h18M8%203v4M16%203v4M10%2014l4%204M14%2014l-4%204%22%2F%3E%3C%2Fsvg%3E"); border: 0; }
+.badge.plan-expired::before {
+  content: '';
+  flex: none;
+  width: 13px;
+  height: 13px;
+  background: currentColor;
+  -webkit-mask: var(--badge-ic) center / contain no-repeat;
+  mask: var(--badge-ic) center / contain no-repeat;
+}
