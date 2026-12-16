@@ -173,7 +173,8 @@ const routes = [
   // ----- Rede de revendas -----
   ['GET', /^\/partner\/network$/, () => ({ children: db.network, childrenTotal: db.network.length, childrenPageSize: 50 })],
   ['GET', /^\/partner\/network\/invites$/, () => ({ data: db.invites })],
-  ['POST', /^\/partner\/network\/invites$/, (_m, { body }) => { const i = { id: `i${Date.now()}`, createdAt: stamp(0), expiresAt: body.daysValid ? day(body.daysValid) : null, maxUses: body.maxUses, uses: 0, revokedAt: null }; db.invites.unshift(i); return { id: i.id, url: `https://revenda.deltatv.com.br/#/convite?token=demo-${i.id}`, expiresAt: i.expiresAt, maxUses: i.maxUses }; }],
+  ['POST', /^\/partner\/network\/children$/, (_m, { body }) => { need(!db.network.some((c) => (c.email || c.contact_email) === body.email), 409, 'Já existe uma conta com este e-mail.'); need((body.password || '').length >= 12, 422, 'A senha precisa ter pelo menos 12 caracteres.'); const c = { id: `c${Date.now()}`, name: body.contactName, contact_email: body.email, distribution_role: 'reseller', children_count: 0, ends_at: day(3650), status: 'active', effectiveStatus: 'active' }; db.network.unshift(c); return { id: c.id, name: c.name, email: body.email, status: 'active' }; }],
+  ['POST', /^\/partner\/network\/invites$/, (_m, { body }) => { const i = { id: `i${Date.now()}`, createdAt: stamp(0), expiresAt: body.daysValid ? day(body.daysValid) : null, maxUses: body.maxUses, uses: 0, revokedAt: null }; db.invites.unshift(i); return { id: i.id, url: `https://revenda.deltatv.com.br/#cadastro?convite=demo${i.id}0123456789abcdefghijklmnopqrstuv`, expiresAt: i.expiresAt, maxUses: i.maxUses }; }],
   ['POST', /^\/partner\/network\/invites\/([^/]+)\/revoke$/, (m) => { const i = db.invites.find((x) => x.id === m[1]); need(i, 404, 'Convite não encontrado.'); i.revokedAt = stamp(0); return {}; }],
   ['POST', /^\/partner\/network\/children\/([^/]+)\/(approve|suspend|reject|renew)$/, (m, { body }) => {
     const c = db.network.find((x) => x.id === m[1]); need(c, 404, 'Revenda não encontrada.');
@@ -211,4 +212,8 @@ export const client = {
     throw new ApiError(404, { message: `Rota de demonstração não existe: ${method} ${path}` });
   },
 };
-export const publicApi = async () => { await wait(); return { ok: true }; };
+export const publicApi = async (path) => {
+  await wait();
+  if (path === '/auth/network-invite/verify') return { masterName: 'Master Demo', expiresAt: null };
+  return { ok: true };
+};

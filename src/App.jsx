@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, errMsg, getAuth } from './lib/api.js';
 import { PLATFORMS } from './config.js';
 import Login from './Login.jsx';
+import Cadastro from './Cadastro.jsx';
+import { captureInvite, getInviteToken } from './lib/invite.js';
 import Shell from './Shell.jsx';
 import Painel from './pages/Painel.jsx';
 import Dispositivos from './pages/Dispositivos.jsx';
@@ -21,6 +23,7 @@ import { useUi } from './ui.jsx';
 
 const KNOWN = ['painel', 'dispositivos', 'clientes', 'revendedores', 'dns', 'codigos', 'pagamentos', 'comprar', 'links', 'tutoriais', 'faturamento', 'conta', 'relatorios', 'problemas', 'aparencia'];
 const OLD = { creditos: 'comprar', planos: 'comprar' }; // endereços da versão anterior
+captureInvite(); // link de convite (#cadastro?convite=TOKEN): guarda o token e limpa a barra de endereço
 const readPage = () => { const p = location.hash.replace(/^#\/?/, '').split('?')[0] || 'painel'; return OLD[p] || p; };
 
 export default function App() {
@@ -37,13 +40,15 @@ export default function App() {
   }, []);
   useEffect(() => { boot(); }, [boot]);
   useEffect(() => {
-    const h = () => setPage(readPage());
+    const h = () => { captureInvite(); setPage(readPage()); };
     const lost = () => { if (!getAuth()) { setMe(null); setMsg('Sessão encerrada. Entre novamente.'); } };
     window.addEventListener('hashchange', h); window.addEventListener('auth-changed', lost);
     return () => { window.removeEventListener('hashchange', h); window.removeEventListener('auth-changed', lost); };
   }, []);
-  useEffect(() => { if (me && !KNOWN.includes(page)) location.replace('#/painel'); }, [me, page]);
+  useEffect(() => { if (me && page !== 'cadastro' && !KNOWN.includes(page)) location.replace('#/painel'); }, [me, page]);
 
+  // Cadastro por convite é público: abre mesmo com outra sessão aberta neste navegador.
+  if (page === 'cadastro') { const t = getInviteToken(); return <Cadastro key={t} token={t} />; }
   if (me === undefined) return null;
   if (me === null) return <Login message={msg} onDone={boot} />;
 

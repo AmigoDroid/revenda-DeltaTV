@@ -62,6 +62,18 @@ function Filhas() {
     const months = Math.max(1, Math.min(36, Math.floor(Number(r.months) || 1)));
     if (await act(() => api(`/partner/network/children/${c.id}/renew`, { method: 'POST', body: { months, idempotencyKey: crypto.randomUUID() } }), 'Painel renovado.')) done();
   };
+  const addManual = async () => {
+    const r = await dialog({ title: 'Cadastrar revenda', confirmLabel: 'Cadastrar', body: 'A revenda entra na sua rede já ativa e faz login com o e-mail e a senha abaixo.', fields: [
+      { name: 'contactName', label: 'Nome', required: true, minLength: 2, maxLength: 160 },
+      { name: 'email', label: 'E-mail', type: 'email', required: true, maxLength: 200 },
+      { name: 'phone', label: 'WhatsApp / telefone (opcional)', type: 'tel', minLength: 8, maxLength: 40, inputMode: 'tel' },
+      { name: 'password', label: 'Senha provisória', type: 'password', required: true, minLength: 12, maxLength: 128, hint: 'Mínimo de 12 caracteres. Repasse à revenda e peça para trocar depois.' },
+    ] });
+    if (!r) return;
+    if (r.password.length < 12) { await dialog({ title: 'Senha curta', body: 'A senha precisa ter pelo menos 12 caracteres.', hideCancel: true, confirmLabel: 'Entendi' }); return; }
+    const body = { contactName: r.contactName.trim(), email: r.email.trim(), password: r.password, ...(r.phone?.trim() ? { phone: r.phone.trim() } : {}) };
+    if (await act(() => api('/partner/network/children', { method: 'POST', body }), 'Revenda cadastrada. Ela já pode entrar.')) done();
+  };
   const decide = async (c, action) => {
     const T = { approve: ['Aprovar revenda', 'Aprovar', 'Revenda aprovada.', false], suspend: ['Suspender revenda', 'Suspender', 'Revenda suspensa.', true], reject: ['Recusar cadastro', 'Recusar', 'Cadastro recusado.', true] }[action];
     if (await confirm(`${c.name} · ${c.email || c.contact_email || ''}`, { title: T[0], confirmLabel: T[1], danger: T[3] })
@@ -69,6 +81,7 @@ function Filhas() {
   };
   return (
     <>
+      <div className="section-head"><span className="muted">Cadastre uma revenda agora ou envie um link na aba Convites.</span><button className="btn primary" type="button" onClick={addManual}><Icon name="plus" />Cadastrar revenda</button></div>
       <LoadError error={d.error} onRetry={d.reload} />
       <div className="stats stats--compact"><Stat label="Revendas diretas" value={n ? n.childrenTotal ?? rows.length : '—'} hint="Sob sua gestão" tone="accent" icon="users" /></div>
       <DataTable loading={d.loading} cols={6} head={<><th>Revenda</th><th>Tipo</th><th>Equipe</th><th>Painel vence em</th><th>Status</th><th className="actions" /></>}

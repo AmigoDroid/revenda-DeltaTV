@@ -54,3 +54,9 @@ Sem a rota (404/405), a tela abre com o aviso de indisponível.
 - `GET|PUT /partner/branding` → `{ appName, logoUrl, notice, welcomeText }`
 - `GET|PUT /partner/support` → `{ whatsapp, clientText }`
 O backend precisa filtrar tudo pela revenda autenticada e validar os campos.
+
+## v3.9 — convite e cadastro manual de revenda
+- Link de convite (gerado pelo backend): `{RESELLER_PORTAL_URL}/#cadastro?convite=TOKEN`. O front guarda o token na aba, limpa a barra de endereço e abre a tela pública **Cadastro** (funciona mesmo com outra sessão aberta).
+- **[já existia]** `POST /auth/network-invite/verify` `{token}` → `{ masterName, expiresAt }` (410 = convite inválido/vencido/esgotado).
+- **[já existia]** `POST /auth/register-reseller` `{contactName,email,phone,password(>=12),inviteToken}` → 202. Convite válido = conta ativa na rede do Master; sem convite = aguarda aprovação.
+- **[novo no backend]** `POST /partner/network/children` `{contactName, name?, email, phone?, password(>=12)}` → 201 `{id,name,email,status}`. Só Master com `canInvite`; respeita limite de filhos/profundidade; 409 `EMAIL_IN_USE`; bloqueado em impersonação. A revenda nasce ativa, com os recursos sensíveis (servers, white_label, remote, web, codes) desligados até o Master liberar, igual ao cadastro por convite.
