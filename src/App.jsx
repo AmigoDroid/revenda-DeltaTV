@@ -15,10 +15,12 @@ import Servidores from './pages/Servidores.jsx';
 import Codigos from './pages/Codigos.jsx';
 import Revendas from './pages/Revendas.jsx';
 import Pagamentos from './pages/Pagamentos.jsx';
+import Relatorios from './pages/Relatorios.jsx';
+import Aparencia from './pages/Aparencia.jsx';
 import { useUi } from './ui.jsx';
 
-const KNOWN = ['painel', 'dispositivos', 'clientes', 'revendedores', 'dns', 'codigos', 'pagamentos', 'comprar', 'links', 'tutoriais', 'faturamento', 'conta'];
-const OLD = { creditos: 'comprar', planos: 'comprar', relatorios: 'painel' }; // endereços da versão anterior
+const KNOWN = ['painel', 'dispositivos', 'clientes', 'revendedores', 'dns', 'codigos', 'pagamentos', 'comprar', 'links', 'tutoriais', 'faturamento', 'conta', 'relatorios', 'problemas', 'aparencia'];
+const OLD = { creditos: 'comprar', planos: 'comprar' }; // endereços da versão anterior
 const readPage = () => { const p = location.hash.replace(/^#\/?/, '').split('?')[0] || 'painel'; return OLD[p] || p; };
 
 export default function App() {
@@ -50,7 +52,8 @@ export default function App() {
     painel: () => <Painel me={me} onActivate={activate} platforms={platforms} />,
     dispositivos: () => <Dispositivos />, clientes: () => <Clientes />, revendedores: () => <Revendas />, dns: () => <Servidores />, codigos: () => <Codigos />, pagamentos: () => <Pagamentos />,
     comprar: () => <Comprar />, links: () => <Links platforms={platforms} />, tutoriais: () => <Tutoriais />,
-    faturamento: () => <Faturamento />, conta: () => <Conta me={me} />,
+    faturamento: () => <Faturamento />, aparencia: () => <Aparencia />,
+    relatorios: () => <Relatorios key="v" me={me} />, problemas: () => <Relatorios key="p" me={me} initial="problemas" />, conta: () => <Conta me={me} />,
   };
   return <Shell me={me} page={page} platforms={platforms} setPlatforms={setPlatforms} onLoggedOut={() => { setMe(null); setMsg(''); }}>{screens[page]?.() ?? null}</Shell>;
 }

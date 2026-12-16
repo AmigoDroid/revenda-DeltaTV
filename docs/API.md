@@ -45,3 +45,12 @@ Transferir licença entre revendas, convites e preços da rede, listas/DNS por T
 - Servidores: `POST /partner/providers` · `PATCH /partner/providers/:id` · `GET /partner/providers/:id/deletion-preview` · `DELETE /partner/providers/:id` `{confirmation, reason?, replacementProviderId?, force?}`
 - Códigos: `GET|POST /partner/codes` · `PATCH|DELETE /partner/codes/:id` · `POST /partner/codes/:id/revoke` · `GET /partner/codes/:id/deletion-preview`
 - Rede: `GET|POST /partner/network/invites` · `POST /partner/network/invites/:id/revoke` · `POST /partner/network/children/:id/(approve|suspend|reject|renew)`
+
+## Telas trazidas do painel clone (**[novo]** no backend)
+Sem a rota (404/405), a tela abre com o aviso de indisponível.
+- `GET /partner/reports/versions?tree=1` → `{ published:{[platform]:version}, data:[{platform,version,devices}] }`
+- `GET /partner/reports/problems?tree=1` → `{ stats:{total,devices}, hosts:[{name,count}], models:[{name,count}], recent:[{id,at,deviceCode,model,server,type,message}] }` (últimos 14 dias)
+- `DELETE /partner/reports/problems`: zera só os relatórios da própria revenda
+- `GET|PUT /partner/branding` → `{ appName, logoUrl, notice, welcomeText }`
+- `GET|PUT /partner/support` → `{ whatsapp, clientText }`
+O backend precisa filtrar tudo pela revenda autenticada e validar os campos.

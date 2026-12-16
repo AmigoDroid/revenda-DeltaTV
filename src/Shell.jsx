@@ -9,7 +9,7 @@ import ActivateForm from './pages/ActivateForm.jsx';
 export const NAV = [
   ['painel', 'layout-dashboard', 'Painel'], ['dispositivos', 'monitor-smartphone', 'Dispositivos'], ['clientes', 'users', 'Clientes'],
   ['revendedores', 'briefcase', 'Minhas revendas'], ['dns', 'server', 'Servidores (DNS)'], ['codigos', 'ticket', 'Códigos'], ['pagamentos', 'wallet', 'Pagamentos da rede'],
-  ['comprar', 'shopping-cart', 'Créditos'], ['links', 'link', 'Links úteis'], ['tutoriais', 'list-video', 'Tutoriais'], ['faturamento', 'wallet', 'Faturamento'],
+  ['comprar', 'shopping-cart', 'Créditos'], ['relatorios', 'trending-up', 'Relatórios'], ['aparencia', 'palette', 'Aparência do app'], ['links', 'link', 'Links úteis'], ['tutoriais', 'list-video', 'Tutoriais'], ['faturamento', 'wallet', 'Faturamento'],
 ];
 
 const useOutside = (ref, onOut) => useEffect(() => {

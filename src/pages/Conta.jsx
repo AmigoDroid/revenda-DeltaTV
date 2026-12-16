@@ -3,6 +3,7 @@ import { Icon } from '../icons.jsx';
 import { api, errMsg } from '../lib/api.js';
 import { fmtDate } from '../lib/format.js';
 import { PageHead, useUi } from '../ui.jsx';
+import SettingsForm from './SettingsForm.jsx';
 
 export default function Conta({ me }) {
   const { toast } = useUi();
@@ -27,6 +28,7 @@ export default function Conta({ me }) {
         {err && <p className="error" role="alert">{err}</p>}
         <button className="btn primary" type="submit">Salvar nova senha</button>
       </form>
+      <SettingsForm path="/partner/support" title="Atendimento" fields={[['whatsapp', 'WhatsApp de suporte (com DDD)', 'tel', 20], ['clientText', 'Texto para mandar ao cliente', 'area', 1000]]} />
     </section>
   );
 }
