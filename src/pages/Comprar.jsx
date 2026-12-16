@@ -5,7 +5,7 @@ import { fmtDateTime, fmtMoney } from '../lib/format.js';
 import { CopyButton, Empty, LoadError, PageHead, Pager, Stat, useLoad, useUi } from './../ui.jsx';
 import { TableCard } from './Outras.jsx';
 
-const KIND = { topup: 'Recarga por Pix', purchase: 'Uso de crédito', adjust: 'Ajuste', network_buy: 'Compra na rede', network_sale: 'Venda na rede' };
+const KIND = { topup: 'Recarga por Pix', purchase: 'Uso de crédito', panel_renewal: 'Renovação de painel de revenda', adjust: 'Ajuste', network_buy: 'Compra na rede', network_sale: 'Venda na rede' };
 
 /** Cartão do Pix: mostra o código e fica perguntando ao backend se já foi pago. */
 function PixBox({ order }) {

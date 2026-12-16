@@ -31,8 +31,8 @@ const db = {
     { id: 'n2', title: 'Bem-vindo', message: 'Sua revenda foi ativada.', createdAt: stamp(60 * 24 * 20), readAt: stamp(60 * 24 * 19) },
   ],
   network: [
-    { id: 'r1', name: 'Revenda Norte', email: 'norte@exemplo.com', distribution_role: 'reseller', children_count: 0, effectiveStatus: 'active' },
-    { id: 'r2', name: 'Carlos Master', email: 'carlos@exemplo.com', distribution_role: 'master', children_count: 4, effectiveStatus: 'active' },
+    { id: 'r1', name: 'Revenda Norte', email: 'norte@exemplo.com', distribution_role: 'reseller', children_count: 0, effectiveStatus: 'active', ends_at: day(20) },
+    { id: 'r2', name: 'Carlos Master', email: 'carlos@exemplo.com', distribution_role: 'master', children_count: 4, effectiveStatus: 'active', ends_at: day(5) },
   ],
   orders: {},
 };
@@ -139,6 +139,14 @@ const routes = [
     need(db.devices.some((x) => x.mac === mac), 404, 'MAC não encontrado. Abra o aplicativo na TV, confira o MAC exibido e tente novamente.');
     need(c.code && c.username && c.password, 422, 'Código, usuário e senha são obrigatórios.');
     return { mode: 'partner', confirmedAt: new Date().toISOString() };
+  }],
+  ['POST', /^\/partner\/network\/children\/([^/]+)\/renew$/, (m, { body }) => {
+    const c = db.network.find((x) => x.id === m[1]); need(c, 403, 'Só é possível renovar uma revenda diretamente vinculada a você.');
+    need(db.credits.balance >= body.months, 409, 'Saldo de créditos insuficiente.');
+    db.credits.balance -= body.months;
+    const base = new Date(Math.max(Date.parse(c.ends_at), Date.parse(day(0)))); base.setMonth(base.getMonth() + body.months); c.ends_at = base.toISOString().slice(0, 10);
+    db.credits.ledger.unshift({ id: `c${Date.now()}`, at: stamp(0), kind: 'panel_renewal', delta: -body.months, balanceAfter: db.credits.balance, note: `Renovação do painel de ${c.name}` });
+    return { childId: c.id, months: body.months, endsAt: c.ends_at, creditBalance: db.credits.balance };
   }],
   ['GET', /^\/partner\/network$/, (_m, { query: q = {} }) => ({ children: db.network.filter((c) => !q.q || has(c.name, q.q) || has(c.email, q.q)), childrenTotal: db.network.length, childrenPageSize: 50 })],
   ['GET', /^\/partner\/providers$/, () => ({ data: [{ id: 'p1', name: 'Servidor principal', baseUrl: 'http://srv1.exemplo.com', priority: 1, status: 'active' }, { id: 'p2', name: 'Servidor reserva', baseUrl: 'http://srv2.exemplo.com', priority: 2, status: 'disabled' }] })],
