@@ -71,7 +71,7 @@ export function Signup({ token }) {
     </Screen>
   );
   if (done) return (
-    <Screen title="Cadastro enviado" text="Entre com o e-mail e a senha que você acabou de criar. Sua revenda começa em teste grátis.">
+    <Screen title="Cadastro enviado" text={`Entre com o e-mail e a senha que você acabou de criar. Sua revenda começa com ${invite.data?.trialDays} dia(s) de teste grátis e até ${invite.data?.trialLimit} ativações.`}>
       <p className="muted">Se este e-mail já tinha conta, use a senha antiga ou “Esqueceu sua senha?”.</p>
       <button type="button" className="btn primary block" onClick={goLogin}>Ir para o login</button>
     </Screen>
@@ -85,7 +85,7 @@ export function Signup({ token }) {
     setDone(true);
   };
   return (
-    <Screen title="Criar sua revenda" text={invite.data?.masterName ? `Você foi convidado por ${invite.data.masterName}.` : undefined}>
+    <Screen title="Criar sua revenda" text={invite.data?.masterName ? `Você foi convidado por ${invite.data.masterName}. Teste grátis de ${invite.data.trialDays} dia(s) com até ${invite.data.trialLimit} ativações.` : undefined}>
       <form onSubmit={form.submit(send)}>
         <Field label="Seu nome"><input required minLength={2} maxLength={160} autoComplete="name" {...form.bind('contactName')} /></Field>
         <Field label="E-mail"><input type="email" required autoComplete="email" {...form.bind('email')} /></Field>

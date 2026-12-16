@@ -10,6 +10,7 @@ import Resellers from './pages/Resellers.jsx';
 import Credits from './pages/Credits.jsx';
 import Account from './pages/Account.jsx';
 import Disabled from './pages/Disabled.jsx';
+import Apps from './pages/Apps.jsx';
 
 /* Para criar uma tela: faça o componente em pages/ e acrescente uma linha aqui. */
 const PAGES = [
@@ -17,6 +18,7 @@ const PAGES = [
   { id: 'dispositivos', label: 'Dispositivos', page: Devices },
   { id: 'clientes', label: 'Clientes', page: Clients },
   { id: 'codigos', label: 'DNS e códigos', page: Codes },
+  { id: 'aplicativos', label: 'Aplicativos', page: Apps },
   { id: 'revendas', label: 'Minhas revendas', page: Resellers, master: true },
   { id: 'creditos', label: 'Créditos', page: Credits, master: true, whenDisabled: true },
   { id: 'conta', label: 'Conta e ajuda', page: Account, whenDisabled: true },
@@ -32,9 +34,14 @@ function useWindow(event, read) {
   return value;
 }
 
+const returning = new URLSearchParams(window.location.search).has('pedido');
+
 export default function App() {
   const hash = useWindow('hashchange', () => window.location.hash);
   const session = useWindow('session', getSession);
+
+  // Volta do pagamento na InfinitePay (?pedido=...&transaction_nsu=...&slug=...): abre Créditos, que confere o pedido.
+  if (returning && session && !hash.startsWith('#/creditos')) window.location.hash = '#/creditos';
 
   // Link do e-mail de redefinição: /redefinir-senha#token=...
   if (window.location.pathname === '/redefinir-senha') return <ResetPassword />;

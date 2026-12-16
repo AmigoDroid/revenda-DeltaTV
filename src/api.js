@@ -65,7 +65,7 @@ export async function login(email, password) {
   const result = await publicApi('/auth/login', { email, password, audience: 'partner' });
   if (!result?.user?.panelService) {
     publicApi('/auth/logout', { refreshToken: result.refreshToken }).catch(() => {});
-    throw new Error('Esta conta não é do Revenda Pro. Entre no painel correspondente ou peça a criação de uma conta Revenda Pro.');
+    throw new Error('Esta conta ainda não está no novo painel. Fale com quem criou a sua revenda para fazer a migração.');
   }
   setSession(result);
 }

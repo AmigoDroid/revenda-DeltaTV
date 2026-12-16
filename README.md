@@ -11,7 +11,7 @@ npm run dev             # http://localhost:5177
 
 ## Publicar
 1. Defina `VITE_API_URL=https://api.seu-dominio.com.br` e rode `npm run build`.
-2. Publique a pasta `dist/` em um endereço próprio (ex.: `https://revendapro.seu-dominio.com.br`).
+2. Publique a pasta `dist/` em um endereço próprio (ex.: `https://revenda.deltatv.com.br`).
 3. Na API, coloque esse endereço em `REVENDA_PRO_URL` e reinicie. Ele é usado no link de convite, na
    redefinição de senha e liberado no CORS.
 
