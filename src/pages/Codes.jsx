@@ -1,0 +1,95 @@
+import { rp } from '../api.js';
+import { day } from '../format.js';
+import { CopyButton, Page, Table, useLoad, useUi } from '../ui.jsx';
+
+/** No Revenda Pro cada DNS tem um código: tudo numa tabela só. */
+export default function Codes() {
+  const { form, run } = useUi();
+  const list = useLoad(async () => {
+    const [providers, codes] = await Promise.all([rp('/providers'), rp('/codes')]);
+    const live = codes.data.filter((c) => c.status !== 'revoked' && !c.revokedAt);
+    const rows = providers.data.map((p) => ({ id: p.id, provider: p, code: live.find((c) => c.providerId === p.id) }));
+    // Códigos que ficaram sem DNS (servidor excluído sem substituto) continuam visíveis para exclusão.
+    const orphans = live.filter((c) => !providers.data.some((p) => p.id === c.providerId)).map((c) => ({ id: c.id, provider: null, code: c }));
+    return [...rows, ...orphans];
+  });
+
+  const editServer = async (p) => {
+    if (await form({
+      title: p ? 'Editar DNS' : 'Novo DNS',
+      fields: [
+        { name: 'name', label: 'Nome', value: p?.name || '', required: true, minLength: 2, maxLength: 120 },
+        { name: 'baseUrl', label: 'Endereço (DNS)', value: p?.baseUrl || '', required: true, maxLength: 500, placeholder: 'http://servidor.com:8080' },
+        ...(p ? [{ name: 'status', label: 'Situação', value: p.status, options: [['active', 'Ativo'], ['disabled', 'Desativado']] }] : []),
+      ],
+      onSubmit: (v) => rp(p ? `/providers/${p.id}` : '/providers', { method: p ? 'PATCH' : 'POST', body: { name: v.name.trim(), baseUrl: v.baseUrl.trim(), ...(p ? { status: v.status } : {}) } }),
+    })) list.reload();
+  };
+  const removeServer = async (p) => {
+    const info = await run(() => rp(`/providers/${p.id}/deletion-preview`));
+    if (!info) return;
+    const others = info.alternatives || [];
+    if (await form({
+      title: 'Excluir DNS', submit: 'Excluir', danger: true,
+      text: `${info.liveActivations} TV(s) e ${info.codes} código(s) usam "${p.name}". ${info.warning || ''}`,
+      fields: [
+        { name: 'confirmation', label: `Digite o nome: ${p.name}`, required: true },
+        ...(others.length ? [{ name: 'replacement', label: 'Mover TVs e código para', value: others[0].id, options: [...others.map((o) => [o.id, o.name]), ['', 'Não mover (as TVs podem perder acesso)']] }] : []),
+      ],
+      onSubmit: (v) => rp(`/providers/${p.id}`, { method: 'DELETE', body: { confirmation: v.confirmation.trim(), replacementProviderId: v.replacement || null, force: !v.replacement } }),
+    })) list.reload();
+  };
+
+  const codeFields = (c) => [
+    { name: 'label', label: 'Apelido (opcional)', value: c?.label || '', maxLength: 120 },
+    { name: 'maxActivations', label: 'Limite de ativações (vazio = sem limite)', type: 'number', min: 1, step: 1, value: c?.maxActivations ?? '' },
+    { name: 'expiresAt', label: 'Validade (vazio = sem validade)', type: 'date', value: c?.expiresAt?.slice(0, 10) || '' },
+  ];
+  const codeBody = (v) => ({
+    label: v.label.trim(), maxActivations: v.maxActivations ? Number(v.maxActivations) : null,
+    expiresAt: v.expiresAt ? new Date(`${v.expiresAt}T23:59:59`).toISOString() : null,
+  });
+  const createCode = async (p) => {
+    if (await form({
+      title: `Código de ${p.name}`, submit: 'Criar código',
+      fields: [{ name: 'code', label: 'Código (vazio = gerar automático)', minLength: 4, maxLength: 12, hint: 'De 4 a 12 letras ou números.' }, ...codeFields()],
+      onSubmit: (v) => rp('/codes', { method: 'POST', body: { providerId: p.id, ...(v.code.trim() ? { code: v.code.trim().toUpperCase() } : {}), ...codeBody(v) } }),
+    })) list.reload();
+  };
+  const editCode = async (c) => {
+    if (await form({ title: `Editar código ${c.code}`, fields: codeFields(c), onSubmit: (v) => rp(`/codes/${c.id}`, { method: 'PATCH', body: codeBody(v) }) })) list.reload();
+  };
+  const removeCode = async (c) => {
+    const info = await run(() => rp(`/codes/${c.id}/deletion-preview`));
+    if (!info) return;
+    if (await form({
+      title: 'Excluir código', submit: 'Excluir', danger: true,
+      text: info.liveActivations ? `${info.liveActivations} TV(s) usam este código. Novas ativações com ele serão impedidas.` : 'Nenhuma TV ativa usa este código.',
+      fields: [{ name: 'confirmation', label: `Digite o código: ${c.code}`, required: true }],
+      onSubmit: (v) => rp(`/codes/${c.id}`, { method: 'DELETE', body: { confirmation: v.confirmation.trim(), ...(info.liveActivations ? { force: true } : {}) } }),
+    })) list.reload();
+  };
+
+  return (
+    <Page title="DNS e códigos" actions={<button type="button" className="btn primary" onClick={() => editServer()}>Novo DNS</button>}>
+      <p className="muted">Cadastre o DNS do seu servidor e crie o código dele. O cliente digita o código, o usuário e a senha no aplicativo.</p>
+      <Table load={list} rows={list.data || []} empty="Nenhum DNS cadastrado." columns={[
+        ['Servidor', (r) => r.provider ? <><b>{r.provider.name}</b>{r.provider.status === 'disabled' && ' (desativado)'}</> : <span className="muted">Sem DNS</span>],
+        ['Endereço', (r) => <span className="mono">{r.provider?.baseUrl || '—'}</span>],
+        ['Código', (r) => r.code
+          ? <span className="actions"><b className="code">{r.code.code}</b><CopyButton text={r.code.code} /></span>
+          : <button type="button" className="btn small primary" onClick={() => createCode(r.provider)}>Criar código</button>],
+        ['Ativações', (r) => r.code ? `${r.code.activationCount ?? 0}${r.code.maxActivations ? ` / ${r.code.maxActivations}` : ''}` : '—'],
+        ['Validade', (r) => r.code?.expiresAt ? day(r.code.expiresAt) : '—'],
+        ['Ações', (r) => (
+          <span className="actions">
+            {r.provider && <button type="button" className="btn small" onClick={() => editServer(r.provider)}>Editar DNS</button>}
+            {r.code && <button type="button" className="btn small" onClick={() => editCode(r.code)}>Editar código</button>}
+            {r.code && <button type="button" className="btn small danger" onClick={() => removeCode(r.code)}>Excluir código</button>}
+            {r.provider && <button type="button" className="btn small danger" onClick={() => removeServer(r.provider)}>Excluir DNS</button>}
+          </span>
+        )],
+      ]} />
+    </Page>
+  );
+}

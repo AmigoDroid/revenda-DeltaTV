@@ -1,76 +1,97 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, errMsg, getAuth, isPanel } from './lib/api.js';
-import { PLATFORMS } from './config.js';
-import Login from './Login.jsx';
-import Cadastro from './Cadastro.jsx';
-import { captureInvite, getInviteToken } from './lib/invite.js';
-import Shell, { allowedPage } from './Shell.jsx';
-import PainelDesativado from './pages/PainelDesativado.jsx';
-import RevendasPainel from './pages/RevendasPainel.jsx';
-import Painel from './pages/Painel.jsx';
-import Dispositivos from './pages/Dispositivos.jsx';
-import Clientes from './pages/Clientes.jsx';
-import Conta from './pages/Conta.jsx';
-import Comprar from './pages/Comprar.jsx';
-import Links from './pages/Links.jsx';
-import ActivateForm from './pages/ActivateForm.jsx';
-import { Faturamento, Tutoriais } from './pages/Outras.jsx';
-import Servidores from './pages/Servidores.jsx';
-import Codigos from './pages/Codigos.jsx';
-import Revendas from './pages/Revendas.jsx';
-import Pagamentos from './pages/Pagamentos.jsx';
-import Relatorios from './pages/Relatorios.jsx';
-import Aparencia from './pages/Aparencia.jsx';
-import { useUi } from './ui.jsx';
+import { getSession, logout, rp } from './api.js';
+import { date } from './format.js';
+import { Login, ResetPassword, Signup } from './pages/Auth.jsx';
+import Home from './pages/Home.jsx';
+import Devices from './pages/Devices.jsx';
+import Clients from './pages/Clients.jsx';
+import Codes from './pages/Codes.jsx';
+import Resellers from './pages/Resellers.jsx';
+import Credits from './pages/Credits.jsx';
+import Account from './pages/Account.jsx';
+import Disabled from './pages/Disabled.jsx';
 
-const KNOWN = ['painel', 'dispositivos', 'clientes', 'revendedores', 'dns', 'codigos', 'pagamentos', 'comprar', 'links', 'tutoriais', 'faturamento', 'conta', 'relatorios', 'problemas', 'aparencia'];
-const OLD = { creditos: 'comprar', planos: 'comprar' }; // endereços da versão anterior
-captureInvite(); // link de convite (#cadastro?convite=TOKEN): guarda o token e limpa a barra de endereço
-const readPage = () => { const p = location.hash.replace(/^#\/?/, '').split('?')[0] || 'painel'; return OLD[p] || p; };
+/* Para criar uma tela: faça o componente em pages/ e acrescente uma linha aqui. */
+const PAGES = [
+  { id: 'painel', label: 'Painel', page: Home },
+  { id: 'dispositivos', label: 'Dispositivos', page: Devices },
+  { id: 'clientes', label: 'Clientes', page: Clients },
+  { id: 'codigos', label: 'DNS e códigos', page: Codes },
+  { id: 'revendas', label: 'Minhas revendas', page: Resellers, master: true },
+  { id: 'creditos', label: 'Créditos', page: Credits, master: true, whenDisabled: true },
+  { id: 'conta', label: 'Conta e ajuda', page: Account, whenDisabled: true },
+];
+
+function useWindow(event, read) {
+  const [value, setValue] = useState(read);
+  useEffect(() => {
+    const update = () => setValue(read());
+    window.addEventListener(event, update);
+    return () => window.removeEventListener(event, update);
+  }, [event]); // eslint-disable-line react-hooks/exhaustive-deps
+  return value;
+}
 
 export default function App() {
-  const { openDrawer } = useUi();
-  const [me, setMe] = useState(undefined); // undefined = carregando; null = sem sessão
-  const [msg, setMsg] = useState('');
-  const [page, setPage] = useState(readPage());
-  const [platforms, setPlatforms] = useState(PLATFORMS);
+  const hash = useWindow('hashchange', () => window.location.hash);
+  const session = useWindow('session', getSession);
 
-  const boot = useCallback(async () => {
-    if (!getAuth()) { setMe(null); return; }
-    try { setMe(await api('/partner/me')); setMsg(''); }
-    catch (ex) { setMe(null); setMsg(ex.status === 401 || ex.status === 403 ? '' : errMsg(ex)); }
+  // Link do e-mail de redefinição: /redefinir-senha#token=...
+  if (window.location.pathname === '/redefinir-senha') return <ResetPassword />;
+  // Link de convite: #cadastro?convite=rv_...
+  if (hash.startsWith('#cadastro')) return <Signup token={new URLSearchParams(hash.split('?')[1]).get('convite') || ''} />;
+  if (!session) return <Login />;
+  return <Shell key={session.user.id} route={hash.replace(/^#\/?/, '')} />;
+}
+
+function Shell({ route }) {
+  const [me, setMe] = useState(null);
+  const [error, setError] = useState('');
+  const reload = useCallback(async () => {
+    try { setMe(await rp('/me')); setError(''); } catch (e) { setError(e.message); }
   }, []);
-  useEffect(() => { boot(); }, [boot]);
-  // Renovou ou comprou créditos: a situação do painel muda sem precisar entrar de novo.
+  // Atualiza ao trocar de tela, ao voltar para a aba e a cada minuto (renovação feita por quem está acima).
+  useEffect(() => { reload(); }, [reload, route]);
   useEffect(() => {
-    const h = () => { if (isPanel()) boot(); };
-    window.addEventListener('data-changed', h);
-    return () => window.removeEventListener('data-changed', h);
-  }, [boot]);
-  useEffect(() => {
-    const h = () => { captureInvite(); setPage(readPage()); };
-    const lost = () => { if (!getAuth()) { setMe(null); setMsg('Sessão encerrada. Entre novamente.'); } };
-    window.addEventListener('hashchange', h); window.addEventListener('auth-changed', lost);
-    return () => { window.removeEventListener('hashchange', h); window.removeEventListener('auth-changed', lost); };
-  }, []);
-  useEffect(() => { if (me && page !== 'cadastro' && !KNOWN.includes(page)) location.replace('#/painel'); }, [me, page]);
+    const timer = setInterval(() => { if (!document.hidden) reload(); }, 60000);
+    window.addEventListener('focus', reload);
+    return () => { clearInterval(timer); window.removeEventListener('focus', reload); };
+  }, [reload]);
 
-  // Cadastro por convite é público: abre mesmo com outra sessão aberta neste navegador.
-  if (page === 'cadastro') { const t = getInviteToken(); return <Cadastro key={t} token={t} />; }
-  if (me === undefined) return null;
-  if (me === null) return <Login message={msg} onDone={boot} />;
+  if (!me) return (
+    <main className="center">
+      <div className="card narrow">
+        <p>{error || 'Carregando…'}</p>
+        {error && <div className="actions"><button type="button" className="btn primary" onClick={reload}>Tentar de novo</button><button type="button" className="btn" onClick={logout}>Sair</button></div>}
+      </div>
+    </main>
+  );
 
-  const activate = () => openDrawer({ kicker: 'Ativar dispositivo', title: 'Subir lista na TV', meta: isPanel() ? 'Informe o MAC que aparece na TV, o código de parceiro, o usuário e a senha.' : 'Informe o MAC que aparece na TV e envie uma lista M3U ou use o código de parceiro.', body: ({ close }) => <ActivateForm close={close} /> });
-  const screens = {
-    painel: () => <Painel me={me} onActivate={activate} platforms={platforms} />,
-    dispositivos: () => <Dispositivos />, clientes: () => <Clientes />, revendedores: () => <Revendas />, dns: () => <Servidores />, codigos: () => <Codigos />, pagamentos: () => <Pagamentos />,
-    comprar: () => <Comprar />, links: () => <Links platforms={platforms} />, tutoriais: () => <Tutoriais />,
-    faturamento: () => <Faturamento />, aparencia: () => <Aparencia />,
-    relatorios: () => <Relatorios key="v" me={me} />, problemas: () => <Relatorios key="p" me={me} initial="problemas" />, conta: () => <Conta me={me} />,
-  };
-  if (me.panel) screens.revendedores = () => <RevendasPainel me={me} />;
-  let screen = screens[page];
-  if (me.panel && !allowedPage(me, page)) screen = me.panelState === 'disabled' ? () => <PainelDesativado me={me} /> : screens.painel;
-  else if (me.panel && me.panelState === 'disabled' && page === 'painel') screen = () => <PainelDesativado me={me} />;
-  return <Shell me={me} page={page} platforms={platforms} setPlatforms={setPlatforms} onLoggedOut={() => { setMe(null); setMsg(''); }}>{screen?.() ?? null}</Shell>;
+  const disabled = me.state === 'disabled';
+  const pages = PAGES.filter((p) => (!p.master || me.role === 'master') && (!disabled || p.whenDisabled));
+  const current = pages.find((p) => p.id === route) || (disabled ? null : pages[0]);
+  const Current = current?.page || Disabled;
+  return (
+    <div className="layout">
+      <aside>
+        <div className="brand"><img src="/favicon.svg" alt="" width="30" height="30" /><strong>Revenda Pro</strong></div>
+        <nav aria-label="Menu principal">
+          {pages.map((p) => <a key={p.id} href={`#/${p.id}`} className={p === current ? 'active' : ''} aria-current={p === current ? 'page' : undefined}>{p.label}</a>)}
+        </nav>
+        <div className="who">
+          <span>{me.name}<small>{me.role === 'master' ? 'Revenda Master' : 'Revenda'}</small></span>
+          <button type="button" className="btn small" onClick={logout}>Sair</button>
+        </div>
+      </aside>
+      <main>
+        {me.state === 'grace' && (
+          <div className="alert warn" role="alert">
+            Seu plano venceu em {date(me.endsAt)}. O painel e os clientes funcionam só até {date(me.accessEndsAt)}.{' '}
+            {me.canRenewSelf ? <a href="#/creditos">Renovar agora</a> : `Peça a renovação a ${me.parent?.name || 'quem criou a sua revenda'}.`}
+          </div>
+        )}
+        <Current me={me} reload={reload} />
+      </main>
+    </div>
+  );
 }

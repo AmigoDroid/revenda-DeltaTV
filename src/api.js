@@ -1,0 +1,76 @@
+/** Único ponto de contato com a API. Rotas do serviço: /api/v1/revenda-pro e /api/v1/auth. */
+const BASE = `${(import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '')}/api/v1`;
+const KEY = 'revenda-pro-auth';
+
+const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+let session = read();
+
+export const getSession = () => session;
+function setSession(value) {
+  session = value;
+  try { value ? localStorage.setItem(KEY, JSON.stringify(value)) : localStorage.removeItem(KEY); } catch { /* sem armazenamento: vale só nesta aba */ }
+  window.dispatchEvent(new Event('session'));
+}
+// Outra aba entrou, renovou a sessão ou saiu.
+window.addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { session = read(); window.dispatchEvent(new Event('session')); } });
+
+async function request(path, { method = 'GET', body, query, token } = {}) {
+  const url = new URL(BASE + path);
+  Object.entries(query || {}).forEach(([k, v]) => { if (v !== '' && v != null) url.searchParams.set(k, v); });
+  let res;
+  try {
+    res = await fetch(url, {
+      method, cache: 'no-store', signal: AbortSignal.timeout(30000),
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw Object.assign(new Error('Não foi possível conectar ao servidor. Verifique a conexão e tente novamente.'), { status: 0 });
+  }
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw Object.assign(new Error(data?.message || 'Não foi possível concluir a operação.'), { status: res.status, code: data?.code });
+  return data;
+}
+
+let refreshing = null;
+/** O refresh token é de uso único: a trava evita que duas abas o usem ao mesmo tempo. */
+function refresh(used) {
+  const run = async () => {
+    const stored = read();
+    if (stored && stored.refreshToken !== used) { session = stored; return; } // outra aba já renovou
+    try { setSession(await request('/auth/refresh', { method: 'POST', body: { refreshToken: used } })); }
+    catch (e) { if (e.status === 401 || e.status === 403) setSession(null); throw e; }
+  };
+  refreshing ??= (navigator.locks ? navigator.locks.request(KEY, run) : run()).finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+/** Chamada autenticada. */
+export async function api(path, options = {}) {
+  const current = session;
+  try {
+    return await request(path, { ...options, token: current?.accessToken });
+  } catch (e) {
+    if (e.status !== 401 || !current) throw e;
+    if (e.code !== 'INVALID_TOKEN') { setSession(null); throw e; }
+    await refresh(current.refreshToken);
+    return request(path, { ...options, token: session?.accessToken });
+  }
+}
+export const rp = (path, options) => api(`/revenda-pro${path}`, options);
+export const publicApi = (path, body) => request(path, { method: 'POST', body });
+
+export async function login(email, password) {
+  const result = await publicApi('/auth/login', { email, password, audience: 'partner' });
+  if (!result?.user?.panelService) {
+    publicApi('/auth/logout', { refreshToken: result.refreshToken }).catch(() => {});
+    throw new Error('Esta conta não é do Revenda Pro. Entre no painel correspondente ou peça a criação de uma conta Revenda Pro.');
+  }
+  setSession(result);
+}
+export function logout() {
+  const token = session?.refreshToken;
+  setSession(null);
+  if (token) publicApi('/auth/logout', { refreshToken: token }).catch(() => {});
+}
