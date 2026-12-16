@@ -11,17 +11,23 @@ import Credits from './pages/Credits.jsx';
 import Account from './pages/Account.jsx';
 import Disabled from './pages/Disabled.jsx';
 import Apps from './pages/Apps.jsx';
+import Receiving from './pages/Receiving.jsx';
+import Tutorials from './pages/Tutorials.jsx';
+import Shell from './Shell.jsx';
+import { Callout } from './ui.jsx';
 
 /* Para criar uma tela: faça o componente em pages/ e acrescente uma linha aqui. */
 const PAGES = [
-  { id: 'painel', label: 'Painel', page: Home },
-  { id: 'dispositivos', label: 'Dispositivos', page: Devices },
-  { id: 'clientes', label: 'Clientes', page: Clients },
-  { id: 'codigos', label: 'DNS e códigos', page: Codes },
-  { id: 'aplicativos', label: 'Aplicativos', page: Apps },
-  { id: 'revendas', label: 'Minhas revendas', page: Resellers, master: true },
-  { id: 'creditos', label: 'Créditos', page: Credits, master: true, whenDisabled: true },
-  { id: 'conta', label: 'Conta e ajuda', page: Account, whenDisabled: true },
+  { id: 'painel', icon: 'layout-dashboard', label: 'Painel', page: Home },
+  { id: 'dispositivos', icon: 'monitor-smartphone', label: 'Dispositivos', page: Devices },
+  { id: 'clientes', icon: 'users', label: 'Clientes', page: Clients },
+  { id: 'revendas', icon: 'briefcase', label: 'Minhas revendas', page: Resellers, master: true },
+  { id: 'codigos', icon: 'server', label: 'DNS e códigos', page: Codes },
+  { id: 'creditos', icon: 'shopping-cart', label: 'Créditos', resellerLabel: 'Renovar painel', page: Credits, whenDisabled: true },
+  { id: 'recebimentos', icon: 'wallet', label: 'Recebimentos', page: Receiving, master: true },
+  { id: 'aplicativos', icon: 'link', label: 'Links úteis', page: Apps },
+  { id: 'tutoriais', icon: 'list-video', label: 'Tutoriais', page: Tutorials },
+  { id: 'conta', icon: 'settings', label: 'Configurações', page: Account, whenDisabled: true, hidden: true }, // botão no rodapé do menu
 ];
 
 function useWindow(event, read) {
@@ -48,10 +54,10 @@ export default function App() {
   // Link de convite: #cadastro?convite=rv_...
   if (hash.startsWith('#cadastro')) return <Signup token={new URLSearchParams(hash.split('?')[1]).get('convite') || ''} />;
   if (!session) return <Login />;
-  return <Shell key={session.user.id} route={hash.replace(/^#\/?/, '')} />;
+  return <Panel key={session.user.id} route={hash.replace(/^#\/?/, '')} />;
 }
 
-function Shell({ route }) {
+function Panel({ route }) {
   const [me, setMe] = useState(null);
   const [error, setError] = useState('');
   const reload = useCallback(async () => {
@@ -62,43 +68,37 @@ function Shell({ route }) {
   useEffect(() => {
     const timer = setInterval(() => { if (!document.hidden) reload(); }, 60000);
     window.addEventListener('focus', reload);
-    return () => { clearInterval(timer); window.removeEventListener('focus', reload); };
+    window.addEventListener('data-changed', reload); // ativação feita pela gaveta
+    return () => { clearInterval(timer); window.removeEventListener('focus', reload); window.removeEventListener('data-changed', reload); };
   }, [reload]);
 
   if (!me) return (
-    <main className="center">
-      <div className="card narrow">
-        <p>{error || 'Carregando…'}</p>
-        {error && <div className="actions"><button type="button" className="btn primary" onClick={reload}>Tentar de novo</button><button type="button" className="btn" onClick={logout}>Sair</button></div>}
+    <main className="login">
+      <div className="login-side" style={{ minHeight: '100vh' }}>
+        <div className="card login-card">
+          <p>{error || 'Carregando…'}</p>
+          {error && <div className="btn-row"><button type="button" className="btn primary" onClick={reload}>Tentar de novo</button><button type="button" className="btn" onClick={logout}>Sair</button></div>}
+        </div>
       </div>
     </main>
   );
 
   const disabled = me.state === 'disabled';
-  const pages = PAGES.filter((p) => (!p.master || me.role === 'master') && (!disabled || p.whenDisabled));
+  const pages = PAGES.filter((p) => (!p.master || me.role === 'master') && (!disabled || p.whenDisabled))
+    .map((p) => (me.role !== 'master' && p.resellerLabel ? { ...p, label: p.resellerLabel } : p));
   const current = pages.find((p) => p.id === route) || (disabled ? null : pages[0]);
   const Current = current?.page || Disabled;
   return (
-    <div className="layout">
-      <aside>
-        <div className="brand"><img src="/favicon.svg" alt="" width="30" height="30" /><strong>Revenda Pro</strong></div>
-        <nav aria-label="Menu principal">
-          {pages.map((p) => <a key={p.id} href={`#/${p.id}`} className={p === current ? 'active' : ''} aria-current={p === current ? 'page' : undefined}>{p.label}</a>)}
-        </nav>
-        <div className="who">
-          <span>{me.name}<small>{me.role === 'master' ? 'Revenda Master' : 'Revenda'}</small></span>
-          <button type="button" className="btn small" onClick={logout}>Sair</button>
-        </div>
-      </aside>
-      <main>
-        {me.state === 'grace' && (
-          <div className="alert warn" role="alert">
+    <Shell me={me} nav={pages} route={current?.id || ''}>
+      {me.state === 'grace' && (
+        <div className="page" style={{ marginBottom: 18 }}>
+          <Callout tone="danger" icon="circle-alert">
             Seu plano venceu em {date(me.endsAt)}. O painel e os clientes funcionam só até {date(me.accessEndsAt)}.{' '}
-            {me.canRenewSelf ? <a href="#/creditos">Renovar agora</a> : `Peça a renovação a ${me.parent?.name || 'quem criou a sua revenda'}.`}
-          </div>
-        )}
-        <Current me={me} reload={reload} />
-      </main>
-    </div>
+            {me.canRenewSelf ? <a href="#/creditos"><b>Renovar agora</b></a> : `Peça a renovação a ${me.parent?.name || 'quem criou a sua revenda'}.`}
+          </Callout>
+        </div>
+      )}
+      <Current me={me} reload={reload} />
+    </Shell>
   );
 }

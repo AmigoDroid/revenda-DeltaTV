@@ -1,0 +1,61 @@
+import { useState } from 'react';
+import { Icon } from '../icons.jsx';
+import { rp } from '../api.js';
+import { Callout, Field, LoadError, notifyChanged, useLoad, useUi } from '../ui.jsx';
+
+/**
+ * Ativar dispositivo (gaveta lateral): o cliente entra com o código do seu DNS + usuário e senha dele.
+ * `mac` preenchido (botão da linha do aparelho) trava o campo do MAC. Não gasta crédito.
+ */
+function ActivateForm({ close, mac: fixedMac = '' }) {
+  const { toast } = useUi();
+  const load = useLoad(async () => {
+    const [providers, codes] = await Promise.all([rp('/providers'), rp('/codes')]);
+    const names = new Map(providers.data.map((p) => [p.id, p.name]));
+    return codes.data.filter((c) => c.status !== 'revoked' && !c.revokedAt && names.has(c.providerId))
+      .map((c) => [c.code, `${names.get(c.providerId)} (código ${c.code})`]);
+  });
+  const [f, setF] = useState({ mac: fixedMac, code: '', username: '', password: '' });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const bind = (k) => ({ value: f[k], onChange: (e) => setF((s) => ({ ...s, [k]: e.target.value })) });
+  const codes = load.data || [];
+
+  const submit = async (e) => {
+    e.preventDefault(); setError(''); setBusy(true);
+    try {
+      await rp('/mac/configure', { method: 'POST', body: { mac: f.mac.trim(), configuration: { mode: 'partner', confirm: true, code: f.code || codes[0][0], username: f.username.trim(), password: f.password } } });
+      toast('Aparelho ativado.'); close(); notifyChanged();
+    } catch (ex) { setError(ex.message); setBusy(false); }
+  };
+
+  if (load.error) return <LoadError load={load} />;
+  if (load.data && !codes.length) return (
+    <div className="stack">
+      <Callout>Primeiro cadastre um DNS e crie o código dele.</Callout>
+      <a className="btn primary" href="#/codigos" onClick={close}><Icon name="server" />Ir para DNS e códigos</a>
+    </div>
+  );
+  return (
+    <form onSubmit={submit} autoComplete="off">
+      <Field label="MAC da TV" icon="tv"><input required placeholder="AA:BB:CC:DD:EE:FF" readOnly={!!fixedMac} spellCheck={false} {...bind('mac')} /></Field>
+      <Field label="Servidor" icon="key-round"><select {...bind('code')}>{codes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+      <Field label="Usuário do cliente" icon="user"><input required autoComplete="off" spellCheck={false} {...bind('username')} /></Field>
+      <Field label="Senha do cliente" icon="lock"><input type="password" required autoComplete="new-password" {...bind('password')} /></Field>
+      {error && <p className="error" role="alert" style={{ marginTop: 12 }}>{error}</p>}
+      <div className="drawer-foot" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn ghost" type="button" onClick={close}>Cancelar</button>
+        <button className="btn primary" type="submit" disabled={busy || !codes.length}><Icon name="upload" />Ativar</button>
+      </div>
+    </form>
+  );
+}
+
+export function useActivate() {
+  const { openDrawer } = useUi();
+  return (mac = '') => openDrawer({
+    kicker: 'Ativar dispositivo', title: mac ? 'Trocar o acesso' : 'Ativar na TV',
+    meta: mac || 'O aplicativo precisa estar instalado e aberto. O MAC aparece na tela da TV.',
+    body: ({ close }) => <ActivateForm close={close} mac={mac} />,
+  });
+}

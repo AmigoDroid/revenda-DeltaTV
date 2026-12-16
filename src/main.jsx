@@ -1,6 +1,9 @@
 import { createRoot } from 'react-dom/client';
-import App from './App.jsx';
+import './css/tokens.css';
+import './css/app.css';
+import './css/revenda-pro.css';
+import { Sprite } from './icons.jsx';
 import { UiProvider } from './ui.jsx';
-import './styles.css';
+import App from './App.jsx';
 
-createRoot(document.getElementById('root')).render(<UiProvider><App /></UiProvider>);
+createRoot(document.getElementById('root')).render(<><Sprite /><UiProvider><App /></UiProvider></>);

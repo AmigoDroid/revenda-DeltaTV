@@ -1,0 +1,43 @@
+/* Complementos do Revenda Pro. O visual vem de tokens.css + app.css (os mesmos do painel v3.2). */
+.side-logo small { display: block; margin-top: -3px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--text-3); }
+.badge.info { color: var(--info); background: var(--info-soft); }
+.field { display: grid; gap: 6px; }
+.field + .field { margin-top: 12px; }
+.field small { font-weight: 400; color: var(--text-3); }
+.control input[readonly] { color: var(--text-3); }
+.error-line { display: flex; align-items: center; gap: 10px; }
+.stack { display: grid; gap: 12px; }
+.card-body { display: grid; gap: 12px; padding: 0 20px 20px; }
+.card-body .btn { justify-self: start; }
+.card-body .buy-form-btn, .buy-form .btn { justify-self: stretch; }
+.card > form.buy-form { padding: 0 20px 20px; }
+.card > .pix-box { margin: 0 20px 20px; }
+.btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.link-box { padding: 10px 12px; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-2); border: 1px dashed var(--line-2); border-radius: var(--r-md); }
+.code { font: 800 15px var(--font-mono); letter-spacing: 0.08em; }
+.note-list { display: grid; gap: 8px; margin: 0; padding-left: 18px; color: var(--text-2); }
+.trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.modal { max-height: calc(100vh - 32px); }
+.modal-foot { gap: 8px; }
+.drawer form .field:first-child { margin-top: 0; }
+.pop-head .btn { flex: none; }
+a.plat-go { margin-left: auto; }
+.plat-foot .btn { margin-left: auto; }
+.login-card .field + .field { margin-top: 0; }
+.login-card form, .login-card .stack { display: grid; gap: 14px; }
+.login-card .field + .field { margin-top: 0; }
+.link-btn { justify-self: end; padding: 0; font-size: 13px; font-weight: 600; color: var(--accent-text); background: none; border: 0; }
+.btn.block { width: 100%; }
+@media (max-width: 720px) { .card-body .btn { justify-self: stretch; } }
+.login-card > form { padding: 0; }
+.login-card > .btn-row .btn { flex: 1; }
+.table td.actions { white-space: normal; }
+.table .row-actions { flex-wrap: wrap; justify-content: flex-end; }
+.table .btn-row { flex-wrap: nowrap; }
+.table td { overflow-wrap: normal; }
+/* Celular: a busca do topo encolhe em vez de empurrar os botões para fora da tela. */
+.top-search, .top-search .control { min-width: 0; }
+.top-search input { width: 100%; }
+.content, .page > * { min-width: 0; }
+.page { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 520px) { .topbar { gap: 8px; padding: 0 12px; } .top-actions { gap: 4px; } .user-chip .icon { display: none; } .user-chip { padding: 0 5px; } }

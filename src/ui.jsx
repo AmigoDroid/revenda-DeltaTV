@@ -1,33 +1,63 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Icon } from './icons.jsx';
 
 const Ui = createContext(null);
 export const useUi = () => useContext(Ui);
 
+export async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+}
+
 /**
- * toast(mensagem, 'bad'?) e form({ title, text, fields, submit, danger, onSubmit }).
- * form() mostra um diálogo; o erro do servidor aparece nele e ele só fecha quando onSubmit dá certo.
+ * toast(mensagem, 'bad'?), form({ title, text, fields, submit, danger, onSubmit }) e openDrawer({ kicker, title, meta, body }).
+ * form() mostra uma janela; o erro do servidor aparece nela e ela só fecha quando onSubmit dá certo.
  */
 export function UiProvider({ children }) {
   const [toasts, setToasts] = useState([]);
   const [dialog, setDialog] = useState(null);
+  const [drawer, setDrawer] = useState(null);
   const counter = useRef(0);
+  const lastFocus = useRef(null);
+  const toastBox = useRef(null);
   const toast = useCallback((text, tone = 'ok') => {
     const id = ++counter.current;
     setToasts((list) => [...list, { id, text, tone }]);
-    setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), 6000);
+    setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), tone === 'bad' ? 7000 : 4000);
   }, []);
+  useEffect(() => { if (toasts.length) { try { toastBox.current?.showPopover?.(); } catch { /* navegador sem popover */ } } }, [toasts]);
   const form = useCallback((options) => new Promise((resolve) => setDialog({ ...options, resolve, key: ++counter.current })), []);
-  /** Ação direta, sem diálogo. */
+  /** Ação direta, sem janela. */
   const run = useCallback(async (fn, message) => {
     try { const result = await fn(); if (message) toast(message); return result ?? true; }
     catch (e) { toast(e.message, 'bad'); return null; }
   }, [toast]);
+  const openDrawer = useCallback((d) => { lastFocus.current = document.activeElement; setDrawer(d); }, []);
+  const closeDrawer = useCallback(() => { setDrawer(null); lastFocus.current?.focus?.(); }, []);
   const close = (result) => { dialog.resolve(result); setDialog(null); };
   return (
-    <Ui.Provider value={{ toast, form, run }}>
+    <Ui.Provider value={{ toast, form, run, openDrawer, closeDrawer }}>
       {children}
       {dialog && <Dialog {...dialog} key={dialog.key} close={close} />}
-      <div className="toasts" aria-live="polite">{toasts.map((t) => <div key={t.id} className={`toast ${t.tone}`}>{t.text}</div>)}</div>
+      <div className="drawer-backdrop" hidden={!drawer} onClick={closeDrawer} />
+      <aside className="drawer" role="dialog" aria-modal="true" aria-label={drawer?.title || 'Detalhes'} hidden={!drawer}>
+        {drawer && (
+          <>
+            <header className="drawer-head">
+              <div><span className="drawer-kicker">{drawer.kicker}</span><h2 className="drawer-name">{drawer.title}</h2>{drawer.meta && <p className="drawer-meta">{drawer.meta}</p>}</div>
+              <button className="btn ghost icon-only" type="button" onClick={closeDrawer} aria-label="Fechar"><Icon name="x" /></button>
+            </header>
+            <div className="drawer-body">{drawer.body({ close: closeDrawer })}</div>
+          </>
+        )}
+      </aside>
+      <div className="toasts" ref={toastBox} aria-live="polite" {...{ popover: 'manual' }}>
+        {toasts.map((t) => (
+          <div key={t.id} className={`toast ${t.tone === 'bad' ? 'toast--error' : ''}`}>
+            <Icon name={t.tone === 'bad' ? 'circle-alert' : 'circle-check'} /><span className="toast-text">{t.text}</span>
+            <button className="toast-close" type="button" aria-label="Fechar aviso" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}><Icon name="x" className="icon--sm" /></button>
+          </div>
+        ))}
+      </div>
     </Ui.Provider>
   );
 }
@@ -46,22 +76,24 @@ function Dialog({ title, text, fields = [], submit = 'Salvar', danger, onSubmit,
     catch (ex) { setError(ex.message); setBusy(false); }
   };
   return (
-    <dialog ref={ref} onCancel={(e) => { e.preventDefault(); if (!busy) close(null); }}>
-      <form onSubmit={send}>
-        <h2>{title}</h2>
-        {text && <p className="muted">{text}</p>}
-        {fields.map(({ name, label, hint, options, ...input }) => (
-          <Field key={name} label={label} hint={hint}>
-            {options
-              ? <select value={values[name]} onChange={(e) => setValues({ ...values, [name]: e.target.value })} {...input}>
-                  {options.map(([value, option]) => <option key={value} value={value}>{option}</option>)}
-                </select>
-              : <input {...input} value={values[name]} onChange={(e) => setValues({ ...values, [name]: e.target.value })} />}
-          </Field>
-        ))}
-        {error && <p className="error" role="alert">{error}</p>}
-        <div className="actions end">
-          <button type="button" className="btn" onClick={() => close(null)} disabled={busy}>Cancelar</button>
+    <dialog ref={ref} className="modal" onCancel={(e) => { e.preventDefault(); if (!busy) close(null); }}>
+      <form className="modal-card" onSubmit={send}>
+        <div className="modal-head"><h2>{title}</h2></div>
+        <div className="modal-body">
+          {text && <p style={{ marginBottom: 12 }}>{text}</p>}
+          {fields.map(({ name, label, hint, options, ...input }) => (
+            <Field key={name} label={label} hint={hint}>
+              {options
+                ? <select value={values[name]} onChange={(e) => setValues({ ...values, [name]: e.target.value })} {...input}>
+                    {options.map(([value, option]) => <option key={value} value={value}>{option}</option>)}
+                  </select>
+                : <input {...input} value={values[name]} onChange={(e) => setValues({ ...values, [name]: e.target.value })} />}
+            </Field>
+          ))}
+          {error && <p className="error" role="alert" style={{ marginTop: 12 }}>{error}</p>}
+        </div>
+        <div className="modal-foot">
+          <button type="button" className="btn ghost" onClick={() => close(null)} disabled={busy}>Cancelar</button>
           <button className={`btn ${danger ? 'danger' : 'primary'}`} disabled={busy}>{busy ? 'Aguarde…' : submit}</button>
         </div>
       </form>
@@ -69,8 +101,12 @@ function Dialog({ title, text, fields = [], submit = 'Salvar', danger, onSubmit,
   );
 }
 
-export const Field = ({ label, hint, children }) => (
-  <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>
+export const Field = ({ label, hint, icon, action, children }) => (
+  <label className="field">
+    <span>{label}</span>
+    <span className={`control ${action ? 'control--action' : ''}`}>{icon && <Icon name={icon} />}{children}{action}</span>
+    {hint && <small>{hint}</small>}
+  </label>
 );
 
 /** Carrega dados e recarrega quando `deps` muda. Respostas atrasadas são ignoradas. */
@@ -89,49 +125,98 @@ export function useLoad(fn, deps = []) {
     }
   }, []);
   useEffect(() => { reload(); return () => { sequence.current += 1; }; }, deps); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { window.addEventListener('data-changed', reload); return () => window.removeEventListener('data-changed', reload); }, [reload]);
   return { ...state, reload };
 }
+export const notifyChanged = () => window.dispatchEvent(new Event('data-changed'));
 
-export const Badge = ({ tone = 'muted', children }) => <span className={`badge ${tone}`}>{children}</span>;
+const TONE = { ok: 'active', warn: 'pending', bad: 'blocked', info: 'info', alert: 'expired', muted: '' };
+export const Badge = ({ tone = 'muted', children }) => <span className={`badge ${TONE[tone] ?? ''}`}>{children}</span>;
+export const OnlineBadge = ({ online }) => (online ? <span className="badge online"><i />Online</span> : <span className="badge">Offline</span>);
 
-export const Page = ({ title, actions, children }) => (
+export const Page = ({ title, sub, actions, children }) => (
   <section className="page">
-    <header className="page-head"><h1>{title}</h1><div className="actions">{actions}</div></header>
+    <header className="page-head"><div><h1>{title}</h1>{sub && <p className="page-sub">{sub}</p>}</div>{actions && <div className="btn-row">{actions}</div>}</header>
     {children}
   </section>
 );
 
-/** Tabela com estados de carregando, erro e vazio. No celular cada linha vira um cartão. */
-export function Table({ load, rows = [], columns, empty = 'Nada encontrado.' }) {
+export const Card = ({ icon, title, extra, children }) => (
+  <div className="card">
+    <div className="card-head"><h2 className="card-title">{icon && <Icon name={icon} />}{title}</h2>{extra}</div>
+    {children}
+  </div>
+);
+
+export function Stat({ label, value, hint, tone = 'neutral', href }) {
+  const inner = <><span className="stat-label">{label}</span><b>{value ?? '—'}</b><span className="stat-hint">{hint || ''}</span></>;
+  return href ? <a className={`stat tone-${tone}`} href={href}>{inner}</a> : <div className={`stat tone-${tone}`}>{inner}</div>;
+}
+
+export function Tabs({ tabs, value, onChange }) {
+  return (
+    <div className="tabs" role="tablist">
+      {tabs.map(([k, label, count]) => (
+        <button key={k} type="button" role="tab" className="tab" aria-selected={value === k} onClick={() => onChange(k)}>{label}{count ? <span className="tab-count">{count}</span> : null}</button>
+      ))}
+    </div>
+  );
+}
+export const ListItem = ({ left, right }) => <div className="list-item"><div>{left}</div><div>{right}</div></div>;
+export const EmptyOk = ({ text }) => <div className="empty empty--compact"><span className="empty-icon"><Icon name="circle-check" className="icon--xl" /></span><p>{text}</p></div>;
+export const Empty = ({ icon = 'search-x', title, text }) => (
+  <div className="empty"><span className="empty-icon"><Icon name={icon} className="icon--xl" /></span><b>{title}</b>{text && <p>{text}</p>}</div>
+);
+export const Callout = ({ tone, icon = 'info', children }) => (
+  <div className={`callout ${tone === 'danger' ? 'callout--danger' : ''}`} role={tone === 'danger' ? 'alert' : undefined}><Icon name={icon} /><span>{children}</span></div>
+);
+export const LoadError = ({ load }) => (load.error ? (
+  <div className="callout callout--danger" role="alert"><Icon name="circle-alert" /><span>{load.error}</span>
+    <button className="btn small" type="button" onClick={load.reload}><Icon name="refresh-cw" className="icon--sm" />Tentar de novo</button></div>
+) : null);
+
+export const RowActions = ({ items }) => (
+  <span className="row-actions">{items.filter(Boolean).map((i) => <button key={i.label} type="button" className={`btn small ghost ${i.danger ? 'danger' : ''}`} onClick={i.onClick}>{i.label}</button>)}</span>
+);
+
+/** Tabela com estados de carregando, erro e vazio. `columns`: [[título, render]]. */
+export function Table({ load, rows = [], columns, emptyIcon, emptyTitle = 'Nada encontrado', emptyText }) {
   return (
     <>
-      {load.error && <p className="error" role="alert">{load.error} <button type="button" className="btn small" onClick={load.reload}>Tentar de novo</button></p>}
-      {rows.length > 0 && (
-        <div className="card table-card">
-          <table>
-            <thead><tr>{columns.map(([name]) => <th key={name}>{name}</th>)}</tr></thead>
-            <tbody>{rows.map((row) => <tr key={row.id || row.mac}>{columns.map(([name, render]) => <td key={name} data-label={name}>{render(row)}</td>)}</tr>)}</tbody>
-          </table>
-        </div>
-      )}
-      {!rows.length && !load.error && <p className="card muted">{load.loading ? 'Carregando…' : empty}</p>}
+      <LoadError load={load} />
+      <div className="table-wrap">
+        <table className="table">
+          <thead><tr>{columns.map(([name]) => <th key={name} className={name === 'Ações' ? 'actions' : undefined}>{name === 'Ações' ? '' : name}</th>)}</tr></thead>
+          <tbody>
+            {load.loading && !rows.length
+              ? Array.from({ length: 4 }, (_, r) => <tr key={r}>{columns.map(([name]) => <td key={name}><span className="skeleton" /></td>)}</tr>)
+              : rows.map((row) => <tr key={row.id || row.mac}>{columns.map(([name, render]) => <td key={name} className={name === 'Ações' ? 'actions' : undefined}>{render(row)}</td>)}</tr>)}
+          </tbody>
+        </table>
+        {!load.loading && !load.error && !rows.length && <Empty icon={emptyIcon} title={emptyTitle} text={emptyText} />}
+      </div>
     </>
   );
 }
 
 export function Pager({ meta, onPage }) {
-  if (!meta || meta.totalPages <= 1) return null;
+  const pages = meta?.totalPages || 1, cur = meta?.page || 1;
+  if (pages <= 1) return null;
   return (
-    <div className="actions end">
-      <span className="muted">Página {meta.page} de {meta.totalPages}</span>
-      <button type="button" className="btn small" disabled={meta.page <= 1} onClick={() => onPage(meta.page - 1)}>Anterior</button>
-      <button type="button" className="btn small" disabled={meta.page >= meta.totalPages} onClick={() => onPage(meta.page + 1)}>Próxima</button>
-    </div>
+    <nav className="pager" aria-label="Páginas">
+      <button type="button" className="btn small" aria-label="Anterior" disabled={cur <= 1} onClick={() => onPage(cur - 1)}><Icon name="chevron-left" className="icon--sm" /></button>
+      <button type="button" className="btn small" aria-label="Próxima" disabled={cur >= pages} onClick={() => onPage(cur + 1)}><Icon name="chevron-right" className="icon--sm" /></button>
+      <span className="pager-info">Página {cur} de {pages}</span>
+    </nav>
   );
 }
 
-export function CopyButton({ text, label = 'Copiar' }) {
+export function CopyButton({ text, label = 'Copiar', aria, done = 'Copiado.', className = 'small' }) {
   const { toast } = useUi();
-  const copy = () => navigator.clipboard.writeText(text).then(() => toast('Copiado.'), () => toast('Não foi possível copiar. Selecione e copie.', 'bad'));
-  return <button type="button" className="btn small" onClick={copy}>{label}</button>;
+  const copy = async () => { const ok = await copyText(text); toast(ok ? done : 'Não foi possível copiar. Selecione e copie.', ok ? 'ok' : 'bad'); };
+  return (
+    <button type="button" className={`btn ${className} ${label ? '' : 'icon-only'}`} aria-label={aria || label || 'Copiar'} onClick={copy}>
+      <Icon name="copy" className="icon--sm" />{label}
+    </button>
+  );
 }

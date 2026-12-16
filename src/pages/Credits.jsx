@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { rp } from '../api.js';
-import { dateTime, money } from '../format.js';
-import { CopyButton, Field, Page, Pager, Table, useLoad, useUi } from '../ui.jsx';
+import { date, dateTime, money } from '../format.js';
+import { Icon } from '../icons.jsx';
+import { Callout, Card, CopyButton, Empty, Field, ListItem, LoadError, Page, Pager, Stat, Table, useLoad, useUi } from '../ui.jsx';
 
 const KIND = { topup: 'Compra de créditos', panel_renewal: 'Renovação de painel', transfer_in: 'Créditos recebidos', transfer_out: 'Créditos repassados', adjust: 'Ajuste' };
 
-const ORDER = { pending: 'Aguardando pagamento', claimed: 'Aguardando confirmação', rejected: 'Recusado' };
+const ORDER = { pending: 'Aguardando pagamento', claimed: 'Aguardando confirmação', waiting: 'Pago, aguardando liberação', rejected: 'Recusado' };
+const amountText = (o) => (o.kind === 'renewal' ? `${o.credits} mês(es)` : `${o.credits} crédito(s)`);
 
 /** Mostra o Pix e confere sozinho se já foi pago (ou confirmado por quem vende). */
 function PixCharge({ charge, onChange }) {
@@ -14,7 +16,7 @@ function PixCharge({ charge, onChange }) {
   const [note, setNote] = useState(charge.note);
   const manual = charge.method === 'pix_key';
   const link = charge.method === 'infinitepay';
-  const open = status === 'pending' || status === 'claimed';
+  const open = status === 'pending' || status === 'claimed' || status === 'waiting';
   useEffect(() => {
     if (!open) return undefined;
     const timer = setInterval(async () => {
@@ -30,27 +32,28 @@ function PixCharge({ charge, onChange }) {
     const current = await run(() => rp(`/credits/charges/${charge.id}/claim`, { method: 'POST', body: {} }));
     if (current) { setStatus(current.status); onChange(); }
   };
-  if (status === 'paid') return <p className="alert info">Pagamento confirmado. Os créditos estão no seu saldo.</p>;
-  if (!open) return <p className="alert warn">{status === 'rejected' ? `Pedido recusado${note ? `: ${note}` : ''}.` : 'Este Pix não foi concluído. Gere um novo.'}</p>;
+  if (status === 'paid') return <div className="pix-box"><b>Pagamento confirmado. {charge.kind === 'renewal' ? 'Seu painel foi renovado.' : 'Os créditos estão no seu saldo.'}</b></div>;
+  if (status === 'waiting') return <div className="pix-box"><b>Pagamento recebido.</b><span>A liberação sai assim que quem vendeu tiver créditos; avise essa pessoa.</span></div>;
+  if (!open) return <div className="pix-box"><b>{status === 'rejected' ? `Pedido recusado${note ? `: ${note}` : ''}.` : 'Este Pix não foi concluído. Gere um novo.'}</b></div>;
   const image = charge.qrCodeBase64 && (charge.qrCodeBase64.startsWith('data:') ? charge.qrCodeBase64 : `data:image/png;base64,${charge.qrCodeBase64}`);
   if (link) return (
-    <div className="pix">
+    <div className="pix-box">
       <b>Pague {money(charge.amountCents)} pela InfinitePay</b>
       {/^https:\/\//.test(charge.payUrl || '') && <a className="btn primary" href={charge.payUrl}>Pagar com Pix ou cartão</a>}
-      <small className="muted">Os créditos entram quando a InfinitePay confirmar. Esta tela atualiza sozinha.</small>
+      <small className="muted">A liberação sai quando a InfinitePay confirmar. Esta tela atualiza sozinha.</small>
     </div>
   );
   return (
-    <div className="pix">
+    <div className="pix-box">
       <b>Pague {money(charge.amountCents)} por Pix</b>
       {charge.payeeName && <span>Recebedor: {charge.payeeName}</span>}
       {image && <img src={image} alt="QR Code do Pix" />}
-      <p className="link-box mono">{charge.qrCode}</p>
-      <CopyButton text={charge.qrCode} label="Copiar Pix copia e cola" />
+      <div className="pix-code">{charge.qrCode}</div>
+      <CopyButton text={charge.qrCode} label="Copiar Pix copia e cola" className="primary" />
       {manual ? (
         status === 'pending'
-          ? <><button type="button" className="btn primary" onClick={claim}>Já paguei</button><small className="muted">Depois de pagar, avise aqui. Os créditos entram quando o pagamento for conferido.</small></>
-          : <small className="muted">Aviso enviado. Os créditos entram assim que o pagamento for conferido.</small>
+          ? <><button type="button" className="btn primary" onClick={claim}>Já paguei</button><small className="muted">Depois de pagar, avise aqui. A liberação sai quando o pagamento for conferido.</small></>
+          : <small className="muted">Aviso enviado. A liberação sai assim que o pagamento for conferido.</small>
       ) : <small className="muted">Aguardando pagamento{charge.expiresAt ? ` · válido até ${dateTime(charge.expiresAt)}` : ''}. Esta tela confirma sozinha.</small>}
     </div>
   );
@@ -95,45 +98,66 @@ export default function Credits({ me, reload }) {
       onSubmit: (v) => rp('/renew', { method: 'POST', body: { months: Number(v.months), idempotencyKey } }) })) paid();
   };
 
+  const master = me.role === 'master';
+  const payTo = info?.payTo;
+  const contact = payTo?.phone || me.supportContact;
   return (
-    <Page title="Créditos">
-      <p className="muted">1 crédito = 1 mês de 1 painel. Serve para criar ou renovar revendas e o seu próprio painel. Clientes e aparelhos não gastam crédito.</p>
-      {load.error && <p className="error" role="alert">{load.error}</p>}
-      <div className="grid">
-        <div className="card">
-          <h2>Saldo: {info?.balance ?? me.credits} crédito(s)</h2>
-          <p className="muted">Use o saldo para renovar o seu painel.</p>
-          <button type="button" className="btn primary" onClick={renew} disabled={!me.credits}>Renovar meu painel</button>
-        </div>
-        <form className="card" onSubmit={buy}>
-          <h2>Comprar créditos</h2>
-          <Field label="Quantidade"><input type="number" min="1" max="1000" step="1" required value={quantity} onChange={(e) => { setQuantity(e.target.value); setCharge(null); }} /></Field>
-          <p>Total: <b>{info ? money(info.priceCents * (Number(quantity) || 0)) : '—'}</b></p>
-          <button className="btn primary" disabled={busy || !info?.canBuy}>Comprar</button>
-          {info && !info.canBuy && <p className="muted">A compra de créditos não está disponível na sua rede.{me.supportContact ? ` Fale com o suporte: ${me.supportContact}` : ' Fale com o suporte.'}</p>}
-        </form>
+    <Page title={master ? 'Créditos' : 'Renovar painel'} sub={master
+      ? '1 crédito = 1 mês de 1 painel. Serve para criar ou renovar revendas e o seu próprio painel. Clientes e aparelhos não gastam crédito.'
+      : 'Pague a mensalidade do seu painel para quem está acima de você. Clientes e aparelhos não têm custo extra.'}>
+      <LoadError load={load} />
+      <div className="stats stats--compact">
+        {master
+          ? <Stat label="Saldo de créditos" value={info?.balance ?? me.credits} hint="disponíveis" />
+          : <Stat label="Painel vence em" value={date(me.endsAt)} hint={me.daysLeft > 0 ? `faltam ${me.daysLeft} dia(s)` : 'vencido'} />}
+        <Stat label={master ? 'Valor de 1 crédito' : 'Valor por mês'} value={info ? money(info.priceCents) : null} hint={payTo ? `você paga para ${payTo.name}` : ''} />
       </div>
-      {charge && <div className="card"><PixCharge key={charge.id} charge={charge} onChange={paid} /></div>}
-      {info?.orders?.length > 0 && (
-        <div className="card">
-          <h2>Pedidos recentes</h2>
-          {info.orders.map((o) => (
-            <p key={o.id}>
-              {dateTime(o.createdAt)} · {o.credits} crédito(s) · {money(o.amountCents)} · <b>{ORDER[o.status] || o.status}</b>
-              {o.note && <span className="muted"> ({o.note})</span>}{' '}
-              {o.status !== 'rejected' && <button type="button" className="btn" onClick={() => openOrder(o.id)}>Ver pagamento</button>}
-            </p>
-          ))}
+      {master && (
+        <div className="card banner">
+          <div className="banner-text"><b>Renovar o meu painel com o saldo</b><span>Cada mês gasta 1 crédito.</span></div>
+          <button type="button" className="btn primary" onClick={renew} disabled={!me.credits}><Icon name="refresh-cw" className="icon--sm" />Renovar meu painel</button>
         </div>
       )}
-      <h2>Movimentações</h2>
-      <Table load={load} rows={info?.ledger?.data} empty="Sem movimentações." columns={[
-        ['Quando', (r) => dateTime(r.at)],
-        ['Movimento', (r) => <>{KIND[r.kind] || r.kind}{r.note && <div className="muted">{r.note}</div>}</>],
-        ['Créditos', (r) => <b>{r.delta > 0 ? `+${r.delta}` : r.delta}</b>],
-        ['Saldo', (r) => r.balanceAfter],
-      ]} />
-      <Pager meta={info?.ledger?.meta} onPage={setPage} />
+      <div className="buy-grid">
+        <Card icon="shopping-cart" title={master ? 'Comprar créditos' : 'Renovar meu painel'}>
+          <form className="buy-form" onSubmit={buy}>
+            {payTo && <p className="muted">Você paga para: <b>{payTo.name}</b></p>}
+            <Field label={master ? 'Quantidade' : 'Meses'}>
+              <input type="number" min="1" max={info?.maxRecharge || 36} step="1" required value={quantity} onChange={(e) => { setQuantity(e.target.value); setCharge(null); }} />
+            </Field>
+            <div className="buy-total"><span className="muted">Total</span><b>{info ? money(info.priceCents * (Number(quantity) || 0)) : '—'}</b></div>
+            <button className="btn primary" disabled={busy || !info?.canBuy}><Icon name="qr-code" />Pagar</button>
+            {info && !info.canBuy && <Callout>{payTo?.name} ainda não recebe por aqui. Combine o pagamento direto{contact ? `: ${contact}` : '.'}</Callout>}
+          </form>
+        </Card>
+        <Card icon="qr-code" title="Pagamento">
+          {charge ? <PixCharge key={charge.id} charge={charge} onChange={paid} />
+            : <Empty icon="qr-code" title="Escolha a quantidade e toque em Pagar" text="O código aparece aqui e a liberação entra assim que o pagamento é confirmado." />}
+        </Card>
+      </div>
+      {info?.orders?.length > 0 && (
+        <Card title="Pedidos recentes">
+          <div className="card-body">
+            <div className="list">
+              {info.orders.map((o) => (
+                <ListItem key={o.id} left={<><b>{amountText(o)} · {money(o.amountCents)}</b><br /><small className="muted">{dateTime(o.createdAt)}{o.note ? ` · ${o.note}` : ''}</small></>}
+                  right={<><span className={`badge ${o.status === 'paid' ? 'active' : o.status === 'rejected' ? 'blocked' : 'pending'}`}>{o.status === 'paid' ? 'Pago' : ORDER[o.status] || o.status}</span>
+                    {(o.status === 'pending' || o.status === 'claimed') && <button type="button" className="btn small" onClick={() => openOrder(o.id)}>Ver pagamento</button>}</>} />
+              ))}
+            </div>
+          </div>
+        </Card>
+      )}
+      {master && <>
+        <h2 className="card-title">Movimentações de crédito</h2>
+        <Table load={load} rows={info?.ledger?.data} emptyIcon="wallet" emptyTitle="Sem movimentações" columns={[
+          ['Quando', (r) => dateTime(r.at)],
+          ['Movimento', (r) => <div className="cell-stack">{KIND[r.kind] || r.kind}{r.note && <small>{r.note}</small>}</div>],
+          ['Créditos', (r) => <b style={r.delta > 0 ? { color: 'var(--ok)' } : undefined}>{r.delta > 0 ? `+${r.delta}` : r.delta}</b>],
+          ['Saldo', (r) => r.balanceAfter],
+        ]} />
+        <Pager meta={info?.ledger?.meta} onPage={setPage} />
+      </>}
     </Page>
   );
 }

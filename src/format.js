@@ -9,3 +9,10 @@ export const whatsapp = (phone) => {
 };
 /** Teste, ativa, vencida (carência) ou desativada. */
 export const STATE = { trial: ['Teste grátis', 'info'], active: ['Ativa', 'ok'], grace: ['Vencida (carência)', 'warn'], disabled: ['Desativada', 'bad'] };
+export const ago = (v) => {
+  if (!v) return '—';
+  const m = Math.max(0, Math.round((Date.now() - new Date(v).getTime()) / 60000));
+  if (m < 1) return 'agora';
+  if (m < 60) return `há ${m} min`;
+  return m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`;
+};

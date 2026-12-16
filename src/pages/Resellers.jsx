@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { rp } from '../api.js';
 import { date, STATE, whatsapp } from '../format.js';
-import { Badge, CopyButton, Page, Pager, Table, useLoad, useUi } from '../ui.jsx';
+import { Icon } from '../icons.jsx';
+import { Badge, Callout, Card, CopyButton, Page, Pager, RowActions, Stat, Table, useLoad, useUi } from '../ui.jsx';
 
 const months = (min = 1, value = 1) => ({ name: 'months', label: min ? 'Meses' : 'Meses (0 = teste grátis)', type: 'number', min, max: 36, step: 1, value, required: true });
 
 export default function Resellers({ me, reload }) {
   if (!me.canCreateResellers) return (
     <Page title="Minhas revendas">
-      <p className="card">{me.plan === 'trial' ? 'Revenda em teste não cria outras revendas. ' : ''}Renove o seu painel para criar revendas e ter o seu link de convite. <a href="#/creditos">Renovar</a></p>
+      <Callout>{me.plan === 'trial' ? 'Revenda em teste não cria outras revendas. ' : ''}Renove o seu painel para criar revendas e ter o seu link de convite. <a href="#/creditos"><b>Renovar</b></a></Callout>
     </Page>
   );
   return <Network me={me} reload={reload} />;
@@ -59,34 +60,35 @@ function Network({ me, reload }) {
 
   const url = invite.data?.url;
   return (
-    <Page title="Minhas revendas" actions={<button type="button" className="btn primary" onClick={create}>Cadastrar revenda</button>}>
-      <div className="card">
-        <h2>Seu link de convite</h2>
-        <p className="muted">Quem abrir este link cria a conta já na sua rede, em teste grátis. Não gasta crédito.</p>
-        {invite.error && <p className="error">{invite.error}</p>}
-        {url && <>
-          <p className="link-box mono">{url}</p>
-          <div className="actions">
-            <CopyButton text={url} label="Copiar link" />
-            <a className="btn small" href={`https://wa.me/?text=${encodeURIComponent(`Crie sua revenda: ${url}`)}`} target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>
-            <button type="button" className="btn small" onClick={rotate}>Gerar novo link</button>
-          </div>
-        </>}
+    <Page title="Minhas revendas" actions={<button type="button" className="btn primary" onClick={create}><Icon name="user-plus" />Cadastrar revenda</button>}>
+      <div className="stats stats--compact">
+        <Stat label="Revendas diretas" value={list.data?.meta?.total ?? list.data?.data?.length} hint="sob sua gestão" />
+        <Stat label="Seu saldo" value={me.credits} hint="créditos" href="#/creditos" />
       </div>
-      <Table load={list} rows={list.data?.data} empty="Nenhuma revenda na sua rede ainda." columns={[
-        ['Revenda', (c) => <><b>{c.name}</b><div className="muted">{c.email}</div>{whatsapp(c.phone) && <a href={whatsapp(c.phone)} target="_blank" rel="noopener noreferrer">WhatsApp</a>}</>],
+      <Card icon="link" title="Seu link de convite">
+        <div className="card-body">
+          <p className="muted">Quem abrir este link cria a conta já na sua rede, em teste grátis. Não gasta crédito.</p>
+          {invite.error && <p className="error">{invite.error}</p>}
+          {url && <>
+            <p className="link-box">{url}</p>
+            <div className="btn-row">
+              <CopyButton text={url} label="Copiar link" className="primary" />
+              <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(`Crie sua revenda: ${url}`)}`} target="_blank" rel="noopener noreferrer"><Icon name="message-circle" className="icon--sm" />Enviar no WhatsApp</a>
+              <button type="button" className="btn ghost" onClick={rotate}><Icon name="refresh-cw" className="icon--sm" />Gerar novo link</button>
+            </div>
+          </>}
+        </div>
+      </Card>
+      <Table load={list} rows={list.data?.data} emptyIcon="briefcase" emptyTitle="Nenhuma revenda na sua rede" emptyText="Cadastre uma revenda ou envie o seu link de convite." columns={[
+        ['Revenda', (c) => <div className="cell-person"><b>{c.name}</b><small>{c.email}</small>{whatsapp(c.phone) && <small><a href={whatsapp(c.phone)} target="_blank" rel="noopener noreferrer">WhatsApp</a></small>}</div>],
         ['Tipo', (c) => (c.role === 'master' ? 'Master' : 'Revenda')],
         ['Vence em', (c) => date(c.endsAt)],
         ['Situação', (c) => <Badge tone={STATE[c.state]?.[1]}>{STATE[c.state]?.[0]}</Badge>],
         ['Clientes', (c) => c.clients],
-        ['Ações', (c) => (
-          <span className="actions">
-            <button type="button" className="btn small primary" onClick={() => renew(c)}>Renovar</button>
-            {c.role === 'master'
-              ? <button type="button" className="btn small" onClick={() => transfer(c)}>Repassar créditos</button>
-              : <button type="button" className="btn small" onClick={() => promote(c)}>Tornar Master</button>}
-          </span>
-        )],
+        ['Ações', (c) => <RowActions items={[
+          { label: 'Renovar', onClick: () => renew(c) },
+          c.role === 'master' ? { label: 'Repassar créditos', onClick: () => transfer(c) } : { label: 'Tornar Master', onClick: () => promote(c) },
+        ]} />],
       ]} />
       <Pager meta={list.data?.meta} onPage={setPage} />
     </Page>

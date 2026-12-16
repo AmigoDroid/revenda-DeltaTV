@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { rp } from '../api.js';
 import { day, money, whatsapp } from '../format.js';
-import { Badge, Page, Pager, Table, useLoad, useUi } from '../ui.jsx';
+import { Icon } from '../icons.jsx';
+import { Badge, Page, Pager, RowActions, Table, useLoad, useUi } from '../ui.jsx';
 
 /** Mesmo dia no mês seguinte (31/jan → 28/fev), a partir do vencimento ou de hoje. */
 function nextMonth(dueDate) {
@@ -45,32 +46,29 @@ export default function Clients({ reload }) {
   };
 
   return (
-    <Page title="Clientes" actions={<button type="button" className="btn primary" onClick={() => edit()}>Novo cliente</button>}>
-      <div className="toolbar">
-        <input placeholder="Buscar por nome, MAC ou telefone" aria-label="Buscar cliente" value={filter.q} maxLength={60} onChange={(e) => setFilter({ ...filter, q: e.target.value, page: 1 })} />
-        <select aria-label="Situação" value={filter.filter} onChange={(e) => setFilter({ ...filter, filter: e.target.value, page: 1 })}>
-          <option value="all">Todos</option><option value="overdue">Vencidos</option><option value="due_soon">Vencem em 7 dias</option>
-          <option value="no_due">Sem vencimento</option><option value="unregistered">TV ativa sem cadastro</option>
-        </select>
+    <Page title="Clientes" actions={<button type="button" className="btn primary" onClick={() => edit()}><Icon name="user-plus" />Novo cliente</button>}>
+      <div className="filters">
+        <label className="control search"><Icon name="search" /><input type="search" placeholder="Buscar por nome, MAC ou telefone" aria-label="Buscar cliente" value={filter.q} maxLength={60} onChange={(e) => setFilter({ ...filter, q: e.target.value, page: 1 })} /></label>
+        <div className="filter-row">
+          <select aria-label="Situação" value={filter.filter} onChange={(e) => setFilter({ ...filter, filter: e.target.value, page: 1 })}>
+            <option value="all">Todos</option><option value="overdue">Vencidos</option><option value="due_soon">Vencem em 7 dias</option>
+            <option value="no_due">Sem vencimento</option><option value="unregistered">TV ativa sem cadastro</option>
+          </select>
+        </div>
+        <b className="filters-total">{list.data?.meta?.total != null ? `${list.data.meta.total} no total` : ''}</b>
       </div>
-      <Table load={list} rows={list.data?.data} empty="Nenhum cliente. Eles aparecem quando você ativa uma TV ou cadastra um MAC." columns={[
-        ['Cliente', (c) => <>{c.clientId ? <b>{c.name}</b> : <span className="muted">Sem cadastro</span>}
-          {c.phone && <div>{whatsapp(c.phone) ? <a href={whatsapp(c.phone)} target="_blank" rel="noopener noreferrer">{c.phone}</a> : c.phone}</div>}</>],
+      <Table load={list} rows={list.data?.data} emptyIcon="users" emptyTitle="Nenhum cliente por aqui" emptyText="Os clientes aparecem quando você ativa uma TV ou cadastra um MAC." columns={[
+        ['Cliente', (c) => <div className="cell-person">{c.clientId ? <b>{c.name}</b> : <span className="muted">Sem cadastro</span>}
+          {c.phone && <small>{whatsapp(c.phone) ? <a href={whatsapp(c.phone)} target="_blank" rel="noopener noreferrer">{c.phone}</a> : c.phone}</small>}</div>],
         ['MAC', (c) => <span className="mono">{c.mac}</span>],
         ['Vencimento', (c) => c.dueDate
-          ? <>{day(c.dueDate)} {c.daysLeft < 0 ? <Badge tone="bad">Vencido</Badge> : c.daysLeft <= 7 && <Badge tone="warn">{c.daysLeft === 0 ? 'Hoje' : `${c.daysLeft} dia(s)`}</Badge>}</>
-          : '—'],
+          ? <>{day(c.dueDate)}<div>{c.daysLeft < 0 ? <Badge tone="alert">Vencido</Badge> : c.daysLeft <= 7 ? <Badge tone="warn">{c.daysLeft === 0 ? 'Vence hoje' : `${c.daysLeft} dia(s)`}</Badge> : <Badge tone="ok">Em {c.daysLeft} dias</Badge>}</div></>
+          : <span className="muted">—</span>],
         ['Valor', (c) => money(c.priceCents)],
         ['Aparelho', (c) => c.device ? <Badge tone={c.device.status === 'active' ? 'ok' : 'bad'}>{c.device.status === 'active' ? 'Ativo' : 'Bloqueado'}</Badge> : <span className="muted">Não ativado</span>],
-        ['Ações', (c) => (
-          <span className="actions">
-            {c.clientId ? <>
-              <button type="button" className="btn small" onClick={() => renew(c)}>+1 mês</button>
-              <button type="button" className="btn small" onClick={() => edit(c)}>Editar</button>
-              <button type="button" className="btn small danger" onClick={() => remove(c)}>Excluir</button>
-            </> : <button type="button" className="btn small" onClick={() => edit(c)}>Cadastrar</button>}
-          </span>
-        )],
+        ['Ações', (c) => <RowActions items={c.clientId
+          ? [{ label: '+1 mês', onClick: () => renew(c) }, { label: 'Editar', onClick: () => edit(c) }, { label: 'Excluir', danger: true, onClick: () => remove(c) }]
+          : [{ label: 'Cadastrar', onClick: () => edit(c) }]} />],
       ]} />
       <Pager meta={list.data?.meta} onPage={(page) => setFilter({ ...filter, page })} />
     </Page>

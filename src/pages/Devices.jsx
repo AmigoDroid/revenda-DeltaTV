@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { rp } from '../api.js';
-import { Badge, Page, Pager, Table, useLoad, useUi } from '../ui.jsx';
-import { activate } from './activate.js';
+import { Icon } from '../icons.jsx';
+import { PLATFORM } from '../config.js';
+import { Badge, OnlineBadge, Page, Pager, RowActions, Table, useLoad, useUi } from '../ui.jsx';
+import { useActivate } from './activate.jsx';
 
-const PLATFORM = { rokutv: 'Roku', roku: 'Roku', android: 'Android', tizen: 'Samsung', webos: 'LG', web: 'Web', webtv: 'Web', ios: 'iOS' };
 const STATUS = { active: ['Ativo', 'ok'], blocked: ['Bloqueado', 'bad'], revoked: ['Removido', 'muted'] };
 
 export default function Devices({ reload }) {
-  const { form, toast, run } = useUi();
+  const { form } = useUi();
+  const open = useActivate();
   const [filter, setFilter] = useState({ q: '', online: '', page: 1 });
   const list = useLoad(() => rp('/devices', { query: { ...filter, pageSize: 25 } }), [filter]);
   const done = () => { list.reload(); reload(); };
 
-  const open = async (mac) => { if (await run(() => activate(form, toast, mac)) === true) done(); };
   const change = async (device, action, title) => {
     if (await form({
       title, text: device.mac, submit: title, danger: action !== 'unblock',
@@ -32,28 +33,29 @@ export default function Devices({ reload }) {
   };
 
   return (
-    <Page title="Dispositivos" actions={<button type="button" className="btn primary" onClick={() => open()}>Ativar aparelho</button>}>
-      <div className="toolbar">
-        <input placeholder="Buscar por MAC" aria-label="Buscar por MAC" value={filter.q} maxLength={40} onChange={(e) => setFilter({ ...filter, q: e.target.value, page: 1 })} />
-        <select aria-label="Conexão" value={filter.online} onChange={(e) => setFilter({ ...filter, online: e.target.value, page: 1 })}>
-          <option value="">Online e offline</option><option value="true">Só online</option><option value="false">Só offline</option>
-        </select>
+    <Page title="Dispositivos" actions={<button type="button" className="btn primary" onClick={() => open()}><Icon name="plus" />Ativar aparelho</button>}>
+      <div className="filters">
+        <label className="control search"><Icon name="search" /><input type="search" placeholder="Buscar por MAC" aria-label="Buscar por MAC" value={filter.q} maxLength={40} onChange={(e) => setFilter({ ...filter, q: e.target.value, page: 1 })} /></label>
+        <div className="filter-row">
+          <select aria-label="Conexão" value={filter.online} onChange={(e) => setFilter({ ...filter, online: e.target.value, page: 1 })}>
+            <option value="">Online e offline</option><option value="true">Só online</option><option value="false">Só offline</option>
+          </select>
+        </div>
+        <b className="filters-total">{list.data?.meta?.total != null ? `${list.data.meta.total} no total` : ''}</b>
       </div>
-      <Table load={list} rows={list.data?.data} empty="Nenhum aparelho ativado." columns={[
+      <Table load={list} rows={list.data?.data} emptyIcon="monitor-smartphone" emptyTitle="Nenhum aparelho ativado" emptyText='Use "Ativar aparelho" para ligar a primeira TV.' columns={[
         ['MAC', (a) => <span className="mono">{a.mac || '—'}</span>],
         ['Tipo', (a) => PLATFORM[a.platform] || a.platform || '—'],
-        ['Conexão', (a) => <Badge tone={a.online ? 'ok' : 'muted'}>{a.online ? 'Online' : 'Offline'}</Badge>],
+        ['Conexão', (a) => <OnlineBadge online={a.online} />],
         ['Assistindo', (a) => a.live?.playback?.title || '—'],
         ['Situação', (a) => <Badge tone={STATUS[a.status]?.[1]}>{STATUS[a.status]?.[0] || a.status}</Badge>],
-        ['Ações', (a) => (
-          <span className="actions">
-            {a.mac && <button type="button" className="btn small" onClick={() => open(a.mac)}>{a.status === 'revoked' ? 'Ativar' : 'Trocar acesso'}</button>}
-            {a.status === 'active' && <button type="button" className="btn small" onClick={() => change(a, 'block', 'Bloquear')}>Bloquear</button>}
-            {a.status === 'blocked' && <button type="button" className="btn small" onClick={() => change(a, 'unblock', 'Desbloquear')}>Desbloquear</button>}
-            {a.status !== 'revoked' && <button type="button" className="btn small" onClick={() => change(a, 'revoke', 'Desvincular')}>Desvincular</button>}
-            <button type="button" className="btn small danger" onClick={() => remove(a)}>Excluir</button>
-          </span>
-        )],
+        ['Ações', (a) => <RowActions items={[
+          a.mac && { label: a.status === 'revoked' ? 'Ativar' : 'Trocar acesso', onClick: () => open(a.mac) },
+          a.status === 'active' && { label: 'Bloquear', onClick: () => change(a, 'block', 'Bloquear') },
+          a.status === 'blocked' && { label: 'Desbloquear', onClick: () => change(a, 'unblock', 'Desbloquear') },
+          a.status !== 'revoked' && { label: 'Desvincular', onClick: () => change(a, 'revoke', 'Desvincular') },
+          { label: 'Excluir', danger: true, onClick: () => remove(a) },
+        ]} />],
       ]} />
       <Pager meta={list.data?.meta} onPage={(page) => setFilter({ ...filter, page })} />
     </Page>

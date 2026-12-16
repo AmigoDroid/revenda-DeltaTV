@@ -1,6 +1,7 @@
 import { rp } from '../api.js';
 import { day } from '../format.js';
-import { CopyButton, Page, Table, useLoad, useUi } from '../ui.jsx';
+import { Icon } from '../icons.jsx';
+import { Badge, CopyButton, Page, RowActions, Table, useLoad, useUi } from '../ui.jsx';
 
 /** No Revenda Pro cada DNS tem um código: tudo numa tabela só. */
 export default function Codes() {
@@ -71,24 +72,22 @@ export default function Codes() {
   };
 
   return (
-    <Page title="DNS e códigos" actions={<button type="button" className="btn primary" onClick={() => editServer()}>Novo DNS</button>}>
-      <p className="muted">Cadastre o DNS do seu servidor e crie o código dele. O cliente digita o código, o usuário e a senha no aplicativo.</p>
-      <Table load={list} rows={list.data || []} empty="Nenhum DNS cadastrado." columns={[
-        ['Servidor', (r) => r.provider ? <><b>{r.provider.name}</b>{r.provider.status === 'disabled' && ' (desativado)'}</> : <span className="muted">Sem DNS</span>],
+    <Page title="DNS e códigos" sub="Cadastre o DNS do seu servidor e crie o código dele. O cliente digita o código, o usuário e a senha no aplicativo."
+      actions={<button type="button" className="btn primary" onClick={() => editServer()}><Icon name="plus" />Novo DNS</button>}>
+      <Table load={list} rows={list.data || []} emptyIcon="server" emptyTitle="Nenhum DNS cadastrado" emptyText="Comece pelo botão Novo DNS." columns={[
+        ['Servidor', (r) => r.provider ? <div className="cell-person"><b>{r.provider.name}</b>{r.provider.status === 'disabled' && <Badge tone="bad">Desativado</Badge>}</div> : <span className="muted">Sem DNS</span>],
         ['Endereço', (r) => <span className="mono">{r.provider?.baseUrl || '—'}</span>],
         ['Código', (r) => r.code
-          ? <span className="actions"><b className="code">{r.code.code}</b><CopyButton text={r.code.code} /></span>
+          ? <span className="btn-row"><b className="code">{r.code.code}</b><CopyButton text={r.code.code} label="" aria={`Copiar código ${r.code.code}`} className="small ghost" /></span>
           : <button type="button" className="btn small primary" onClick={() => createCode(r.provider)}>Criar código</button>],
         ['Ativações', (r) => r.code ? `${r.code.activationCount ?? 0}${r.code.maxActivations ? ` / ${r.code.maxActivations}` : ''}` : '—'],
         ['Validade', (r) => r.code?.expiresAt ? day(r.code.expiresAt) : '—'],
-        ['Ações', (r) => (
-          <span className="actions">
-            {r.provider && <button type="button" className="btn small" onClick={() => editServer(r.provider)}>Editar DNS</button>}
-            {r.code && <button type="button" className="btn small" onClick={() => editCode(r.code)}>Editar código</button>}
-            {r.code && <button type="button" className="btn small danger" onClick={() => removeCode(r.code)}>Excluir código</button>}
-            {r.provider && <button type="button" className="btn small danger" onClick={() => removeServer(r.provider)}>Excluir DNS</button>}
-          </span>
-        )],
+        ['Ações', (r) => <RowActions items={[
+          r.provider && { label: 'Editar DNS', onClick: () => editServer(r.provider) },
+          r.code && { label: 'Editar código', onClick: () => editCode(r.code) },
+          r.code && { label: 'Excluir código', danger: true, onClick: () => removeCode(r.code) },
+          r.provider && { label: 'Excluir DNS', danger: true, onClick: () => removeServer(r.provider) },
+        ]} />],
       ]} />
     </Page>
   );

@@ -1,43 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
-import { PLATFORMS } from './config.js';
-import { api, apiOr, isPanel, logout } from './lib/api.js';
-import { copyText, fmtAgo, fmtDateTime } from './lib/format.js';
-import { useUi } from './ui.jsx';
-import ActivateForm from './pages/ActivateForm.jsx';
-
-export const NAV = [
-  ['painel', 'layout-dashboard', 'Painel'], ['dispositivos', 'monitor-smartphone', 'Dispositivos'], ['clientes', 'users', 'Clientes'],
-  ['revendedores', 'briefcase', 'Minhas revendas'], ['dns', 'server', 'Servidores (DNS)'], ['codigos', 'ticket', 'Códigos'], ['pagamentos', 'wallet', 'Pagamentos da rede'],
-  ['comprar', 'shopping-cart', 'Créditos'], ['relatorios', 'trending-up', 'Relatórios'], ['aparencia', 'palette', 'Aparência do app'], ['links', 'link', 'Links úteis'], ['tutoriais', 'list-video', 'Tutoriais'], ['faturamento', 'wallet', 'Faturamento'],
-];
-
-// Telas que não fazem parte do Painel de Revenda (recursos do painel do parceiro / rede de licenças).
-const NOT_IN_PANEL = ['pagamentos', 'relatorios', 'problemas', 'aparencia', 'faturamento'];
-/** Telas liberadas para a conta. Painel desativado: só o necessário para renovar. */
-export function allowedPage(me, key) {
-  if (!me.panel) return key !== 'pagamentos' || me.distributionRole === 'master';
-  if (NOT_IN_PANEL.includes(key)) return false;
-  const master = me.distributionRole === 'master';
-  if (key === 'comprar') return master;
-  if (key === 'revendedores' && !master) return false;
-  return me.panelState !== 'disabled' || key === 'painel' || key === 'conta';
-}
+import { logout, rp } from './api.js';
+import { ago } from './format.js';
+import { copyText, useUi } from './ui.jsx';
+import { useActivate } from './pages/activate.jsx';
 
 const useOutside = (ref, onOut) => useEffect(() => {
   const h = (e) => { if (ref.current && !ref.current.contains(e.target)) onOut(); };
   document.addEventListener('click', h); return () => document.removeEventListener('click', h);
 }, [ref, onOut]);
 
-/** Sino de avisos (fica ao lado da logo, como no Play+). */
-function Bell() {
-  const [rows, setRows] = useState(null);
+function usePop() {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
-  useOutside(ref, () => setOpen(false));
-  const load = useCallback(() => api('/partner/notifications').then((r) => setRows(r.data || [])).catch(() => setRows([])), []);
+  const close = useCallback(() => setOpen(false), []);
+  useOutside(ref, close);
+  return { open, setOpen, ref };
+}
+
+/** Sino de avisos, ao lado da logo. */
+function Bell() {
+  const { open, setOpen, ref } = usePop();
+  const [data, setData] = useState(null);
+  const load = useCallback(() => rp('/notifications', { query: { limit: 12 } }).then(setData).catch(() => setData({ data: [] })), []);
   useEffect(() => { load(); }, [load]);
-  const unread = (rows || []).filter((n) => !n.readAt).length;
+  const rows = data?.data || [];
+  const unread = data?.unread ?? rows.filter((n) => !n.readAt).length;
   return (
     <div className="bell-wrap" ref={ref}>
       <button className="btn ghost icon-only bell-btn" type="button" aria-haspopup="true" aria-expanded={open} aria-label="Avisos" onClick={() => { setOpen(!open); if (!open) load(); }}>
@@ -45,10 +33,10 @@ function Bell() {
       </button>
       {open && (
         <div className="pop" role="region" aria-label="Avisos">
-          <div className="pop-head"><b>Avisos</b>{unread > 0 && <button type="button" className="btn small ghost" onClick={async () => { await api('/partner/notifications/read-all', { method: 'POST' }).catch(() => {}); load(); }}>Marcar como lidos</button>}</div>
-          {rows?.length ? rows.slice(0, 12).map((n) => (
-            <div key={n.id} className={`bell-item ${n.readAt ? '' : 'is-new'}`} onClick={async () => { if (!n.readAt) { await api(`/partner/notifications/${n.id}/read`, { method: 'POST' }).catch(() => {}); load(); } }}>
-              <b>{n.title || n.label || 'Aviso'}</b><p>{n.message}</p><small>{fmtAgo(n.createdAt)}</small>
+          <div className="pop-head"><b>Avisos</b>{unread > 0 && <button type="button" className="btn small ghost" onClick={async () => { await rp('/notifications/read-all', { method: 'POST', body: {} }).catch(() => {}); load(); }}>Marcar como lidos</button>}</div>
+          {rows.length ? rows.map((n) => (
+            <div key={n.id} className={`bell-item ${n.readAt ? '' : 'is-new'}`} onClick={async () => { if (!n.readAt) { await rp(`/notifications/${n.id}/read`, { method: 'PATCH' }).catch(() => {}); load(); } }}>
+              <b>{n.title || 'Aviso'}</b><p>{n.message}</p><small>{ago(n.createdAt)}</small>
             </div>)) : <p className="muted pad">Nenhum aviso por enquanto.</p>}
         </div>
       )}
@@ -56,57 +44,55 @@ function Bell() {
   );
 }
 
-/** Busca rápida: clientes, dispositivos (MAC) e revendas. */
-function QuickSearch() {
+/** Busca rápida: clientes, aparelhos (MAC) e revendas. */
+function QuickSearch({ master }) {
   const [q, setQ] = useState('');
   const [items, setItems] = useState(null);
   const ref = useRef(null);
-  useOutside(ref, () => setItems(null));
+  const close = useCallback(() => setItems(null), []);
+  useOutside(ref, close);
   useEffect(() => {
     const term = q.trim();
     if (term.length < 2) { setItems(null); return undefined; }
-    const t = setTimeout(async () => {
-      const [c, d, n] = await Promise.all([
-        api('/partner/clients', { query: { q: term, pageSize: 5 } }).catch(() => ({ data: [] })),
-        api('/partner/devices', { query: { q: term, pageSize: 5 } }).catch(() => ({ data: [] })),
-        (isPanel()
-          ? api('/partner/resellers', { query: { pageSize: 100 } }).then((r) => ({ children: r.data }))
-          : api('/partner/network', { query: { q: term, pageSize: 50 } })).catch(() => ({ children: [] })),
+    const timer = setTimeout(async () => {
+      const none = () => ({ data: [] });
+      const [clients, devices, resellers] = await Promise.all([
+        rp('/clients', { query: { q: term, pageSize: 5 } }).catch(none),
+        rp('/devices', { query: { q: term.slice(0, 40), pageSize: 5 } }).catch(none),
+        master ? rp('/resellers', { query: { pageSize: 100 } }).catch(none) : none(),
       ]);
-      const cm = new Set((c.data || []).map((r) => r.mac));
+      const macs = new Set((clients.data || []).map((c) => c.mac));
       const low = term.toLowerCase();
       setItems([
-        ...(c.data || []).map((r) => ({ k: `c${r.mac}`, t: r.name || 'Sem cadastro', s: r.mac, tag: 'Cliente', go: 'clientes' })),
-        ...(d.data || []).filter((x) => !cm.has(x.mac)).map((r) => ({ k: `d${r.mac}`, t: r.mac, s: 'Dispositivo', tag: 'MAC', go: 'dispositivos' })),
-        ...(n.children || []).filter((r) => `${r.name} ${r.email}`.toLowerCase().includes(low)).slice(0, 4).map((r) => ({ k: `r${r.id}`, t: r.name, s: r.email || '', tag: 'Revenda', go: 'revendedores' })),
+        ...(clients.data || []).map((c) => ({ k: `c${c.mac}`, t: c.name || 'Sem cadastro', s: c.mac, tag: 'Cliente', go: 'clientes' })),
+        ...(devices.data || []).filter((d) => !macs.has(d.mac)).map((d) => ({ k: `d${d.id}`, t: d.mac, s: 'Aparelho', tag: 'MAC', go: 'dispositivos' })),
+        ...(resellers.data || []).filter((r) => `${r.name} ${r.email}`.toLowerCase().includes(low)).slice(0, 4).map((r) => ({ k: `r${r.id}`, t: r.name, s: r.email, tag: 'Revenda', go: 'revendas' })),
       ]);
-    }, 250);
-    return () => clearTimeout(t);
-  }, [q]);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [q, master]);
   return (
     <div className="quick-search top-search" role="search" ref={ref}>
-      <label className="control search"><Icon name="search" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar MAC, cliente ou revenda" aria-label="Busca rápida" autoComplete="off" spellCheck={false} /></label>
+      <label className="control search"><Icon name="search" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={master ? 'Buscar MAC, cliente ou revenda' : 'Buscar MAC ou cliente'} aria-label="Busca rápida" autoComplete="off" spellCheck={false} /></label>
       {items && (
-        <div className="qs-pop" role="listbox">
-          {items.length ? items.map((i) => <button key={i.k} type="button" className="qs-item" onClick={() => { setItems(null); setQ(''); location.hash = `#/${i.go}`; }}><span><b>{i.t}</b><span className="qs-tag">{i.tag}</span></span><small>{i.s}</small></button>) : <p className="muted pad">Nada encontrado.</p>}
+        <div className="qs-pop">
+          {items.length ? items.map((i) => <button key={i.k} type="button" className="qs-item" onClick={() => { setItems(null); setQ(''); window.location.hash = `#/${i.go}`; }}><span><b>{i.t}</b><span className="qs-tag">{i.tag}</span></span><small>{i.s}</small></button>) : <p className="muted pad">Nada encontrado.</p>}
         </div>
       )}
     </div>
   );
 }
 
-/** Ícone de wifi: mostra se o servidor responde e em quanto tempo. */
+/** Mostra se o servidor responde e em quanto tempo. */
 function StatusButton() {
-  const [st, setSt] = useState({ up: null, ms: null, at: null });
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useOutside(ref, () => setOpen(false));
+  const { open, setOpen, ref } = usePop();
+  const [st, setSt] = useState({ up: null, ms: null });
   const check = useCallback(async () => {
     const t0 = performance.now();
-    try { await api('/partner/devices/presence'); setSt({ up: true, ms: Math.round(performance.now() - t0), at: new Date() }); }
-    catch (ex) { setSt({ up: !!ex?.status && ex.status < 500, ms: null, at: new Date() }); }
+    try { await rp('/devices/presence'); setSt({ up: true, ms: Math.round(performance.now() - t0) }); }
+    catch (ex) { setSt({ up: ex.status > 0 && ex.status < 500, ms: null }); }
   }, []);
-  useEffect(() => { check(); const t = setInterval(check, 60000); return () => clearInterval(t); }, [check]);
+  useEffect(() => { check(); const t = setInterval(() => { if (!document.hidden) check(); }, 60000); return () => clearInterval(t); }, [check]);
   return (
     <div className="pop-wrap top-hide-xs" ref={ref}>
       <button type="button" className={`btn ghost icon-only status-dot ${st.up == null ? '' : st.up ? 'is-up' : 'is-down'}`} aria-label="Status do servidor" onClick={() => { setOpen(!open); if (!open) check(); }}>
@@ -114,7 +100,7 @@ function StatusButton() {
       </button>
       {open && (
         <div className="pop">
-          <div className="pop-head"><div><b>{st.up == null ? 'Verificando…' : st.up ? 'Servidor online' : 'Servidor sem resposta'}</b><small>{st.ms != null ? `Resposta em ${st.ms} ms` : 'Tente de novo em instantes.'}{st.at ? ` · ${st.at.toLocaleTimeString('pt-BR')}` : ''}</small></div></div>
+          <div className="pop-head"><div><b>{st.up == null ? 'Verificando…' : st.up ? 'Servidor online' : 'Servidor sem resposta'}</b><small>{st.ms != null ? `Resposta em ${st.ms} ms` : 'Tente de novo em instantes.'}</small></div></div>
           <button type="button" className="pop-link" onClick={check}><Icon name="refresh-cw" className="icon--sm" /><b>Verificar agora</b></button>
         </div>
       )}
@@ -122,25 +108,26 @@ function StatusButton() {
   );
 }
 
-/** Ícone de download: links do app por plataforma. */
-function DownloadMenu({ platforms }) {
+/** Aplicativos publicados no admin, para copiar ou abrir o link. */
+function DownloadMenu() {
   const { toast } = useUi();
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useOutside(ref, () => setOpen(false));
-  const copy = async (p) => { if (!p.url) return toast('Link ainda não configurado.', 'error'); const ok = await copyText(p.url); toast(ok ? 'Link copiado.' : 'Não foi possível copiar.', ok ? 'success' : 'error'); };
+  const { open, setOpen, ref } = usePop();
+  const [rows, setRows] = useState(null);
+  useEffect(() => { if (open) rp('/app-downloads', { query: { pageSize: 50 } }).then((r) => setRows(r.data || [])).catch(() => setRows([])); }, [open]);
+  const copy = async (url) => { const ok = await copyText(url); toast(ok ? 'Link copiado.' : 'Não foi possível copiar.', ok ? 'ok' : 'bad'); };
   return (
     <div className="pop-wrap top-hide-xs" ref={ref}>
       <button type="button" className="btn ghost icon-only" aria-label="Baixar o app" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="download" /></button>
       {open && (
         <div className="pop pop--wide">
           <div className="pop-head"><div><b>Baixar o app</b><small>Abra o link ou copie para enviar ao cliente.</small></div></div>
-          {platforms.filter((p) => p.available).map((p) => (
-            <div key={p.id} className="net-row">
-              <span><b>{p.name}</b><small>{p.store}</small></span>
+          {rows?.length === 0 && <p className="muted pad">Nenhum aplicativo publicado ainda.</p>}
+          {(rows || []).filter((a) => /^https?:\/\//i.test(a.downloadUrl || '')).map((a) => (
+            <div key={a.id} className="net-row">
+              <span><b>{a.name}</b><small>{a.downloaderCode ? `Downloader ${a.downloaderCode}` : a.version || ''}</small></span>
               <span style={{ display: 'flex', gap: 4 }}>
-                <button type="button" className="btn small ghost icon-only" aria-label={`Copiar link ${p.name}`} onClick={() => copy(p)}><Icon name="copy" className="icon--sm" /></button>
-                {p.url && <a className="btn small ghost icon-only" href={p.url} target="_blank" rel="noopener noreferrer" aria-label={`Abrir ${p.name}`}><Icon name="external-link" className="icon--sm" /></a>}
+                <button type="button" className="btn small ghost icon-only" aria-label={`Copiar link ${a.name}`} onClick={() => copy(a.downloadUrl)}><Icon name="copy" className="icon--sm" /></button>
+                <a className="btn small ghost icon-only" href={a.downloadUrl} target="_blank" rel="noopener noreferrer" aria-label={`Abrir ${a.name}`}><Icon name="external-link" className="icon--sm" /></a>
               </span>
             </div>))}
         </div>
@@ -149,47 +136,37 @@ function DownloadMenu({ platforms }) {
   );
 }
 
-export default function Shell({ me, page, children, onLoggedOut, platforms = PLATFORMS, setPlatforms }) {
-  const { openDrawer } = useUi();
-  const [dark, setDark] = useState(window.ppTheme.get() === 'dark');
+export default function Shell({ me, nav, route, children }) {
+  const activate = useActivate();
+  const [dark, setDark] = useState(() => window.ppTheme.get() === 'dark');
   const [menu, setMenu] = useState(false);
-  const [userOpen, setUserOpen] = useState(false);
-  const [credits, setCredits] = useState(null);
-  const userRef = useRef(null);
-  useOutside(userRef, () => setUserOpen(false));
+  const user = usePop();
+  const disabled = me.state === 'disabled';
+  const master = me.role === 'master';
 
-  const loadCredits = useCallback(() => api('/partner/credits').then((s) => setCredits(Number(s.balance ?? 0))).catch(() => setCredits(null)), []);
-  useEffect(() => { loadCredits(); window.addEventListener('data-changed', loadCredits); return () => window.removeEventListener('data-changed', loadCredits); }, [loadCredits]);
-  // Plataformas vindas do backend (quando existir /partner/platforms) sobrescrevem as do config.js
-  useEffect(() => {
-    apiOr('/partner/platforms', {}, { data: [] }).then((r) => {
-      if (!r.data?.length || !setPlatforms) return;
-      const by = Object.fromEntries(r.data.map((x) => [x.id, x]));
-      setPlatforms(PLATFORMS.map((p) => ({ ...p, ...(by[p.id] || {}) })));
-    }).catch(() => {});
-  }, [setPlatforms]);
-  useEffect(() => { document.body.dataset.page = page; setMenu(false); window.scrollTo({ top: 0 }); }, [page]);
+  useEffect(() => { setMenu(false); user.setOpen(false); window.scrollTo({ top: 0 }); }, [route]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.body.classList.toggle('nav-open', menu); return () => document.body.classList.remove('nav-open'); }, [menu]);
-  useEffect(() => { const h = (e) => { if (e.key === 'Escape') { setMenu(false); setUserOpen(false); } }; document.addEventListener('keydown', h); return () => document.removeEventListener('keydown', h); }, []);
+  useEffect(() => { const h = (e) => { if (e.key === 'Escape') { setMenu(false); user.setOpen(false); } }; document.addEventListener('keydown', h); return () => document.removeEventListener('keydown', h); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleTheme = () => { window.ppTheme.set(dark ? 'light' : 'dark'); setDark(!dark); };
-  const activate = () => { setMenu(false); openDrawer({ kicker: 'Ativar dispositivo', title: 'Subir lista na TV', meta: isPanel() ? 'Informe o MAC que aparece na TV, o código de parceiro, o usuário e a senha.' : 'Informe o MAC que aparece na TV e envie uma lista M3U ou use o código de parceiro.', body: ({ close }) => <ActivateForm close={close} /> }); };
   const name = me.name || me.email || '';
-  const trialLeft = me.trialEndsAt ? Math.ceil((new Date(me.trialEndsAt).getTime() - Date.now()) / 86400000) : null;
+  const showDue = me.plan === 'trial' || me.daysLeft <= 7;
 
   return (
     <div className="shell">
       <aside className="side" id="sidebar" aria-label="Menu principal">
         <div className="side-brand">
-          <a className="side-logo" href="#/painel" aria-label="Painel"><img src="/brand.svg" alt="" />DeltaTV</a>
+          <a className="side-logo" href="#/painel" aria-label="Painel"><img src="/brand.svg" alt="" /><span>DeltaTV<small>Revenda Pro</small></span></a>
           <Bell />
         </div>
         <nav className="side-nav">
-          {NAV.filter(([k]) => allowedPage(me, k)).map(([k, icon, label]) => <a key={k} href={`#/${k}`} className={page === k ? 'active' : undefined} aria-current={page === k ? 'page' : undefined}><Icon name={icon} />{label}</a>)}
+          {nav.filter((p) => !p.hidden).map((p) => (
+            <a key={p.id} href={`#/${p.id}`} className={route === p.id ? 'active' : undefined} aria-current={route === p.id ? 'page' : undefined}><Icon name={p.icon} />{p.label}</a>
+          ))}
         </nav>
         <div className="side-foot">
-          {me.panelState !== 'disabled' && <button className="btn primary" type="button" onClick={activate}><Icon name="plus" />Ativar dispositivo</button>}
-          <a className={`btn ghost side-settings ${page === 'conta' ? 'active' : ''}`} href="#/conta"><Icon name="settings" />Configurações</a>
+          {!disabled && <button className="btn primary" type="button" onClick={() => { setMenu(false); activate(); }}><Icon name="plus" />Ativar dispositivo</button>}
+          <a className={`btn ghost side-settings ${route === 'conta' ? 'active' : ''}`} href="#/conta"><Icon name="settings" />Configurações</a>
         </div>
       </aside>
       <div className="nav-backdrop" hidden={!menu} onClick={() => setMenu(false)} />
@@ -197,34 +174,32 @@ export default function Shell({ me, page, children, onLoggedOut, platforms = PLA
       <div className="main">
         <header className="topbar">
           <div className="top-left">
-            <button className="btn ghost icon-only nav-toggle" type="button" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="menu" className="icon--lg" /></button>
-            {credits != null && <a className="pill pill--credits" href="#/comprar" aria-label={`Créditos: ${credits}`}><Icon name="layers" className="icon--sm" /><span><span className="pill-label">Créditos: </span>{credits}</span></a>}
+            <button className="btn ghost icon-only nav-toggle" type="button" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded={menu} onClick={(e) => { e.stopPropagation(); setMenu(!menu); }}><Icon name="menu" className="icon--lg" /></button>
+            {master && <a className="pill pill--credits" href="#/creditos" aria-label={`Créditos: ${me.credits}`}><Icon name="layers" className="icon--sm" /><span><span className="pill-label">Créditos: </span>{me.credits}</span></a>}
           </div>
-          <QuickSearch />
+          {!disabled && <QuickSearch master={master} />}
           <div className="top-actions">
-            {trialLeft != null && trialLeft >= 0 && <a className={`pill pill--trial ${trialLeft > 3 ? 'is-ok' : ''}`} href="#/conta"><Icon name="calendar" className="icon--sm" />Teste: vence em {trialLeft} {trialLeft === 1 ? 'dia' : 'dias'}</a>}
-            <StatusButton />
-            <DownloadMenu platforms={platforms} />
+            {showDue && !disabled && me.daysLeft >= 0 && (
+              <a className={`pill pill--trial ${me.daysLeft > 3 ? 'is-ok' : ''}`} href="#/creditos"><Icon name="calendar" className="icon--sm" />{me.plan === 'trial' ? 'Teste' : 'Painel'}: {me.daysLeft === 0 ? 'vence hoje' : `vence em ${me.daysLeft} ${me.daysLeft === 1 ? 'dia' : 'dias'}`}</a>
+            )}
+            {!disabled && <StatusButton />}
+            {!disabled && <DownloadMenu />}
             <button className="btn ghost icon-only" type="button" aria-label="Trocar tema" onClick={toggleTheme}><Icon name={dark ? 'sun' : 'moon'} /></button>
-            <div className="pop-wrap" ref={userRef}>
-              <button className="user-chip" type="button" aria-haspopup="true" aria-expanded={userOpen} onClick={() => setUserOpen(!userOpen)}>
+            <div className="pop-wrap" ref={user.ref}>
+              <button className="user-chip" type="button" aria-label="Minha conta" aria-haspopup="true" aria-expanded={user.open} onClick={() => user.setOpen(!user.open)}>
                 <i>{name.trim().charAt(0).toUpperCase() || '?'}</i><span className="chip-name">{name}</span><Icon name="chevron-down" className="icon--sm" />
               </button>
-              {userOpen && (
+              {user.open && (
                 <div className="pop">
-                  <div className="pop-head"><div><b>{name}</b><small>{me.email}</small></div></div>
-                  <a className="pop-link" href="#/conta" onClick={() => setUserOpen(false)}><Icon name="settings" className="icon--sm" /><b>Configurações</b></a>
-                  {!me.panel && <a className="pop-link" href="#/faturamento" onClick={() => setUserOpen(false)}><Icon name="wallet" className="icon--sm" /><b>Faturamento</b></a>}
+                  <div className="pop-head"><div><b>{name}</b><small>{master ? 'Revenda Master' : 'Revenda'} · {me.email}</small></div></div>
+                  <a className="pop-link" href="#/conta" onClick={() => user.setOpen(false)}><Icon name="settings" className="icon--sm" /><b>Configurações</b></a>
                   <div className="pop-sep" />
-                  <button className="pop-link" type="button" onClick={async () => { try { await logout(); } catch {} onLoggedOut(); }}><Icon name="log-out" className="icon--sm" /><b>Sair</b></button>
+                  <button className="pop-link" type="button" onClick={logout}><Icon name="log-out" className="icon--sm" /><b>Sair</b></button>
                 </div>)}
             </div>
           </div>
         </header>
-        <main className="content">
-          {me.panelState === 'grace' && <div className="callout" role="alert"><Icon name="info" /><span>Seu plano venceu. O painel e os seus clientes param em <b>{fmtDateTime(me.accessEndsAt)}</b> se não houver renovação.</span></div>}
-          {children}
-        </main>
+        <main className="content">{children}</main>
       </div>
     </div>
   );

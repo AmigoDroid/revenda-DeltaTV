@@ -2,11 +2,27 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f6f7fa">
+  <script>
+(function () {
+  var root = document.documentElement;
+  function saved() { try { return localStorage.getItem('deltatv-theme'); } catch (e) { return null; } }
+  var t = saved(); if (t !== 'light' && t !== 'dark') t = 'light';
+  root.dataset.theme = t;
+  window.ppTheme = {
+    get: function () { return root.dataset.theme; },
+    set: function (v) { try { localStorage.setItem('deltatv-theme', v); } catch (e) {} root.dataset.theme = v;
+      var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = v === 'light' ? '#f6f7fa' : '#0a0f1d'; },
+  };
+})();
+  </script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <title>Revenda Pro</title>
+  <title>DeltaTV · Revenda Pro</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Inter:wght@400..800&display=swap">
 </head>
 <body>
   <div id="root"></div>

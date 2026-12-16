@@ -25,7 +25,12 @@ Netlify e Cloudflare Pages já usam `public/_redirects`. No nginx: `try_files $u
 | `src/pages/` | Uma tela por arquivo |
 | `src/api.js` | Login e chamadas à API |
 | `src/ui.jsx` | Diálogo, tabela, avisos |
-| `src/styles.css` | Visual (cor da marca em `--accent`) |
+| `src/css/` | Visual (cor da marca em `--accent` no `tokens.css`) |
 
 Preço, dias de teste, limite do teste, carência e contato do suporte são editados no admin, em
 **Revenda Pro → Configurações**. Não precisa publicar o painel de novo.
+
+## Visual
+Mesmo visual do painel do revendedor v3.2: `src/css/tokens.css` e `src/css/app.css` são cópias dele (cor da marca: `--accent` em `tokens.css`).
+Ajustes só do Revenda Pro ficam em `src/css/revenda-pro.css`. Menu e topo em `src/Shell.jsx`; tema claro por padrão, escuro no botão da lua.
+A faixa de canais e os links por plataforma são opcionais (`VITE_CHANNEL_*`, `VITE_URL_*` no `.env`).
