@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { PLATFORMS } from './config.js';
-import { api, logout } from './lib/api.js';
+import { api, apiOr, logout } from './lib/api.js';
 import { copyText, fmtAgo } from './lib/format.js';
 import { useUi } from './ui.jsx';
 import ActivateForm from './pages/ActivateForm.jsx';
 
 export const NAV = [
   ['painel', 'layout-dashboard', 'Painel'], ['dispositivos', 'monitor-smartphone', 'Dispositivos'], ['clientes', 'users', 'Clientes'],
-  ['revendedores', 'briefcase', 'Minhas revendas'], ['dns', 'server', 'DNS'], ['codigos', 'qr-code', 'Códigos'], ['planos', 'tag', 'Planos'],
-  ['comprar', 'shopping-cart', 'Comprar licenças'], ['links', 'link', 'Links úteis'], ['tutoriais', 'list-video', 'Tutoriais'], ['faturamento', 'wallet', 'Faturamento'],
+  ['revendedores', 'briefcase', 'Minhas revendas'], ['dns', 'server', 'DNS'],
+  ['comprar', 'shopping-cart', 'Créditos'], ['links', 'link', 'Links úteis'], ['tutoriais', 'list-video', 'Tutoriais'], ['faturamento', 'wallet', 'Faturamento'],
 ];
 
 const useOutside = (ref, onOut) => useEffect(() => {
@@ -35,7 +35,7 @@ function Bell() {
         <div className="pop" role="region" aria-label="Avisos">
           <div className="pop-head"><b>Avisos</b>{unread > 0 && <button type="button" className="btn small ghost" onClick={async () => { await api('/partner/notifications/read-all', { method: 'POST' }).catch(() => {}); load(); }}>Marcar como lidos</button>}</div>
           {rows?.length ? rows.slice(0, 12).map((n) => (
-            <div key={n.id} className={`bell-item ${n.readAt ? '' : 'is-new'}`} onClick={async () => { if (!n.readAt) { await api(`/partner/notifications/${n.id}/read`, { method: 'PATCH' }).catch(() => {}); load(); } }}>
+            <div key={n.id} className={`bell-item ${n.readAt ? '' : 'is-new'}`} onClick={async () => { if (!n.readAt) { await api(`/partner/notifications/${n.id}/read`, { method: 'POST' }).catch(() => {}); load(); } }}>
               <b>{n.title || n.label || 'Aviso'}</b><p>{n.message}</p><small>{fmtAgo(n.createdAt)}</small>
             </div>)) : <p className="muted pad">Nenhum aviso por enquanto.</p>}
         </div>
@@ -64,7 +64,7 @@ function QuickSearch() {
       setItems([
         ...(c.data || []).map((r) => ({ k: `c${r.mac}`, t: r.name || 'Sem cadastro', s: r.mac, tag: 'Cliente', go: 'clientes' })),
         ...(d.data || []).filter((x) => !cm.has(x.mac)).map((r) => ({ k: `d${r.mac}`, t: r.mac, s: 'Dispositivo', tag: 'MAC', go: 'dispositivos' })),
-        ...(n.children || []).filter((r) => `${r.name} ${r.contact_email}`.toLowerCase().includes(low)).slice(0, 4).map((r) => ({ k: `r${r.id}`, t: r.name, s: r.contact_email || '', tag: 'Revenda', go: 'revendedores' })),
+        ...(n.children || []).filter((r) => `${r.name} ${r.email}`.toLowerCase().includes(low)).slice(0, 4).map((r) => ({ k: `r${r.id}`, t: r.name, s: r.email || '', tag: 'Revenda', go: 'revendedores' })),
       ]);
     }, 250);
     return () => clearTimeout(t);
@@ -135,23 +135,31 @@ function DownloadMenu({ platforms }) {
   );
 }
 
-export default function Shell({ me, page, children, onLoggedOut, platforms = PLATFORMS }) {
-  const { openDrawer, closeDrawer } = useUi();
+export default function Shell({ me, page, children, onLoggedOut, platforms = PLATFORMS, setPlatforms }) {
+  const { openDrawer } = useUi();
   const [dark, setDark] = useState(window.ppTheme.get() === 'dark');
   const [menu, setMenu] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
-  const [stock, setStock] = useState(null);
+  const [credits, setCredits] = useState(null);
   const userRef = useRef(null);
   useOutside(userRef, () => setUserOpen(false));
 
-  const loadStock = useCallback(() => api('/partner/stock', { query: { page: 1, pageSize: 1 } }).then((s) => setStock((s.balances || []).reduce((n, b) => n + Number(b.quantity), 0))).catch(() => setStock(null)), []);
-  useEffect(() => { loadStock(); window.addEventListener('data-changed', loadStock); return () => window.removeEventListener('data-changed', loadStock); }, [loadStock]);
-  useEffect(() => { document.body.dataset.page = page; setMenu(false); closeDrawer(); window.scrollTo({ top: 0 }); }, [page, closeDrawer]);
+  const loadCredits = useCallback(() => api('/partner/credits').then((s) => setCredits(Number(s.balance ?? 0))).catch(() => setCredits(null)), []);
+  useEffect(() => { loadCredits(); window.addEventListener('data-changed', loadCredits); return () => window.removeEventListener('data-changed', loadCredits); }, [loadCredits]);
+  // Plataformas vindas do backend (quando existir /partner/platforms) sobrescrevem as do config.js
+  useEffect(() => {
+    apiOr('/partner/platforms', {}, { data: [] }).then((r) => {
+      if (!r.data?.length || !setPlatforms) return;
+      const by = Object.fromEntries(r.data.map((x) => [x.id, x]));
+      setPlatforms(PLATFORMS.map((p) => ({ ...p, ...(by[p.id] || {}) })));
+    }).catch(() => {});
+  }, [setPlatforms]);
+  useEffect(() => { document.body.dataset.page = page; setMenu(false); window.scrollTo({ top: 0 }); }, [page]);
   useEffect(() => { document.body.classList.toggle('nav-open', menu); return () => document.body.classList.remove('nav-open'); }, [menu]);
   useEffect(() => { const h = (e) => { if (e.key === 'Escape') { setMenu(false); setUserOpen(false); } }; document.addEventListener('keydown', h); return () => document.removeEventListener('keydown', h); }, []);
 
   const toggleTheme = () => { window.ppTheme.set(dark ? 'light' : 'dark'); setDark(!dark); };
-  const activate = () => { setMenu(false); openDrawer({ kicker: 'Ativar dispositivo', title: 'Ativar TV com licença', meta: 'Informe o MAC que aparece na TV e escolha a duração.', body: ({ close }) => <ActivateForm close={close} /> }); };
+  const activate = () => { setMenu(false); openDrawer({ kicker: 'Ativar dispositivo', title: 'Subir lista na TV', meta: 'Informe o MAC que aparece na TV e envie uma lista M3U ou use o código de parceiro.', body: ({ close }) => <ActivateForm close={close} /> }); };
   const name = me.name || me.email || '';
   const trialLeft = me.trialEndsAt ? Math.ceil((new Date(me.trialEndsAt).getTime() - Date.now()) / 86400000) : null;
 
@@ -176,7 +184,7 @@ export default function Shell({ me, page, children, onLoggedOut, platforms = PLA
         <header className="topbar">
           <div className="top-left">
             <button className="btn ghost icon-only nav-toggle" type="button" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="menu" className="icon--lg" /></button>
-            {stock != null && <a className="pill pill--credits" href="#/comprar" aria-label={`Licenças em estoque: ${stock}`}><Icon name="layers" className="icon--sm" /><span><span className="pill-label">Licenças: </span>{stock}</span></a>}
+            {credits != null && <a className="pill pill--credits" href="#/comprar" aria-label={`Créditos: ${credits}`}><Icon name="layers" className="icon--sm" /><span><span className="pill-label">Créditos: </span>{credits}</span></a>}
           </div>
           <QuickSearch />
           <div className="top-actions">

@@ -16,3 +16,7 @@ export const { getAuth, api, login, logout } = impl;
 export const publicApi = publicImpl;
 export const errMsg = (ex) => ex?.message || 'Não foi possível concluir a operação.';
 export const notifyChanged = () => window.dispatchEvent(new Event('data-changed'));
+/** Chama uma rota que o backend pode ainda não ter (404/405) e devolve `fallback` nesse caso. Outros erros continuam subindo. */
+export const apiOr = async (path, opts, fallback) => {
+  try { return await api(path, opts); } catch (ex) { if (ex?.status === 404 || ex?.status === 405) return fallback; throw ex; }
+};

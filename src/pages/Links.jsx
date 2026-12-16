@@ -1,6 +1,6 @@
 import { Icon } from '../icons.jsx';
 import { CHANNELS, EXTRA_LINKS, PLATFORMS } from '../config.js';
-import { api } from '../lib/api.js';
+import { apiOr } from '../lib/api.js';
 import { copyText } from '../lib/format.js';
 import { LoadError, PageHead, useLoad, useUi } from '../ui.jsx';
 
@@ -11,10 +11,10 @@ function LinkCard({ icon, title, desc, url }) {
   return url ? <a className="link-card" href={url} target="_blank" rel="noopener noreferrer">{body}</a> : <div className="link-card is-off">{body}</div>;
 }
 
-/** Links úteis: apps por plataforma (config.js), canais e os downloads/links cadastrados no painel admin. */
+/** Links úteis: apps por plataforma, canais e links extras (config.js + GET /partner/links). */
 export default function Links({ platforms = PLATFORMS }) {
-  const d = useLoad(() => api('/partner/app-downloads', { query: { pageSize: 100 } }));
-  const extra = [...EXTRA_LINKS, ...(d.data?.data || []).map((l) => ({ id: l.id, url: l.downloadUrl, title: [l.name, l.version].filter(Boolean).join(' '), description: l.downloaderCode && `Código do Downloader: ${l.downloaderCode}` }))];
+  const d = useLoad(() => apiOr('/partner/links', {}, { data: [] }));
+  const extra = [...EXTRA_LINKS, ...(d.data?.data || [])];
   return (
     <section className="page">
       <PageHead title="Links úteis" />
@@ -26,7 +26,7 @@ export default function Links({ platforms = PLATFORMS }) {
           {CHANNELS.whatsapp && <LinkCard icon="message-circle" title="Canal no WhatsApp" url={CHANNELS.whatsapp} />}
           {CHANNELS.telegram && <LinkCard icon="send" title="Canal no Telegram" url={CHANNELS.telegram} />}
         </div></>}
-      {extra.length > 0 && <><h2 className="card-title">Outros links</h2><div className="links">{extra.map((l) => <LinkCard key={l.id || l.url} icon="link" title={l.description ? `${l.title} · ${l.description}` : l.title} url={l.url} />)}</div></>}
+      {extra.length > 0 && <><h2 className="card-title">Outros links</h2><div className="links">{extra.map((l) => <LinkCard key={l.id || l.url} icon="link" title={l.title} desc={l.description} url={l.url} />)}</div></>}
     </section>
   );
 }

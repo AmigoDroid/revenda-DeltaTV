@@ -22,12 +22,10 @@ const db = {
     { id: 'd2', mac: '9A:E4:2C:CA:00:CD', platform: 'androidtv', status: 'active', online: false, expiresAt: day(-19) },
     { id: 'd3', mac: '3C:52:A1:7B:19:E0', platform: 'fire', status: 'active', online: false, expiresAt: day(12), updatedAt: stamp(95) },
   ],
-  stock: { 1: 9, 12: 51, 36: 1 },
-  ledger: [
-    { id: 'l3', at: stamp(60 * 24 * 2), kind: 'consume', months: 1, delta: -1, balanceAfter: 9, note: 'MAC 3C:52:A1:7B:19:E0' },
-    { id: 'l2', at: stamp(60 * 24 * 9), kind: 'grant', months: 12, delta: 50, balanceAfter: 51, unitPriceCents: 9000 },
-    { id: 'l1', at: stamp(60 * 24 * 30), kind: 'grant', months: 36, delta: 1, balanceAfter: 1, unitPriceCents: 21000 },
-  ],
+  credits: { balance: 12, ledger: [
+    { id: 'c2', at: stamp(60 * 24 * 2), kind: 'purchase', delta: -1, balanceAfter: 12, note: 'Renovação da revenda Norte (1 mês)' },
+    { id: 'c1', at: stamp(60 * 24 * 9), kind: 'topup', delta: 13, balanceAfter: 13, note: 'Recarga por Pix' },
+  ] },
   notes: [
     { id: 'n1', title: 'Nova versão do app', message: 'A versão 2.4 já está disponível para Android TV e Fire TV.', createdAt: stamp(180), readAt: null },
     { id: 'n2', title: 'Bem-vindo', message: 'Sua revenda foi ativada.', createdAt: stamp(60 * 24 * 20), readAt: stamp(60 * 24 * 19) },
@@ -38,13 +36,6 @@ const db = {
   ],
   orders: {},
 };
-const PLANS = [
-  { months: 1, priceCents: 1500, minQty: 1, label: 'Mensal' },
-  { months: 3, priceCents: 4200, minQty: 1, label: 'Trimestral' },
-  { months: 6, priceCents: 7800, minQty: 1, label: 'Semestral' },
-  { months: 12, priceCents: 9000, minQty: 1, label: 'Anual', featured: true },
-  { months: 36, priceCents: 21000, minQty: 1, label: 'Trienal' },
-];
 
 const lic = (d) => {
   const left = daysLeft(d.expiresAt);
@@ -64,10 +55,6 @@ const paginate = (list, q, size = 20) => {
   return { data: list.slice((page - 1) * pageSize, page * pageSize), meta: { total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) } };
 };
 const has = (v, q) => String(v || '').toLowerCase().includes(String(q || '').toLowerCase());
-const stockView = (q) => {
-  const balances = Object.entries(db.stock).map(([m, quantity]) => ({ months: Number(m), quantity })).sort((a, b) => a.months - b.months);
-  return { balances, ledger: paginate(db.ledger, q, 20) };
-};
 const need = (cond, status, message) => { if (!cond) throw new ApiError(status, { message }); };
 
 // ---------- Rotas ----------
@@ -91,7 +78,6 @@ const routes = [
   }],
   ['GET', /^\/partner\/platforms$/, () => ({ data: [] })],
   ['GET', /^\/partner\/links$/, () => ({ data: [{ id: 'k1', title: 'Central de ajuda', description: 'Perguntas frequentes dos clientes', url: 'https://exemplo.deltatv.com.br/ajuda' }, { id: 'k2', title: 'Tabela de preços', description: 'Valores sugeridos de revenda', url: 'https://exemplo.deltatv.com.br/precos' }] })],
-  ['GET', /^\/partner\/plans$/, () => ({ data: PLANS })],
   ['GET', /^\/partner\/notifications$/, () => ({ data: db.notes })],
   ['POST', /^\/partner\/notifications\/read-all$/, () => { db.notes.forEach((n) => { n.readAt ||= stamp(0); }); return { ok: true }; }],
   ['POST', /^\/partner\/notifications\/([^/]+)\/read$/, (m) => { const n = db.notes.find((x) => x.id === m[1]); if (n) n.readAt = stamp(0); return { ok: true }; }],
@@ -125,32 +111,34 @@ const routes = [
     return paginate(list.map(devView), q);
   }],
   ['POST', /^\/partner\/devices\/([^/]+)\/(block|unblock|revoke)$/, (m) => { const d = db.devices.find((x) => x.id === m[1]); need(d, 404, 'Dispositivo não encontrado.'); d.status = { block: 'blocked', unblock: 'active', revoke: 'revoked' }[m[2]]; return { ok: true }; }],
-  ['GET', /^\/partner\/stock$/, (_m, { query: q = {} }) => stockView(q)],
-  ['POST', /^\/partner\/stock\/apply$/, (_m, { body }) => {
-    const mac = String(body.mac || '').toUpperCase().trim(), months = Number(body.months);
-    need(/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac), 400, 'MAC inválido. Use o formato AA:BB:CC:DD:EE:FF.');
-    need((db.stock[months] || 0) > 0, 409, 'Sem licença dessa duração no estoque.');
-    let d = db.devices.find((x) => x.mac === mac), action = 'renew';
-    if (!d) { d = { id: `d${Date.now()}`, mac, platform: 'android', status: 'active', online: false, expiresAt: null }; db.devices.push(d); action = 'activate'; db.me.deviceCount++; }
-    const from = d.expiresAt && d.expiresAt > day(0) ? new Date(d.expiresAt) : new Date(day(0));
-    from.setMonth(from.getMonth() + months);
-    d.expiresAt = from.toISOString().slice(0, 10);
-    db.stock[months] -= 1;
-    db.ledger.unshift({ id: `l${Date.now()}`, at: stamp(0), kind: 'consume', months, delta: -1, balanceAfter: db.stock[months], note: `MAC ${mac}` });
-    return { action, expiresAt: d.expiresAt };
+  ['GET', /^\/partner\/credits$/, () => ({ balance: db.credits.balance, rateCents: 150, canRecharge: true, maxRecharge: 10000, maxBuyQuantity: 1000, prices: [], purchaseViaMaster: false })],
+  ['GET', /^\/partner\/credits\/ledger$/, (_m, { query: q = {} }) => paginate(db.credits.ledger, q, 20)],
+  ['POST', /^\/partner\/pix\/credits$/, (_m, { body }) => {
+    const qty = Math.max(1, Number(body.credits) || 1), id = `o${Date.now()}`;
+    db.orders[id] = { id, credits: qty, amountCents: qty * 150, createdAt: Date.now(), credited: false };
+    return { id, status: 'pending', purpose: 'credit', amountCents: qty * 150, expiresAt: new Date(Date.now() + 30 * 60000).toISOString(), qrCode: `00020126580014br.gov.bcb.pix0136demo-${id}5204000053039865802BR5909DELTATV6009SAO PAULO62070503***6304ABCD`, qrCodeBase64: null };
   }],
-  ['POST', /^\/partner\/pix\/orders$/, (_m, { body }) => {
-    const plan = PLANS.find((p) => p.months === Number(body.months)), qty = Math.max(1, Number(body.quantity) || 1);
-    need(plan, 400, 'Plano inválido.');
-    const id = `o${Date.now()}`;
-    db.orders[id] = { id, months: plan.months, quantity: qty, amountCents: plan.priceCents * qty, createdAt: Date.now(), credited: false };
-    return { id, status: 'pending', amountCents: plan.priceCents * qty, expiresAt: new Date(Date.now() + 30 * 60000).toISOString(), qrCode: `00020126580014br.gov.bcb.pix0136demo-${id}5204000053039865802BR5909DELTATV6009SAO PAULO62070503***6304ABCD`, qrImage: null };
-  }],
-  ['GET', /^\/partner\/pix\/orders\/([^/]+)$/, (m) => {
-    const o = db.orders[m[1]]; need(o, 404, 'Pedido não encontrado.');
+  ['GET', /^\/partner\/pix\/charges\/([^/]+)$/, (m) => {
+    const o = db.orders[m[1]]; need(o, 404, 'Cobrança não encontrada.');
     const paid = Date.now() - o.createdAt > 7000;
-    if (paid && !o.credited) { o.credited = true; db.stock[o.months] = (db.stock[o.months] || 0) + o.quantity; db.ledger.unshift({ id: `l${Date.now()}`, at: stamp(0), kind: 'grant', months: o.months, delta: o.quantity, balanceAfter: db.stock[o.months], unitPriceCents: o.amountCents / o.quantity }); }
+    if (paid && !o.credited) { o.credited = true; db.credits.balance += o.credits; db.credits.ledger.unshift({ id: `c${Date.now()}`, at: stamp(0), kind: 'topup', delta: o.credits, balanceAfter: db.credits.balance, note: 'Recarga por Pix' }); }
     return { id: o.id, status: paid ? 'paid' : 'pending' };
+  }],
+  ['POST', /^\/partner\/mac\/upload-list$/, (_m, { body }) => {
+    const mac = String(body.mac || '').toUpperCase().trim();
+    need(/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac), 400, 'MAC inválido. Use o formato AA:BB:CC:DD:EE:FF.');
+    need(/get\.php\?.*username=.*password=/i.test(String(body.url || '')), 422, 'Não encontramos servidor, usuário e senha neste link.');
+    let d = db.devices.find((x) => x.mac === mac);
+    need(d, 404, 'MAC não encontrado. Abra o aplicativo na TV, confira o MAC exibido e tente novamente.');
+    d.listName = body.name;
+    return { activationId: `a${Date.now()}`, mode: 'playlist', listName: body.name, created: true };
+  }],
+  ['POST', /^\/partner\/mac\/configure$/, (_m, { body }) => {
+    const mac = String(body.mac || '').toUpperCase().trim(), c = body.configuration || {};
+    need(/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(mac), 400, 'MAC inválido. Use o formato AA:BB:CC:DD:EE:FF.');
+    need(db.devices.some((x) => x.mac === mac), 404, 'MAC não encontrado. Abra o aplicativo na TV, confira o MAC exibido e tente novamente.');
+    need(c.code && c.username && c.password, 422, 'Código, usuário e senha são obrigatórios.');
+    return { mode: 'partner', confirmedAt: new Date().toISOString() };
   }],
   ['GET', /^\/partner\/network$/, (_m, { query: q = {} }) => ({ children: db.network.filter((c) => !q.q || has(c.name, q.q) || has(c.email, q.q)), childrenTotal: db.network.length, childrenPageSize: 50 })],
   ['GET', /^\/partner\/providers$/, () => ({ data: [{ id: 'p1', name: 'Servidor principal', baseUrl: 'http://srv1.exemplo.com', priority: 1, status: 'active' }, { id: 'p2', name: 'Servidor reserva', baseUrl: 'http://srv2.exemplo.com', priority: 2, status: 'disabled' }] })],

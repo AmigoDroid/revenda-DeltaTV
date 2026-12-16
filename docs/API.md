@@ -26,13 +26,13 @@ Os formatos exatos estão no código de `src/lib/mock.js` (é o contrato execut�
 - `POST /partner/clients` · `PATCH /partner/clients/:id` · `DELETE /partner/clients/:id`
 - Linha de dispositivo precisa de `platform` (`android|androidtv|fire|tizen|webos|roku|ios|web`) para a contagem por plataforma.
 
-## Licenças, planos e compra
-- **[já existia]** `GET /partner/stock?page&pageSize` → `{ balances:[{months,quantity}], ledger:{data,meta} }`
-- **[já existia]** `POST /partner/stock/apply` `{mac,months}` → `{ action:'activate'|'renew', expiresAt }`
-- **[novo]** `GET /partner/plans` → `{ data:[{ months, priceCents, label?, featured? }] }` (tela Planos e Comprar)
-- **[novo / confirmar com `/partner/pix/*` do painel antigo]**
-  - `POST /partner/pix/orders` `{months,quantity}` → `{ id, status, amountCents, expiresAt, qrCode (copia e cola), qrImage? (data URL) }`
-  - `GET /partner/pix/orders/:id` → `{ id, status:'pending'|'paid' }` (o front consulta a cada 4 s). Ao virar `paid`, o backend credita o estoque.
+## Créditos e ativação de dispositivo
+Crédito serve só para criar/renovar revendas (1 crédito = 1 revenda por 1 mês). Clientes e aparelhos não gastam crédito. Licenças por MAC ficam fora por enquanto.
+- **[já existia no backend]** `GET /partner/credits` → `{ balance, rateCents, canRecharge, maxRecharge, purchaseViaMaster }` · `GET /partner/credits/ledger?page&pageSize`
+- **[já existia no backend]** `POST /partner/pix/credits` `{credits}` → cobrança Pix (`id, status, amountCents, qrCode, qrCodeBase64, expiresAt`) · `GET /partner/pix/charges/:id` (o front consulta a cada 4 s até `paid`)
+- **[novo]** `POST /partner/mac/upload-list` `{mac,name,url}` → sobe uma lista M3U (link Xtream) no dispositivo, sem licença nem crédito. Cria/atualiza a ativação da própria revenda no MAC.
+- **[já existia]** `POST /partner/mac/configure` `{mac, configuration:{mode:'partner',confirm:true,code,username,password}}` → ativa com código de parceiro + usuário + senha.
+- O botão **Ativar dispositivo** e o botão **Enviar lista** (em Dispositivos) usam o mesmo formulário com essas duas abas.
 
 ## Rede, DNS, ajuda, faturamento — **[já existia]**
 `GET /partner/network` (`children`, `childrenTotal`; aceita `q`) · `GET /partner/providers` · `GET /partner/help` · `GET /partner/invoices`

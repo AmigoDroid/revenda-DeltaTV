@@ -1,8 +1,8 @@
 # DeltaTV · Portal do revendedor (v3) — React + Vite
 
-Mesmo layout e funções do painel branco (Play+): menu lateral, topo com **Licenças**, busca, aviso de teste, status do servidor,
+Mesmo layout e funções do painel branco (Play+): menu lateral, topo com **Créditos**, busca, aviso de teste, status do servidor,
 baixar app, tema e usuário; Painel com 6 números, **Plataformas** (com copiar link), **Pede ação** / **Atualizaram o app**,
-faixa de canais oficiais, **Planos**, **Comprar licenças (Pix)** e **Links úteis**. Tema claro por padrão, escuro no botão da lua.
+faixa de canais oficiais, **Créditos (recarga por Pix)** e **Links úteis**. Tema claro por padrão, escuro no botão da lua.
 
 ## Rodar
     npm install
@@ -18,26 +18,13 @@ faixa de canais oficiais, **Planos**, **Comprar licenças (Pix)** e **Links úte
 - `src/config.js`: canais, plataformas e links de download (por `.env`). O backend pode assumir depois (`/partner/platforms`, `/partner/links`).
 - `src/lib/mock.js`: backend de demonstração com o mesmo contrato de `docs/API.md`.
 
+## Créditos e listas (v3.1)
+- Menu **Créditos** (recarga por Pix, saldo e extrato) no lugar de licenças/planos.
+- **Ativar dispositivo** e **Enviar lista** (Dispositivos): lista M3U ou código de parceiro + usuário + senha.
+
 ## Backend
-O painel fala com `backend-deltaTV` (`/api/v1`). Precisa da versão do backend que tem `GET /partner/dashboard`.
-
-Para publicar:
-1. Backend: `CORS_ORIGINS` com o endereço do painel e `RESELLER_PORTAL_URL` com o mesmo endereço (links de convite e de nova senha).
-2. Painel: `VITE_API_URL` no `.env` e `npm run build`; publique a pasta `dist/`.
-3. Servidor web do painel: redirecionar rotas desconhecidas para `index.html` (nginx: `try_files $uri /index.html;`),
-   senão o link `/redefinir-senha` do e-mail dá 404.
-
-| Tela | O que faz | Rotas (`/partner/...`) |
-|---|---|---|
-| Painel | números e clientes vencidos | `dashboard` |
-| Dispositivos | licenças do estoque (renovar, suspender, reativar, listas) e TVs por código (bloquear, transferir, desvincular, excluir) | `licenses`, `devices` |
-| Clientes | criar, editar, renovar, excluir | `clients` |
-| DNS / Códigos | criar, editar, desativar, excluir | `providers`, `codes` |
-| Minhas revendas | convites, aprovar/suspender, entregar licenças, preços (só Master) | `network` |
-| Planos / Comprar | Pix, ou créditos quando a revenda tem Master | `pix`, `stock`, `network/buy` |
-| Links úteis | downloads cadastrados no painel admin | `app-downloads` |
-
-O modo demonstração (`npm run dev:mock`) **não foi atualizado** para este contrato: várias telas mostram erro nele.
+Veja **`docs/API.md`**: o que o front já usa e existia, o que é novo, e o que cada tela faz quando a rota ainda não existe.
+Rotas novas ausentes não quebram o painel: ele cai para as rotas antigas (Painel) ou mostra "ainda não configurado".
 
 ## Estrutura
 - `src/Shell.jsx` — menu, topo, sino, busca, status, download.  `src/App.jsx` — sessão e rotas (`#/painel`, `#/comprar`...).

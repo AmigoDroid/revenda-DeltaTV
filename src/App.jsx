@@ -1,24 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, errMsg, getAuth } from './lib/api.js';
 import { PLATFORMS } from './config.js';
-import Login, { PublicForm, readPublicLink } from './Login.jsx';
+import Login from './Login.jsx';
 import Shell from './Shell.jsx';
 import Painel from './pages/Painel.jsx';
 import Dispositivos from './pages/Dispositivos.jsx';
 import Clientes from './pages/Clientes.jsx';
 import Conta from './pages/Conta.jsx';
-import Planos from './pages/Planos.jsx';
 import Comprar from './pages/Comprar.jsx';
 import Links from './pages/Links.jsx';
-import Dns from './pages/Dns.jsx';
-import Codigos from './pages/Codigos.jsx';
-import Revendedores from './pages/Revendedores.jsx';
 import ActivateForm from './pages/ActivateForm.jsx';
-import { Faturamento, Tutoriais } from './pages/Outras.jsx';
+import { Dns, Faturamento, Revendedores, Tutoriais } from './pages/Outras.jsx';
 import { useUi } from './ui.jsx';
 
-const KNOWN = ['painel', 'dispositivos', 'clientes', 'revendedores', 'dns', 'codigos', 'planos', 'comprar', 'links', 'tutoriais', 'faturamento', 'conta'];
-const OLD = { creditos: 'comprar', relatorios: 'painel' }; // endereços da versão anterior
+const KNOWN = ['painel', 'dispositivos', 'clientes', 'revendedores', 'dns', 'comprar', 'links', 'tutoriais', 'faturamento', 'conta'];
+const OLD = { creditos: 'comprar', planos: 'comprar', relatorios: 'painel' }; // endereços da versão anterior
 const readPage = () => { const p = location.hash.replace(/^#\/?/, '').split('?')[0] || 'painel'; return OLD[p] || p; };
 
 export default function App() {
@@ -26,11 +22,11 @@ export default function App() {
   const [me, setMe] = useState(undefined); // undefined = carregando; null = sem sessão
   const [msg, setMsg] = useState('');
   const [page, setPage] = useState(readPage());
-  const [link, setLink] = useState(readPublicLink);
+  const [platforms, setPlatforms] = useState(PLATFORMS);
 
   const boot = useCallback(async () => {
     if (!getAuth()) { setMe(null); return; }
-    try { const p = await api('/partner/me'); setMe({ ...p, email: getAuth()?.user?.email }); setMsg(''); }
+    try { setMe(await api('/partner/me')); setMsg(''); }
     catch (ex) { setMe(null); setMsg(ex.status === 401 || ex.status === 403 ? '' : errMsg(ex)); }
   }, []);
   useEffect(() => { boot(); }, [boot]);
@@ -42,17 +38,15 @@ export default function App() {
   }, []);
   useEffect(() => { if (me && !KNOWN.includes(page)) location.replace('#/painel'); }, [me, page]);
 
-  if (link) return <PublicForm link={link} onClose={() => { history.replaceState(null, '', '/'); setLink(null); setPage(readPage()); }} />;
   if (me === undefined) return null;
   if (me === null) return <Login message={msg} onDone={boot} />;
 
-  const activate = () => openDrawer({ kicker: 'Ativar dispositivo', title: 'Ativar TV com licença', meta: 'Informe o MAC que aparece na TV e escolha a duração.', body: ({ close }) => <ActivateForm close={close} /> });
+  const activate = () => openDrawer({ kicker: 'Ativar dispositivo', title: 'Subir lista na TV', meta: 'Informe o MAC que aparece na TV e envie uma lista M3U ou use o código de parceiro.', body: ({ close }) => <ActivateForm close={close} /> });
   const screens = {
-    painel: () => <Painel me={me} onActivate={activate} platforms={PLATFORMS} />,
+    painel: () => <Painel me={me} onActivate={activate} platforms={platforms} />,
     dispositivos: () => <Dispositivos />, clientes: () => <Clientes />, revendedores: () => <Revendedores />, dns: () => <Dns />,
-    codigos: () => <Codigos me={me} />,
-    planos: () => <Planos />, comprar: () => <Comprar />, links: () => <Links platforms={PLATFORMS} />, tutoriais: () => <Tutoriais />,
+    comprar: () => <Comprar />, links: () => <Links platforms={platforms} />, tutoriais: () => <Tutoriais />,
     faturamento: () => <Faturamento />, conta: () => <Conta me={me} />,
   };
-  return <Shell me={me} page={page} platforms={PLATFORMS} onLoggedOut={() => { setMe(null); setMsg(''); }}>{screens[page]?.() ?? null}</Shell>;
+  return <Shell me={me} page={page} platforms={platforms} setPlatforms={setPlatforms} onLoggedOut={() => { setMe(null); setMsg(''); }}>{screens[page]?.() ?? null}</Shell>;
 }
