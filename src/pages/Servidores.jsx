@@ -2,20 +2,16 @@ import { Icon } from '../icons.jsx';
 import { api, errMsg, notifyChanged } from '../lib/api.js';
 import { Badge, CopyButton, DataTable, Empty, LoadError, PageHead, RowActions, useLoad, useUi } from '../ui.jsx';
 
-const needsStock = (me) => me?.kind === 'reseller' || me?.kind === 'both';
 const liveCode = (c) => c.status !== 'revoked' && !c.revokedAt;
 
-/** Carrega servidores, códigos e (para revenda com estoque) as durações de licença disponíveis. */
+/** Carrega servidores e códigos. Na revenda o código NÃO tem licença: os dispositivos ficam atrelados ao painel dela. */
 export async function loadServersAndCodes() {
-  const [prov, codes, me] = await Promise.all([api('/partner/providers'), api('/partner/codes'), api('/partner/me')]);
-  const balances = needsStock(me) ? (await api('/partner/stock', { query: { pageSize: 1 } }).catch(() => ({ balances: [] }))).balances || [] : [];
-  return { providers: prov.data || [], codes: codes.data || [], needsStock: needsStock(me), balances };
+  const [prov, codes] = await Promise.all([api('/partner/providers'), api('/partner/codes')]);
+  return { providers: prov.data || [], codes: codes.data || [] };
 }
 
 const codeField = (v = '') => ({ name: 'code', label: 'Código de ativação (opcional)', value: v, minLength: 4, maxLength: 12, placeholder: 'Deixe vazio para gerar automático',
   hint: 'De 4 a 12 letras ou números, sem espaços. Vazio = o sistema gera 4 ou 6 números. Não pode repetir, nem de códigos já excluídos.' });
-const licenseField = (balances, v = '') => ({ name: 'licenseMonths', label: 'Licença que cada ativação consome', type: 'select', required: true, value: v,
-  options: [['', 'Escolha…'], ...balances.map((b) => [String(b.months), `${b.months} ${b.months === 1 ? 'mês' : 'meses'} (${b.quantity} no estoque)`])] });
 
 /**
  * Servidores (DNS) da revenda. Aqui NÃO existe failover: cada DNS tem o seu próprio código e cada código tem um único DNS.
@@ -37,16 +33,14 @@ export default function Servidores() {
     body: <><p className="modal-text">O código de ativação deste DNS é:</p><p className="mono link-box">{k.code}</p><CopyButton text={k.code} label="Copiar código" done="Código copiado." small={false} /></> });
 
   const create = async () => {
-    if (d.data?.needsStock && !d.data.balances.length) { toast('Você não tem licenças no estoque. Lance licenças antes de cadastrar um DNS com código.', 'error'); return; }
     let vals = {};
     for (;;) {
       const r = await dialog({ title: 'Novo DNS', confirmLabel: 'Cadastrar',
-        body: 'Cada DNS tem o seu próprio código. Se ele cair, você troca o endereço sem mudar o código.',
+        body: 'Cada DNS tem o seu próprio código. Se ele cair, você troca o endereço sem mudar o código. Os dispositivos ficam atrelados ao seu painel: não precisa de licença.',
         fields: [
           { name: 'name', label: 'Nome', value: vals.name, required: true, minLength: 2, maxLength: 120, placeholder: 'Ex.: DNS principal' },
           { name: 'baseUrl', label: 'Endereço (DNS)', type: 'url', value: vals.baseUrl, required: true, minLength: 8, maxLength: 500, placeholder: 'http://servidor.exemplo.com:8080', inputMode: 'url' },
           codeField(vals.code),
-          ...(d.data?.needsStock ? [licenseField(d.data.balances, vals.licenseMonths)] : []),
         ] });
       if (!r) return;
       const code = (r.code || '').trim().toUpperCase();
@@ -54,7 +48,7 @@ export default function Servidores() {
       if (problem) { toast(problem, 'error'); vals = r; continue; }
       const p = await act(() => api('/partner/providers', { method: 'POST', body: { name: r.name.trim(), baseUrl: r.baseUrl.trim(), priority: 0, status: 'active' } }));
       if (!p || p === true) return;
-      const k = await act(() => api('/partner/codes', { method: 'POST', body: { providerId: p.id, ...(code ? { code } : {}), ...(r.licenseMonths ? { licenseMonths: Number(r.licenseMonths) } : {}) } }));
+      const k = await act(() => api('/partner/codes', { method: 'POST', body: { providerId: p.id, ...(code ? { code } : {}) } }));
       done();
       if (k && k !== true) await showCode(k, 'DNS cadastrado');
       else toast('DNS cadastrado, mas o código não foi criado. Use "Gerar código" na linha dele.', 'error');
@@ -62,12 +56,12 @@ export default function Servidores() {
     }
   };
   const makeCode = async (p) => {
-    const r = await dialog({ title: `Gerar código para ${p.name}`, confirmLabel: 'Gerar', fields: [codeField(), ...(d.data?.needsStock ? [licenseField(d.data.balances)] : [])] });
+    const r = await dialog({ title: `Gerar código para ${p.name}`, confirmLabel: 'Gerar', fields: [codeField()] });
     if (!r) return;
     const code = (r.code || '').trim().toUpperCase();
     const problem = await checkCode(code);
     if (problem) { toast(problem, 'error'); return; }
-    const k = await act(() => api('/partner/codes', { method: 'POST', body: { providerId: p.id, ...(code ? { code } : {}), ...(r.licenseMonths ? { licenseMonths: Number(r.licenseMonths) } : {}) } }));
+    const k = await act(() => api('/partner/codes', { method: 'POST', body: { providerId: p.id, ...(code ? { code } : {}) } }));
     done();
     if (k && k !== true) await showCode(k, 'Código criado');
   };

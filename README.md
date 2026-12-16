@@ -42,3 +42,9 @@ Rotas novas ausentes não quebram o painel: ele cai para as rotas antigas (Paine
 
 ## v3.6 — um DNS por código, sem failover
 No painel da revenda cada DNS tem o seu próprio código e cada código tem um único DNS (sem prioridade, pool ou failover). Se o DNS cair, use **Trocar DNS** em Servidores (DNS): o endereço muda, o código continua o mesmo e os clientes passam a receber o novo. O backend (portal) impõe a regra: código exige DNS, um DNS não pode ter dois códigos vivos e o DNS de um código não muda (troca-se o endereço do DNS).
+
+## v3.7 — Pagamentos da rede
+Tela **Pagamentos da rede** (só para contas Master): cada revenda define como a sua rede paga os créditos — **Mercado Pago** (Access Token + assinatura secreta do webhook) e/ou **InfinitePay** (InfiniteTag). Rotas: `GET/PUT /partner/network/master-pix/settings|gateways`, `PATCH .../gateways/:provider`. Webhooks (backend, sem login): `POST /api/v1/webhooks/master-pix/mercadopago/:sellerId` (valida a assinatura x-signature) e `.../infinitepay/:sellerId` (só confirma após consultar `/payment_check`).
+
+## v3.8 — sem licença por dispositivo
+Na revenda, subir lista / ativar por código **não usa licença do estoque**: o dispositivo fica atrelado à revenda e segue a vigência do painel dela. Se o painel vence, é suspenso ou fica inadimplente, os dispositivos bloqueiam na hora (acesso derivado do estado do painel) e voltam sozinhos quando ela renova. O código criado pelo painel da revenda não tem mais licença (o backend impõe). Aparelhos antigos com licença do estoque continuam como estavam.

@@ -9,7 +9,7 @@ const BASE = { q: '', online: '', status: '', showRemoved: 'false' };
 const ACTIONS = { block: ['Bloquear dispositivo', true], unblock: ['Desbloquear dispositivo', false], revoke: ['Desvincular ativação', true] };
 
 /** Detalhes de um dispositivo: dados, listas da revenda na TV (remover) e atalhos. */
-function Detalhes({ a, close, onChange }) {
+function Detalhes({ a, close, onChange, panel }) {
   const { confirm, act, toast } = useUi();
   const d = useLoad(() => api(`/partner/devices/${a.id}/lists`));
   const lists = d.data?.activations || [];
@@ -19,7 +19,7 @@ function Detalhes({ a, close, onChange }) {
       && await act(() => api(`/partner/devices/${a.id}/remove-list`, { method: 'POST', body: { activationId: l.activationId, reason: 'Removida pelo painel da revenda' } }), 'Lista removida.')) { d.reload(); onChange(); }
   };
   const kv = [['MAC', a.mac], ['Tipo', <PlatformName p={a.platform} />], ['Conexão', <OnlineBadge online={a.online} />], ['Status', <Badge status={a.status} />],
-    ['Assistindo', a.live?.playback?.title || '—'], ['IP', a.live?.online ? a.live.ip || '—' : '—'], ['Licença até', lic ? fmtDate(lic.expiresAt) : '—']];
+    ['Assistindo', a.live?.playback?.title || '—'], ['IP', a.live?.online ? a.live.ip || '—' : '—'], [lic ? 'Licença até' : 'Vence com o painel', lic ? fmtDate(lic.expiresAt) : panel.text]];
   return (
     <>
       <dl className="kv">{kv.map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd className="mono-ok">{v}</dd></div>)}</dl>
@@ -38,6 +38,11 @@ function Detalhes({ a, close, onChange }) {
 
 export default function Dispositivos() {
   const list = useList('/partner/devices', BASE);
+  // Sem licença por aparelho: o dispositivo segue a vigência do painel da revenda.
+  const meQ = useLoad(() => api('/partner/me'));
+  const me = meQ.data;
+  const panelOff = !!me && me.effectiveStatus !== 'active';
+  const panel = { off: panelOff, text: !me ? '—' : panelOff ? `Painel ${me.effectiveStatus === 'expired' ? 'vencido' : 'suspenso'}: bloqueado` : fmtDate(me.endsAt) };
   const { dialog, act, openDrawer, toast } = useUi();
   const [sel, setSel] = useState(new Set());
   const rows = list.rows, allOn = rows.length > 0 && rows.every((r) => sel.has(r.id));
@@ -71,7 +76,7 @@ export default function Dispositivos() {
     meta: mac ? mac : 'Informe o MAC que aparece na TV e envie uma lista M3U ou use o código de parceiro.',
     body: ({ close }) => <ActivateForm close={close} mac={mac} />,
   });
-  const details = (a) => openDrawer({ kicker: 'Dispositivo', title: a.mac || 'Detalhes', body: ({ close }) => <Detalhes a={a} close={close} onChange={list.reload} /> });
+  const details = (a) => openDrawer({ kicker: 'Dispositivo', title: a.mac || 'Detalhes', body: ({ close }) => <Detalhes a={a} close={close} onChange={list.reload} panel={panel} /> });
 
   return (
     <>
@@ -93,7 +98,8 @@ export default function Dispositivos() {
               <td><OnlineBadge online={a.online} /></td>
               <td><div className="cell-stack"><b>{a.live?.playback?.title || '—'}</b><small>{a.live?.online ? a.live.ip || '' : 'offline'}</small></div></td>
               <td><Badge status={a.status} /></td>
-              <td>{lic ? <>{fmtDate(lic.expiresAt)} <small className="muted">({live ? `${lic.remainingDays} dia(s)` : lic.status === 'active' ? 'vencida' : lic.status})</small></> : <span className="muted">—</span>}</td>
+              <td>{lic ? <>{fmtDate(lic.expiresAt)} <small className="muted">({live ? `${lic.remainingDays} dia(s)` : lic.status === 'active' ? 'vencida' : lic.status})</small></>
+                : panel.off ? <span className="badge expired">{panel.text}</span> : <div className="cell-stack"><b>{panel.text}</b><small>com o painel</small></div>}</td>
               <td className="actions"><RowActions items={[
                 { label: 'Detalhes', onClick: () => details(a) },
                 a.mac && a.status !== 'revoked' && { label: 'Enviar lista', onClick: () => upload(a.mac) },

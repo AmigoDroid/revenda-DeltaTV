@@ -496,3 +496,17 @@ body { overflow-x: clip; }
   .badge { white-space: normal; line-height: 1.25; }
   .list-item { flex-wrap: wrap; }
 }
+
+/* Pagamentos da rede */
+.pay-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; }
+.pay-card { display: grid; gap: 14px; padding: 18px; }
+.pay-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pay-head > div { flex: 1 1 140px; min-width: 0; }
+.pay-head h2 { margin: 0; font-size: 17px; }
+.pay-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-md); background: var(--accent-soft); color: var(--accent); }
+.pay-card .kv { margin: 0; }
+.pay-webhook { display: grid; gap: 6px; }
+.pay-webhook .link-box { margin: 0; }
+.pay-note { margin: 0; font-size: 13px; }
+.pay-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 720px) { .pay-actions .btn { flex: 1 1 100%; } }

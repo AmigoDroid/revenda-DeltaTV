@@ -11,15 +11,15 @@ const trialDays = Number(import.meta.env.VITE_MOCK_TRIAL || 0);
 
 // ---------- Dados ----------
 const db = {
-  me: { id: 'u1', name: 'Luciano', email: 'luciano@deltatv.com.br', kind: 'reseller', effectiveStatus: 'active', deviceCount: 3, deviceLimit: null, endsAt: day(200), dueDay: 10, graceDays: 3, trialEndsAt: trialDays ? day(trialDays) : null },
+  me: { id: 'u1', name: 'Luciano', email: 'luciano@deltatv.com.br', kind: 'reseller', distributionRole: 'master', effectiveStatus: 'active', deviceCount: 3, deviceLimit: null, endsAt: day(200), dueDay: 10, graceDays: 3, trialEndsAt: trialDays ? day(trialDays) : null },
   clients: [
     { clientId: 'c1', name: 'TV DE CASA', mac: 'D6:41:F4:FF:0A:98', phone: '', dueDate: day(-30), monthlyCents: null },
     { clientId: 'c2', name: 'Luciano', mac: '9A:E4:2C:CA:00:CD', phone: '(98) 99999-0000', dueDate: day(-19), monthlyCents: null },
     { clientId: 'c3', name: 'Maria Souza', mac: '3C:52:A1:7B:19:E0', phone: '98991234567', dueDate: day(12), monthlyCents: 3500 },
   ],
   devices: [
-    { id: 'd1', mac: 'D6:41:F4:FF:0A:98', platform: 'android', status: 'active', online: false, expiresAt: day(-30) },
-    { id: 'd2', mac: '9A:E4:2C:CA:00:CD', platform: 'androidtv', status: 'active', online: false, expiresAt: day(-19) },
+    { id: 'd1', mac: 'D6:41:F4:FF:0A:98', platform: 'android', status: 'active', online: false },
+    { id: 'd2', mac: '9A:E4:2C:CA:00:CD', platform: 'androidtv', status: 'active', online: false },
     { id: 'd3', mac: '3C:52:A1:7B:19:E0', platform: 'fire', status: 'active', online: false, expiresAt: day(12), updatedAt: stamp(95) },
   ],
   credits: { balance: 12, ledger: [
@@ -35,6 +35,10 @@ const db = {
     { id: 'r2', name: 'Carlos Master', email: 'carlos@exemplo.com', distribution_role: 'master', children_count: 4, effectiveStatus: 'active', ends_at: day(5) },
   ],
   orders: {},
+  gateways: [
+    { provider: 'mercadopago', label: 'Mercado Pago', configured: false, enabled: false, accountRef: null, webhookUrl: 'https://api.deltatv.com.br/api/v1/webhooks/master-pix/mercadopago/u1', pendingPayments: 0 },
+    { provider: 'infinitepay', label: 'InfinitePay', configured: false, enabled: false, accountRef: null, hasApiKey: false, webhookUrl: 'https://api.deltatv.com.br/api/v1/webhooks/master-pix/infinitepay/u1', pendingPayments: 0 },
+  ],
   providers: [{ id: 'p1', name: 'Servidor principal', baseUrl: 'http://srv1.exemplo.com', priority: 1, status: 'active', deliveryMode: 'redirect' }],
   codes: [{ id: 'k1', code: 'DELTA01', label: 'Clientes de Bacabal', maxActivations: 50, activationCount: 3, expiresAt: null, providerId: 'p1', provider: { id: 'p1', name: 'Servidor principal' }, licenseMonths: 1, status: 'active' }],
   invites: [{ id: 'i1', createdAt: stamp(60 * 24 * 3), expiresAt: day(10), maxUses: 5, uses: 1, revokedAt: null }],
@@ -146,6 +150,11 @@ const routes = [
   ['GET', /^\/partner\/help$/, () => ({ data: [{ id: 'h1', title: 'Como ativar uma TV', summary: 'Passo a passo com o MAC do aparelho.' }, { id: 'h2', title: 'Como renovar um cliente', summary: 'Use +1 mês na lista de clientes.' }, { id: 'h3', title: 'Instalar o app no Fire TV Stick', summary: 'Downloader e link direto.' }] })],
   ['GET', /^\/partner\/invoices$/, () => ({ data: [{ id: 'i1', competence: '2026-11', dueDate: '2026-12-10', amountCents: 9900, paidCents: 0, status: 'open' }, { id: 'i2', competence: '2026-10', dueDate: '2026-11-10', amountCents: 9900, paidCents: 9900, status: 'paid' }], meta: { page: 1, totalPages: 1 } })],
   ['POST', /^\/auth\/change-password$/, (_m, { body }) => { need(body.currentPassword, 400, 'Informe a senha atual.'); return { ok: true }; }],
+  // ----- Pagamentos da rede (Master) -----
+  ['GET', /^\/partner\/network\/master-pix\/gateways$/, () => ({ data: db.gateways })],
+  ['PUT', /^\/partner\/network\/master-pix\/settings$/, (_m, { body }) => { need(body.currentPassword === '12345678', 403, 'Senha da sua conta incorreta. Confirme sua identidade para alterar recebimentos.'); const g = db.gateways.find((x) => x.provider === 'mercadopago'); Object.assign(g, { configured: true, enabled: !!body.active, accountRef: '123456789' }); return g; }],
+  ['PUT', /^\/partner\/network\/master-pix\/gateways\/infinitepay$/, (_m, { body }) => { need(body.currentPassword === '12345678', 403, 'Senha da sua conta incorreta. Confirme sua identidade para alterar recebimentos.'); need(/^[A-Za-z0-9_-]{2,40}$/.test(body.handle), 422, 'InfiniteTag inválida. Informe o nome de usuário da conta InfinitePay, sem o $.'); const g = db.gateways.find((x) => x.provider === 'infinitepay'); Object.assign(g, { configured: true, enabled: !!body.active, accountRef: body.handle.toLowerCase(), hasApiKey: g.hasApiKey || !!body.apiKey }); return g; }],
+  ['PATCH', /^\/partner\/network\/master-pix\/gateways\/(mercadopago|infinitepay)$/, (m, { body }) => { const g = db.gateways.find((x) => x.provider === m[1]); need(g.configured, 409, 'Configure este meio antes de ativar as vendas.'); g.enabled = !!body.active; return { provider: g.provider, enabled: g.enabled }; }],
   // ----- Servidores (DNS) -----
   ['GET', /^\/partner\/providers$/, () => ({ data: db.providers })],
   ['POST', /^\/partner\/providers$/, (_m, { body }) => { need(/^https?:\/\//i.test(body.baseUrl || ''), 422, 'Endereço inválido. Comece com http:// ou https://'); const p = { id: `p${Date.now()}`, deliveryMode: 'redirect', ...body }; db.providers.push(p); return p; }],

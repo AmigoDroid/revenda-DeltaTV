@@ -8,7 +8,7 @@ import ActivateForm from './pages/ActivateForm.jsx';
 
 export const NAV = [
   ['painel', 'layout-dashboard', 'Painel'], ['dispositivos', 'monitor-smartphone', 'Dispositivos'], ['clientes', 'users', 'Clientes'],
-  ['revendedores', 'briefcase', 'Minhas revendas'], ['dns', 'server', 'Servidores (DNS)'], ['codigos', 'ticket', 'Códigos'],
+  ['revendedores', 'briefcase', 'Minhas revendas'], ['dns', 'server', 'Servidores (DNS)'], ['codigos', 'ticket', 'Códigos'], ['pagamentos', 'wallet', 'Pagamentos da rede'],
   ['comprar', 'shopping-cart', 'Créditos'], ['links', 'link', 'Links úteis'], ['tutoriais', 'list-video', 'Tutoriais'], ['faturamento', 'wallet', 'Faturamento'],
 ];
 
@@ -171,7 +171,7 @@ export default function Shell({ me, page, children, onLoggedOut, platforms = PLA
           <Bell />
         </div>
         <nav className="side-nav">
-          {NAV.map(([k, icon, label]) => <a key={k} href={`#/${k}`} className={page === k ? 'active' : undefined} aria-current={page === k ? 'page' : undefined}><Icon name={icon} />{label}</a>)}
+          {NAV.filter(([k]) => k !== 'pagamentos' || me.distributionRole === 'master').map(([k, icon, label]) => <a key={k} href={`#/${k}`} className={page === k ? 'active' : undefined} aria-current={page === k ? 'page' : undefined}><Icon name={icon} />{label}</a>)}
         </nav>
         <div className="side-foot">
           <button className="btn primary" type="button" onClick={activate}><Icon name="plus" />Ativar dispositivo</button>

@@ -23,17 +23,13 @@ export default function Codigos() {
     { name: 'label', label: 'Apelido', value: c.label, maxLength: 120, placeholder: 'Ex.: Clientes de Bacabal' },
     { name: 'maxActivations', label: 'Limite de ativações (vazio = sem limite)', type: 'number', min: 1, step: 1, value: c.maxActivations ?? '' },
     { name: 'expiresAt', label: 'Validade do código', type: 'date', value: c.expiresAt?.slice(0, 10) },
-    d.data?.needsStock
-      ? { name: 'licenseMonths', label: 'Licença que cada ativação consome', type: 'select', required: true, value: c.licenseMonths ? String(c.licenseMonths) : '', hint: 'Só vale para novas ativações.',
-          options: [['', 'Escolha…'], ...(d.data.balances || []).map((b) => [String(b.months), `${b.months} ${b.months === 1 ? 'mês' : 'meses'} (${b.quantity} no estoque)`])] }
-      : { name: 'licenseMonths', label: 'Meses de licença por ativação', type: 'number', min: 1, max: 120, step: 1, value: c.licenseMonths ?? '', hint: 'Só vale para novas ativações.' },
   ];
   const toBody = (r, isNew) => ({
     ...(isNew && r.code?.trim() ? { code: r.code.trim().toUpperCase() } : {}),
     label: r.label?.trim() || undefined, ...(isNew ? { providerId: r.providerId } : {}),
     maxActivations: r.maxActivations ? Number(r.maxActivations) : null,
     expiresAt: r.expiresAt ? new Date(`${r.expiresAt}T23:59:59`).toISOString() : null,
-    licenseMonths: r.licenseMonths ? Number(r.licenseMonths) : null,
+    licenseMonths: null, // sem licença: o dispositivo fica atrelado ao painel da revenda
   });
   const create = async () => {
     if (!freeProviders.length) { toast('Todos os seus DNS já têm código. Cadastre um novo DNS em Servidores (DNS): cada DNS tem o seu próprio código.', 'error'); return; }
