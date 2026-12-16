@@ -48,3 +48,9 @@ Tela **Pagamentos da rede** (só para contas Master): cada revenda define como a
 
 ## v3.8 — sem licença por dispositivo
 Na revenda, subir lista / ativar por código **não usa licença do estoque**: o dispositivo fica atrelado à revenda e segue a vigência do painel dela. Se o painel vence, é suspenso ou fica inadimplente, os dispositivos bloqueiam na hora (acesso derivado do estado do painel) e voltam sozinhos quando ela renova. O código criado pelo painel da revenda não tem mais licença (o backend impõe). Aparelhos antigos com licença do estoque continuam como estavam.
+
+## Painel de Revenda (assinatura mensal)
+Contas com `user.panelService` no login usam `/api/v1/revenda/*` (a tradução das rotas fica em `src/lib/panel.js`).
+Nelas não aparecem Pagamentos da rede, Relatórios, Aparência do app, Faturamento nem envio de lista M3U.
+A Revenda Master tem um **link de convite** em Minhas revendas; quem abre cria a conta já na rede dela, em teste grátis.
+

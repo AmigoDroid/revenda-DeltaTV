@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons.jsx';
-import { api, errMsg, notifyChanged } from '../lib/api.js';
+import { api, errMsg, isPanel, notifyChanged } from '../lib/api.js';
 import { fmtDateTime, fmtMoney } from '../lib/format.js';
 import { CopyButton, Empty, LoadError, PageHead, Pager, Stat, useLoad, useUi } from './../ui.jsx';
 import { TableCard } from './Outras.jsx';
+import RenovarPainel from './RenovarPainel.jsx';
 
-const KIND = { topup: 'Recarga por Pix', purchase: 'Uso de crédito', panel_renewal: 'Renovação de painel de revenda', adjust: 'Ajuste', network_buy: 'Compra na rede', network_sale: 'Venda na rede' };
+const KIND = { transfer_in: 'Créditos recebidos', transfer_out: 'Créditos repassados', topup: 'Recarga por Pix', purchase: 'Uso de crédito', panel_renewal: 'Renovação de painel de revenda', adjust: 'Ajuste', network_buy: 'Compra na rede', network_sale: 'Venda na rede' };
 
 /** Cartão do Pix: mostra o código e fica perguntando ao backend se já foi pago. */
 function PixBox({ order }) {
@@ -68,6 +69,7 @@ export default function Comprar() {
         {ov?.rateCents ? <Stat label="Valor de 1 crédito" value={fmtMoney(ov.rateCents)} hint="por Pix" /> : null}
       </div>
       {ov?.purchaseViaMaster && <div className="callout"><Icon name="info" /><span>Sua conta pertence a uma rede. Peça créditos ao seu Master.</span></div>}
+      {isPanel() && <RenovarPainel balance={ov?.balance} />}
       <div className="buy-grid">
         <form className="card" onSubmit={submit}>
           <div className="card-head"><h2 className="card-title"><Icon name="shopping-cart" />Comprar créditos</h2></div>

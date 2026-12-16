@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '../icons.jsx';
-import { api, errMsg, notifyChanged } from '../lib/api.js';
+import { api, errMsg, isPanel, notifyChanged } from '../lib/api.js';
 import { Tabs, useUi } from '../ui.jsx';
 
 /**
@@ -12,7 +12,9 @@ import { Tabs, useUi } from '../ui.jsx';
  */
 export default function ActivateForm({ close, mac: fixedMac = '' }) {
   const { toast } = useUi();
-  const [tab, setTab] = useState('m3u');
+  // Painel de Revenda: os clientes entram por código de parceiro (sem lista M3U avulsa).
+  const codeOnly = isPanel();
+  const [tab, setTab] = useState(codeOnly ? 'partner' : 'm3u');
   const [mac, setMac] = useState(fixedMac);
   const [f, setF] = useState({ name: '', url: '', code: '', username: '', password: '' });
   const [err, setErr] = useState('');
@@ -38,8 +40,10 @@ export default function ActivateForm({ close, mac: fixedMac = '' }) {
     <form onSubmit={submit} autoComplete="off">
       <label><span>MAC da TV</span><span className="control"><Icon name="tv" />
         <input value={mac} onChange={(e) => setMac(e.target.value)} placeholder="AA:BB:CC:DD:EE:FF" readOnly={!!fixedMac} required spellCheck={false} /></span></label>
-      <Tabs tabs={[['m3u', 'Lista M3U'], ['partner', 'Código de parceiro']]} value={tab} onChange={(k) => { setTab(k); setErr(''); }} />
-      <div style={{ height: 14 }} />
+      {!codeOnly && <>
+        <Tabs tabs={[['m3u', 'Lista M3U'], ['partner', 'Código de parceiro']]} value={tab} onChange={(k) => { setTab(k); setErr(''); }} />
+        <div style={{ height: 14 }} />
+      </>}
       {tab === 'm3u' ? (
         <>
           <label><span>Nome da lista</span><span className="control"><Icon name="list-video" /><input value={f.name} onChange={set('name')} placeholder="Ex.: Lista do João" maxLength={160} required /></span></label>

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, errMsg, getAuth } from './lib/api.js';
+import { api, errMsg, getAuth, isPanel } from './lib/api.js';
 import { PLATFORMS } from './config.js';
 import Login from './Login.jsx';
 import Cadastro from './Cadastro.jsx';
 import { captureInvite, getInviteToken } from './lib/invite.js';
-import Shell from './Shell.jsx';
+import Shell, { allowedPage } from './Shell.jsx';
+import PainelDesativado from './pages/PainelDesativado.jsx';
+import RevendasPainel from './pages/RevendasPainel.jsx';
 import Painel from './pages/Painel.jsx';
 import Dispositivos from './pages/Dispositivos.jsx';
 import Clientes from './pages/Clientes.jsx';
@@ -39,6 +41,12 @@ export default function App() {
     catch (ex) { setMe(null); setMsg(ex.status === 401 || ex.status === 403 ? '' : errMsg(ex)); }
   }, []);
   useEffect(() => { boot(); }, [boot]);
+  // Renovou ou comprou créditos: a situação do painel muda sem precisar entrar de novo.
+  useEffect(() => {
+    const h = () => { if (isPanel()) boot(); };
+    window.addEventListener('data-changed', h);
+    return () => window.removeEventListener('data-changed', h);
+  }, [boot]);
   useEffect(() => {
     const h = () => { captureInvite(); setPage(readPage()); };
     const lost = () => { if (!getAuth()) { setMe(null); setMsg('Sessão encerrada. Entre novamente.'); } };
@@ -52,7 +60,7 @@ export default function App() {
   if (me === undefined) return null;
   if (me === null) return <Login message={msg} onDone={boot} />;
 
-  const activate = () => openDrawer({ kicker: 'Ativar dispositivo', title: 'Subir lista na TV', meta: 'Informe o MAC que aparece na TV e envie uma lista M3U ou use o código de parceiro.', body: ({ close }) => <ActivateForm close={close} /> });
+  const activate = () => openDrawer({ kicker: 'Ativar dispositivo', title: 'Subir lista na TV', meta: isPanel() ? 'Informe o MAC que aparece na TV, o código de parceiro, o usuário e a senha.' : 'Informe o MAC que aparece na TV e envie uma lista M3U ou use o código de parceiro.', body: ({ close }) => <ActivateForm close={close} /> });
   const screens = {
     painel: () => <Painel me={me} onActivate={activate} platforms={platforms} />,
     dispositivos: () => <Dispositivos />, clientes: () => <Clientes />, revendedores: () => <Revendas />, dns: () => <Servidores />, codigos: () => <Codigos />, pagamentos: () => <Pagamentos />,
@@ -60,5 +68,9 @@ export default function App() {
     faturamento: () => <Faturamento />, aparencia: () => <Aparencia />,
     relatorios: () => <Relatorios key="v" me={me} />, problemas: () => <Relatorios key="p" me={me} initial="problemas" />, conta: () => <Conta me={me} />,
   };
-  return <Shell me={me} page={page} platforms={platforms} setPlatforms={setPlatforms} onLoggedOut={() => { setMe(null); setMsg(''); }}>{screens[page]?.() ?? null}</Shell>;
+  if (me.panel) screens.revendedores = () => <RevendasPainel me={me} />;
+  let screen = screens[page];
+  if (me.panel && !allowedPage(me, page)) screen = me.panelState === 'disabled' ? () => <PainelDesativado me={me} /> : screens.painel;
+  else if (me.panel && me.panelState === 'disabled' && page === 'painel') screen = () => <PainelDesativado me={me} />;
+  return <Shell me={me} page={page} platforms={platforms} setPlatforms={setPlatforms} onLoggedOut={() => { setMe(null); setMsg(''); }}>{screen?.() ?? null}</Shell>;
 }

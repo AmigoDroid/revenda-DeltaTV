@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { errMsg, publicApi } from './lib/api.js';
-import { clearInviteToken } from './lib/invite.js';
+import { clearInviteToken, isPanelInvite } from './lib/invite.js';
 
 function Brand() { return <div className="brand"><img src="/brand.svg" alt="" width="46" height="46" /><span>DeltaTV</span></div>; }
 const goLogin = () => { clearInviteToken(); location.hash = '#/painel'; };
@@ -21,7 +21,7 @@ export default function Cadastro({ token }) {
     if (!token) return undefined;
     let live = true;
     setState('checking');
-    publicApi('/auth/network-invite/verify', { method: 'POST', body: { token } })
+    publicApi(isPanelInvite(token) ? '/auth/revenda-invite/verify' : '/auth/network-invite/verify', { method: 'POST', body: { token } })
       .then((r) => { if (live) { setMaster(r?.masterName || ''); setState('ready'); } })
       .catch((ex) => {
         if (!live) return;
@@ -39,9 +39,10 @@ export default function Cadastro({ token }) {
     if (f.password !== f.confirm) { setErr('As senhas não conferem.'); return; }
     setBusy(true);
     try {
-      await publicApi('/auth/register-reseller', { method: 'POST', body: {
+      const panel = isPanelInvite(token);
+      await publicApi(panel ? '/auth/revenda-invite/register' : '/auth/register-reseller', { method: 'POST', body: {
         contactName: f.contactName.trim(), email: f.email.trim(), phone: f.phone.trim(), password: f.password,
-        inviteToken: token, ...(f.website ? { website: f.website } : {}),
+        ...(panel ? { token } : { inviteToken: token }), ...(f.website ? { website: f.website } : {}),
       } });
       clearInviteToken(); setState('done');
     } catch (ex) { setErr(errMsg(ex)); } finally { setBusy(false); }
@@ -59,7 +60,7 @@ export default function Cadastro({ token }) {
   );
   else if (state === 'done') body = (
     <>
-      <header className="login-head"><h1>Cadastro enviado</h1><p>Se o convite estava válido, o acesso é imediato: entre com o e-mail e a senha que você acabou de criar.</p></header>
+      <header className="login-head"><h1>Cadastro enviado</h1><p>Se o convite estava válido, o acesso é imediato: entre com o e-mail e a senha que você acabou de criar.{isPanelInvite(token) ? ' Sua revenda começa em teste grátis.' : ''}</p></header>
       <p className="muted">Se este e-mail já tinha conta, use o login normal ou “Esqueceu sua senha?”.</p>
       <button className="btn primary" type="button" onClick={goLogin}>Ir para o login</button>
     </>

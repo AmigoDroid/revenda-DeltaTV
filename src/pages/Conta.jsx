@@ -4,6 +4,7 @@ import { api, errMsg } from '../lib/api.js';
 import { fmtDate } from '../lib/format.js';
 import { PageHead, useUi } from '../ui.jsx';
 import SettingsForm from './SettingsForm.jsx';
+import { panelSummary } from './PainelDesativado.jsx';
 
 export default function Conta({ me }) {
   const { toast } = useUi();
@@ -14,7 +15,7 @@ export default function Conta({ me }) {
     try { await api('/auth/change-password', { method: 'POST', body: { currentPassword: f.current, newPassword: f.next } }); setF({ current: '', next: '' }); toast('Senha alterada.'); }
     catch (ex) { setErr(errMsg(ex)); }
   };
-  const kv = [['Nome', me.name], ['E-mail', me.email], ['Situação', me.effectiveStatus], ['Vigência até', fmtDate(me.endsAt)],
+  const kv = me.panel ? panelSummary(me) : [['Nome', me.name], ['E-mail', me.email], ['Situação', me.effectiveStatus], ['Vigência até', fmtDate(me.endsAt)],
     ['Mensalidade vence', me.dueDay ? `dia ${me.dueDay} (tolerância de ${me.graceDays ?? 0} dia(s))` : '—'], ['Dispositivos', me.deviceLimit != null ? `${me.deviceCount} de ${me.deviceLimit}` : me.deviceCount]];
   return (
     <section className="page">
@@ -28,7 +29,7 @@ export default function Conta({ me }) {
         {err && <p className="error" role="alert">{err}</p>}
         <button className="btn primary" type="submit">Salvar nova senha</button>
       </form>
-      <SettingsForm path="/partner/support" title="Atendimento" fields={[['whatsapp', 'WhatsApp de suporte (com DDD)', 'tel', 20], ['clientText', 'Texto para mandar ao cliente', 'area', 1000]]} />
+      {!me.panel && <SettingsForm path="/partner/support" title="Atendimento" fields={[['whatsapp', 'WhatsApp de suporte (com DDD)', 'tel', 20], ['clientText', 'Texto para mandar ao cliente', 'area', 1000]]} />}
     </section>
   );
 }

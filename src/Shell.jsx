@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { PLATFORMS } from './config.js';
-import { api, apiOr, logout } from './lib/api.js';
-import { copyText, fmtAgo } from './lib/format.js';
+import { api, apiOr, isPanel, logout } from './lib/api.js';
+import { copyText, fmtAgo, fmtDateTime } from './lib/format.js';
 import { useUi } from './ui.jsx';
 import ActivateForm from './pages/ActivateForm.jsx';
 
@@ -11,6 +11,18 @@ export const NAV = [
   ['revendedores', 'briefcase', 'Minhas revendas'], ['dns', 'server', 'Servidores (DNS)'], ['codigos', 'ticket', 'Códigos'], ['pagamentos', 'wallet', 'Pagamentos da rede'],
   ['comprar', 'shopping-cart', 'Créditos'], ['relatorios', 'trending-up', 'Relatórios'], ['aparencia', 'palette', 'Aparência do app'], ['links', 'link', 'Links úteis'], ['tutoriais', 'list-video', 'Tutoriais'], ['faturamento', 'wallet', 'Faturamento'],
 ];
+
+// Telas que não fazem parte do Painel de Revenda (recursos do painel do parceiro / rede de licenças).
+const NOT_IN_PANEL = ['pagamentos', 'relatorios', 'problemas', 'aparencia', 'faturamento'];
+/** Telas liberadas para a conta. Painel desativado: só o necessário para renovar. */
+export function allowedPage(me, key) {
+  if (!me.panel) return key !== 'pagamentos' || me.distributionRole === 'master';
+  if (NOT_IN_PANEL.includes(key)) return false;
+  const master = me.distributionRole === 'master';
+  if (key === 'comprar') return master;
+  if (key === 'revendedores' && !master) return false;
+  return me.panelState !== 'disabled' || key === 'painel' || key === 'conta';
+}
 
 const useOutside = (ref, onOut) => useEffect(() => {
   const h = (e) => { if (ref.current && !ref.current.contains(e.target)) onOut(); };
@@ -57,7 +69,9 @@ function QuickSearch() {
       const [c, d, n] = await Promise.all([
         api('/partner/clients', { query: { q: term, pageSize: 5 } }).catch(() => ({ data: [] })),
         api('/partner/devices', { query: { q: term, pageSize: 5 } }).catch(() => ({ data: [] })),
-        api('/partner/network', { query: { q: term, pageSize: 50 } }).catch(() => ({ children: [] })),
+        (isPanel()
+          ? api('/partner/resellers', { query: { pageSize: 100 } }).then((r) => ({ children: r.data }))
+          : api('/partner/network', { query: { q: term, pageSize: 50 } })).catch(() => ({ children: [] })),
       ]);
       const cm = new Set((c.data || []).map((r) => r.mac));
       const low = term.toLowerCase();
@@ -159,7 +173,7 @@ export default function Shell({ me, page, children, onLoggedOut, platforms = PLA
   useEffect(() => { const h = (e) => { if (e.key === 'Escape') { setMenu(false); setUserOpen(false); } }; document.addEventListener('keydown', h); return () => document.removeEventListener('keydown', h); }, []);
 
   const toggleTheme = () => { window.ppTheme.set(dark ? 'light' : 'dark'); setDark(!dark); };
-  const activate = () => { setMenu(false); openDrawer({ kicker: 'Ativar dispositivo', title: 'Subir lista na TV', meta: 'Informe o MAC que aparece na TV e envie uma lista M3U ou use o código de parceiro.', body: ({ close }) => <ActivateForm close={close} /> }); };
+  const activate = () => { setMenu(false); openDrawer({ kicker: 'Ativar dispositivo', title: 'Subir lista na TV', meta: isPanel() ? 'Informe o MAC que aparece na TV, o código de parceiro, o usuário e a senha.' : 'Informe o MAC que aparece na TV e envie uma lista M3U ou use o código de parceiro.', body: ({ close }) => <ActivateForm close={close} /> }); };
   const name = me.name || me.email || '';
   const trialLeft = me.trialEndsAt ? Math.ceil((new Date(me.trialEndsAt).getTime() - Date.now()) / 86400000) : null;
 
@@ -171,10 +185,10 @@ export default function Shell({ me, page, children, onLoggedOut, platforms = PLA
           <Bell />
         </div>
         <nav className="side-nav">
-          {NAV.filter(([k]) => k !== 'pagamentos' || me.distributionRole === 'master').map(([k, icon, label]) => <a key={k} href={`#/${k}`} className={page === k ? 'active' : undefined} aria-current={page === k ? 'page' : undefined}><Icon name={icon} />{label}</a>)}
+          {NAV.filter(([k]) => allowedPage(me, k)).map(([k, icon, label]) => <a key={k} href={`#/${k}`} className={page === k ? 'active' : undefined} aria-current={page === k ? 'page' : undefined}><Icon name={icon} />{label}</a>)}
         </nav>
         <div className="side-foot">
-          <button className="btn primary" type="button" onClick={activate}><Icon name="plus" />Ativar dispositivo</button>
+          {me.panelState !== 'disabled' && <button className="btn primary" type="button" onClick={activate}><Icon name="plus" />Ativar dispositivo</button>}
           <a className={`btn ghost side-settings ${page === 'conta' ? 'active' : ''}`} href="#/conta"><Icon name="settings" />Configurações</a>
         </div>
       </aside>
@@ -200,14 +214,17 @@ export default function Shell({ me, page, children, onLoggedOut, platforms = PLA
                 <div className="pop">
                   <div className="pop-head"><div><b>{name}</b><small>{me.email}</small></div></div>
                   <a className="pop-link" href="#/conta" onClick={() => setUserOpen(false)}><Icon name="settings" className="icon--sm" /><b>Configurações</b></a>
-                  <a className="pop-link" href="#/faturamento" onClick={() => setUserOpen(false)}><Icon name="wallet" className="icon--sm" /><b>Faturamento</b></a>
+                  {!me.panel && <a className="pop-link" href="#/faturamento" onClick={() => setUserOpen(false)}><Icon name="wallet" className="icon--sm" /><b>Faturamento</b></a>}
                   <div className="pop-sep" />
                   <button className="pop-link" type="button" onClick={async () => { try { await logout(); } catch {} onLoggedOut(); }}><Icon name="log-out" className="icon--sm" /><b>Sair</b></button>
                 </div>)}
             </div>
           </div>
         </header>
-        <main className="content">{children}</main>
+        <main className="content">
+          {me.panelState === 'grace' && <div className="callout" role="alert"><Icon name="info" /><span>Seu plano venceu. O painel e os seus clientes param em <b>{fmtDateTime(me.accessEndsAt)}</b> se não houver renovação.</span></div>}
+          {children}
+        </main>
       </div>
     </div>
   );
