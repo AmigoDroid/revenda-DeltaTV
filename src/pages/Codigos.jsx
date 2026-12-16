@@ -1,31 +1,42 @@
 import { Icon } from '../icons.jsx';
 import { api, errMsg, notifyChanged } from '../lib/api.js';
 import { fmtDay } from '../lib/format.js';
+import { loadServersAndCodes } from './Servidores.jsx';
 import { Badge, CopyButton, DataTable, Empty, LoadError, PageHead, RowActions, useLoad, useUi } from '../ui.jsx';
 
 /** Códigos de ativação da revenda (criar, ver, editar, revogar, excluir). */
 export default function Codigos() {
-  const d = useLoad(async () => ({ codes: (await api('/partner/codes')).data || [], providers: (await api('/partner/providers')).data || [] }));
+  const d = useLoad(loadServersAndCodes);
   const rows = d.data?.codes || [], providers = d.data?.providers || [];
+  const isLive = (c) => c.status !== 'revoked' && !c.revokedAt;
+  // Cada DNS tem um único código: só aparecem aqui os DNS que ainda não têm código vivo.
+  const freeProviders = providers.filter((p) => !rows.some((c) => c.providerId === p.id && isLive(c)));
   const { dialog, confirm, act, toast } = useUi();
   const done = () => notifyChanged();
 
   const fields = (c = {}) => [
-    ...(c.id ? [{ name: 'codeShown', label: 'Código', value: c.code, readOnly: true }] : [{ name: 'code', label: 'Código (opcional)', minLength: 4, maxLength: 12, value: c.code || '', placeholder: 'Vazio = gerar automático', hint: 'De 4 a 12 letras ou números. Vazio = o sistema gera 4 ou 6 números. Não pode repetir.' }]),
+    ...(c.id
+      ? [{ name: 'codeShown', label: 'Código', value: c.code, readOnly: true },
+         { name: 'dnsShown', label: 'DNS', value: c.provider?.name || '—', readOnly: true, hint: 'O DNS de um código não muda. Se ele cair, use "Trocar DNS" em Servidores (DNS): o código continua o mesmo.' }]
+      : [{ name: 'providerId', label: 'DNS deste código', type: 'select', required: true, value: '', options: [['', 'Escolha o DNS…'], ...freeProviders.map((p) => [p.id, p.name])], hint: 'Cada DNS tem um único código.' },
+         { name: 'code', label: 'Código (opcional)', minLength: 4, maxLength: 12, value: c.code || '', placeholder: 'Vazio = gerar automático', hint: 'De 4 a 12 letras ou números. Vazio = o sistema gera 4 ou 6 números. Não pode repetir.' }]),
     { name: 'label', label: 'Apelido', value: c.label, maxLength: 120, placeholder: 'Ex.: Clientes de Bacabal' },
-    { name: 'providerId', label: 'Servidor (DNS)', type: 'select', value: c.providerId || '', options: [['', 'Servidor padrão'], ...providers.map((p) => [p.id, p.name])] },
     { name: 'maxActivations', label: 'Limite de ativações (vazio = sem limite)', type: 'number', min: 1, step: 1, value: c.maxActivations ?? '' },
     { name: 'expiresAt', label: 'Validade do código', type: 'date', value: c.expiresAt?.slice(0, 10) },
-    { name: 'licenseMonths', label: 'Meses de licença por ativação', type: 'number', min: 1, max: 120, step: 1, value: c.licenseMonths ?? '', hint: 'Só vale para novas ativações.' },
+    d.data?.needsStock
+      ? { name: 'licenseMonths', label: 'Licença que cada ativação consome', type: 'select', required: true, value: c.licenseMonths ? String(c.licenseMonths) : '', hint: 'Só vale para novas ativações.',
+          options: [['', 'Escolha…'], ...(d.data.balances || []).map((b) => [String(b.months), `${b.months} ${b.months === 1 ? 'mês' : 'meses'} (${b.quantity} no estoque)`])] }
+      : { name: 'licenseMonths', label: 'Meses de licença por ativação', type: 'number', min: 1, max: 120, step: 1, value: c.licenseMonths ?? '', hint: 'Só vale para novas ativações.' },
   ];
   const toBody = (r, isNew) => ({
     ...(isNew && r.code?.trim() ? { code: r.code.trim().toUpperCase() } : {}),
-    label: r.label?.trim() || undefined, providerId: r.providerId || null,
+    label: r.label?.trim() || undefined, ...(isNew ? { providerId: r.providerId } : {}),
     maxActivations: r.maxActivations ? Number(r.maxActivations) : null,
     expiresAt: r.expiresAt ? new Date(`${r.expiresAt}T23:59:59`).toISOString() : null,
     licenseMonths: r.licenseMonths ? Number(r.licenseMonths) : null,
   });
   const create = async () => {
+    if (!freeProviders.length) { toast('Todos os seus DNS já têm código. Cadastre um novo DNS em Servidores (DNS): cada DNS tem o seu próprio código.', 'error'); return; }
     let vals = {};
     for (;;) {
       const r = await dialog({ title: 'Novo código', confirmLabel: 'Criar', fields: fields(vals) });
@@ -63,14 +74,14 @@ export default function Codigos() {
     <section className="page">
       <PageHead title="Códigos de ativação"><button className="btn primary" type="button" onClick={create}><Icon name="plus" />Novo código</button></PageHead>
       <LoadError error={d.error} onRetry={d.reload} />
-      <DataTable loading={d.loading} cols={6} head={<><th>Código</th><th>Servidor</th><th>Ativações</th><th>Validade</th><th>Status</th><th className="actions" /></>}
+      <DataTable loading={d.loading} cols={6} head={<><th>Código</th><th>DNS</th><th>Ativações</th><th>Validade</th><th>Status</th><th className="actions" /></>}
         empty={d.data && !rows.length && <Empty icon="ticket" title="Nenhum código criado" text="O cliente digita o código no app para ativar a TV na sua revenda." />}>
         {rows.map((c) => {
           const revoked = c.status === 'revoked' || !!c.revokedAt;
           return (
             <tr key={c.id}>
               <td><div className="cell-person"><b className="mono">{c.code}</b>{c.label && <small>{c.label}</small>}</div></td>
-              <td>{c.provider?.name || <span className="muted">Padrão</span>}</td>
+              <td>{c.provider?.name || <span className="muted">—</span>}</td>
               <td>{c.activationCount ?? 0}{c.maxActivations ? ` / ${c.maxActivations}` : ''}</td>
               <td>{c.expiresAt ? fmtDay(c.expiresAt) : <span className="muted">Sem validade</span>}</td>
               <td><Badge status={revoked ? 'blocked' : 'active'} label={revoked ? 'Revogado' : 'Ativo'} /></td>

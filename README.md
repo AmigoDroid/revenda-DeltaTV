@@ -39,3 +39,6 @@ Rotas novas ausentes não quebram o painel: ele cai para as rotas antigas (Paine
   - **Minhas revendas**: aba **Convites** (criar link, listar, revogar) e, na aba Revendas, aprovar, recusar, suspender, reativar e renovar.
   - Clientes já tinha CRUD completo. Tutoriais, Links úteis e Faturamento continuam só de leitura (conteúdo do admin).
 - **Responsivo**: no celular (até 820px) as tabelas viram cartões com o rótulo de cada campo; formulários com fonte de 16px (sem zoom no iPhone), janelas e gaveta em tela cheia com respeito à área segura, barra de lote fixa, abas rolando na horizontal, alvos de toque maiores e ajustes para telas de 320px, tablets e telas largas.
+
+## v3.6 — um DNS por código, sem failover
+No painel da revenda cada DNS tem o seu próprio código e cada código tem um único DNS (sem prioridade, pool ou failover). Se o DNS cair, use **Trocar DNS** em Servidores (DNS): o endereço muda, o código continua o mesmo e os clientes passam a receber o novo. O backend (portal) impõe a regra: código exige DNS, um DNS não pode ter dois códigos vivos e o DNS de um código não muda (troca-se o endereço do DNS).
