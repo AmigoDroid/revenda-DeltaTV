@@ -420,8 +420,9 @@ label.check input { width: 18px; height: 18px; flex: none; }
   .table--stack td::before { content: attr(data-label); flex: none; max-width: 42%; font-size: 12px; font-weight: 700; text-align: left; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); }
   .table--stack td > * { min-width: 0; text-align: right; }
   .table--stack td .cell-person, .table--stack td .cell-stack { justify-items: end; }
-  .table--stack td.sel { justify-content: flex-start; }
-  .table--stack td.sel::before { content: 'Selecionar'; }
+  .table--stack td.sel { width: auto; justify-content: space-between; padding-right: 0; }
+  .table--stack td.sel::before { content: 'Selecionar'; max-width: none; }
+  .table--stack td.sel input { flex: none; width: 22px; height: 22px; margin: 0; }
   .table--stack td.actions { display: block; padding-top: 12px; white-space: normal; }
   .table--stack td.actions::before { display: none; }
   .table--stack td.actions .row-actions, .table--stack td.actions > .row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
@@ -474,3 +475,24 @@ label.check input { width: 18px; height: 18px; flex: none; }
 
 /* Telas baixas (celular deitado): menu e janelas rolam em vez de cortar */
 @media (max-height: 520px) { .modal { max-height: calc(100dvh - 16px); overflow-y: auto; } .side { padding-top: 10px; } .side-brand { margin-bottom: 12px; } }
+
+/* ============ v3.5 — correção do celular: nada pode alargar a página ============ */
+.page { width: 100%; }
+body { overflow-x: clip; }
+.topbar > * { min-width: 0; }
+.top-search { flex: 1 1 0; min-width: 0; }
+.top-search .control { min-width: 0; width: 100%; }
+.control input { min-width: 0; width: 100%; }
+.top-actions { flex: none; }
+@media (max-width: 520px) {
+  .topbar { gap: 8px; padding: 0 12px; }
+  .top-actions { gap: 4px; }
+  .top-search .control { padding-left: 10px; padding-right: 8px; }
+  .top-search kbd, .top-search .kbd { display: none; }
+}
+.badge { max-width: 100%; }
+.list-item > * { min-width: 0; }
+@media (max-width: 520px) {
+  .badge { white-space: normal; line-height: 1.25; }
+  .list-item { flex-wrap: wrap; }
+}

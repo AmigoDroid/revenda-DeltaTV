@@ -1,8 +1,9 @@
 import { Icon } from '../icons.jsx';
-import { api } from '../lib/api.js';
-import { notifyChanged } from '../lib/api.js';
-import { Badge, DataTable, Empty, LoadError, PageHead, RowActions, useLoad, useUi } from '../ui.jsx';
+import { api, errMsg, notifyChanged } from '../lib/api.js';
+import { Badge, CopyButton, DataTable, Empty, LoadError, PageHead, RowActions, useLoad, useUi } from '../ui.jsx';
 
+const codeField = (v = '') => ({ name: 'code', label: 'Código de ativação (opcional)', value: v, minLength: 4, maxLength: 12, placeholder: 'Deixe vazio para gerar automático',
+  hint: 'De 4 a 12 letras ou números, sem espaços. Vazio = o sistema gera 4 ou 6 números. Não pode repetir, nem de códigos já excluídos.' });
 const fields = (p = {}) => [
   { name: 'name', label: 'Nome', value: p.name, required: true, minLength: 2, maxLength: 120, placeholder: 'Ex.: Servidor principal' },
   { name: 'baseUrl', label: 'Endereço (DNS)', type: 'url', value: p.baseUrl, required: true, minLength: 8, maxLength: 500, placeholder: 'http://servidor.exemplo.com:8080', inputMode: 'url' },
@@ -15,12 +16,33 @@ const toBody = (r) => ({ name: r.name.trim(), baseUrl: r.baseUrl.trim(), priorit
 export default function Servidores() {
   const d = useLoad(() => api('/partner/providers'));
   const rows = d.data?.data || [];
-  const { dialog, act } = useUi();
+  const { dialog, act, toast } = useUi();
   const done = () => { notifyChanged(); };
 
+  // Verifica o código digitado antes de salvar: formato e se já existe (unicidade global).
+  const checkCode = async (code) => {
+    if (!code) return null;
+    try { const c = await api('/partner/codes/check', { query: { code } }); return c.valid && c.available ? null : c.message; }
+    catch (ex) { return errMsg(ex); }
+  };
   const create = async () => {
-    const r = await dialog({ title: 'Novo servidor', confirmLabel: 'Cadastrar', fields: fields() });
-    if (r && await act(() => api('/partner/providers', { method: 'POST', body: toBody(r) }), 'Servidor cadastrado.')) done();
+    let vals = {};
+    for (;;) {
+      const r = await dialog({ title: 'Novo servidor', confirmLabel: 'Cadastrar', fields: [...fields(vals), codeField(vals.code)] });
+      if (!r) return;
+      const code = (r.code || '').trim().toUpperCase();
+      const problem = await checkCode(code);
+      if (problem) { toast(problem, 'error'); vals = { ...r, priority: r.priority }; continue; }
+      const p = await act(() => api('/partner/providers', { method: 'POST', body: toBody(r) }));
+      if (!p || p === true) return;
+      // Cria o código já apontando para este servidor (vazio = gerado pelo sistema).
+      const k = await act(() => api('/partner/codes', { method: 'POST', body: { providerId: p.id, ...(code ? { code } : {}) } }));
+      done();
+      if (k && k !== true) await dialog({ title: 'Servidor cadastrado', hideCancel: true, confirmLabel: 'Fechar',
+        body: <><p className="modal-text">O código de ativação deste servidor é:</p><p className="mono link-box">{k.code}</p><CopyButton text={k.code} label="Copiar código" done="Código copiado." small={false} /></> });
+      else toast('Servidor cadastrado, mas o código não foi criado. Crie em "Códigos".', 'error');
+      return;
+    }
   };
   const edit = async (p) => {
     const r = await dialog({ title: 'Editar servidor', confirmLabel: 'Salvar', fields: fields(p) });

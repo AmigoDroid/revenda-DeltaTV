@@ -1,5 +1,5 @@
 import { Icon } from '../icons.jsx';
-import { api, notifyChanged } from '../lib/api.js';
+import { api, errMsg, notifyChanged } from '../lib/api.js';
 import { fmtDay } from '../lib/format.js';
 import { Badge, CopyButton, DataTable, Empty, LoadError, PageHead, RowActions, useLoad, useUi } from '../ui.jsx';
 
@@ -7,11 +7,11 @@ import { Badge, CopyButton, DataTable, Empty, LoadError, PageHead, RowActions, u
 export default function Codigos() {
   const d = useLoad(async () => ({ codes: (await api('/partner/codes')).data || [], providers: (await api('/partner/providers')).data || [] }));
   const rows = d.data?.codes || [], providers = d.data?.providers || [];
-  const { dialog, confirm, act } = useUi();
+  const { dialog, confirm, act, toast } = useUi();
   const done = () => notifyChanged();
 
   const fields = (c = {}) => [
-    ...(c.id ? [{ name: 'codeShown', label: 'Código', value: c.code, readOnly: true }] : [{ name: 'code', label: 'Código (deixe vazio para gerar)', minLength: 4, maxLength: 12, value: '' }]),
+    ...(c.id ? [{ name: 'codeShown', label: 'Código', value: c.code, readOnly: true }] : [{ name: 'code', label: 'Código (opcional)', minLength: 4, maxLength: 12, value: c.code || '', placeholder: 'Vazio = gerar automático', hint: 'De 4 a 12 letras ou números. Vazio = o sistema gera 4 ou 6 números. Não pode repetir.' }]),
     { name: 'label', label: 'Apelido', value: c.label, maxLength: 120, placeholder: 'Ex.: Clientes de Bacabal' },
     { name: 'providerId', label: 'Servidor (DNS)', type: 'select', value: c.providerId || '', options: [['', 'Servidor padrão'], ...providers.map((p) => [p.id, p.name])] },
     { name: 'maxActivations', label: 'Limite de ativações (vazio = sem limite)', type: 'number', min: 1, step: 1, value: c.maxActivations ?? '' },
@@ -26,8 +26,19 @@ export default function Codigos() {
     licenseMonths: r.licenseMonths ? Number(r.licenseMonths) : null,
   });
   const create = async () => {
-    const r = await dialog({ title: 'Novo código', confirmLabel: 'Criar', fields: fields() });
-    if (r && await act(() => api('/partner/codes', { method: 'POST', body: toBody(r, true) }), 'Código criado.')) done();
+    let vals = {};
+    for (;;) {
+      const r = await dialog({ title: 'Novo código', confirmLabel: 'Criar', fields: fields(vals) });
+      if (!r) return;
+      const code = (r.code || '').trim().toUpperCase();
+      if (code) {
+        let msg = null;
+        try { const c = await api('/partner/codes/check', { query: { code } }); if (!c.valid || !c.available) msg = c.message; } catch (ex) { msg = errMsg(ex); }
+        if (msg) { toast(msg, 'error'); vals = r; continue; }
+      }
+      if (await act(() => api('/partner/codes', { method: 'POST', body: toBody(r, true) }), 'Código criado.')) done();
+      return;
+    }
   };
   const edit = async (c) => {
     const r = await dialog({ title: 'Editar código', confirmLabel: 'Salvar', fields: fields(c) });
