@@ -35,6 +35,9 @@ const db = {
     { id: 'r2', name: 'Carlos Master', email: 'carlos@exemplo.com', distribution_role: 'master', children_count: 4, effectiveStatus: 'active', ends_at: day(5) },
   ],
   orders: {},
+  providers: [{ id: 'p1', name: 'Servidor principal', baseUrl: 'http://srv1.exemplo.com', priority: 1, status: 'active', deliveryMode: 'redirect' }],
+  codes: [{ id: 'k1', code: 'DELTA01', label: 'Clientes de Bacabal', maxActivations: 50, activationCount: 3, expiresAt: null, providerId: 'p1', provider: { id: 'p1', name: 'Servidor principal' }, licenseMonths: 1, status: 'active' }],
+  invites: [{ id: 'i1', createdAt: stamp(60 * 24 * 3), expiresAt: day(10), maxUses: 5, uses: 1, revokedAt: null }],
 };
 
 const lic = (d) => {
@@ -140,19 +143,39 @@ const routes = [
     need(c.code && c.username && c.password, 422, 'Código, usuário e senha são obrigatórios.');
     return { mode: 'partner', confirmedAt: new Date().toISOString() };
   }],
-  ['POST', /^\/partner\/network\/children\/([^/]+)\/renew$/, (m, { body }) => {
-    const c = db.network.find((x) => x.id === m[1]); need(c, 403, 'Só é possível renovar uma revenda diretamente vinculada a você.');
-    need(db.credits.balance >= body.months, 409, 'Saldo de créditos insuficiente.');
-    db.credits.balance -= body.months;
-    const base = new Date(Math.max(Date.parse(c.ends_at), Date.parse(day(0)))); base.setMonth(base.getMonth() + body.months); c.ends_at = base.toISOString().slice(0, 10);
-    db.credits.ledger.unshift({ id: `c${Date.now()}`, at: stamp(0), kind: 'panel_renewal', delta: -body.months, balanceAfter: db.credits.balance, note: `Renovação do painel de ${c.name}` });
-    return { childId: c.id, months: body.months, endsAt: c.ends_at, creditBalance: db.credits.balance };
-  }],
-  ['GET', /^\/partner\/network$/, (_m, { query: q = {} }) => ({ children: db.network.filter((c) => !q.q || has(c.name, q.q) || has(c.email, q.q)), childrenTotal: db.network.length, childrenPageSize: 50 })],
-  ['GET', /^\/partner\/providers$/, () => ({ data: [{ id: 'p1', name: 'Servidor principal', baseUrl: 'http://srv1.exemplo.com', priority: 1, status: 'active' }, { id: 'p2', name: 'Servidor reserva', baseUrl: 'http://srv2.exemplo.com', priority: 2, status: 'disabled' }] })],
   ['GET', /^\/partner\/help$/, () => ({ data: [{ id: 'h1', title: 'Como ativar uma TV', summary: 'Passo a passo com o MAC do aparelho.' }, { id: 'h2', title: 'Como renovar um cliente', summary: 'Use +1 mês na lista de clientes.' }, { id: 'h3', title: 'Instalar o app no Fire TV Stick', summary: 'Downloader e link direto.' }] })],
   ['GET', /^\/partner\/invoices$/, () => ({ data: [{ id: 'i1', competence: '2026-11', dueDate: '2026-12-10', amountCents: 9900, paidCents: 0, status: 'open' }, { id: 'i2', competence: '2026-10', dueDate: '2026-11-10', amountCents: 9900, paidCents: 9900, status: 'paid' }], meta: { page: 1, totalPages: 1 } })],
   ['POST', /^\/auth\/change-password$/, (_m, { body }) => { need(body.currentPassword, 400, 'Informe a senha atual.'); return { ok: true }; }],
+  // ----- Servidores (DNS) -----
+  ['GET', /^\/partner\/providers$/, () => ({ data: db.providers })],
+  ['POST', /^\/partner\/providers$/, (_m, { body }) => { need(/^https?:\/\//i.test(body.baseUrl || ''), 422, 'Endereço inválido. Comece com http:// ou https://'); const p = { id: `p${Date.now()}`, deliveryMode: 'redirect', ...body }; db.providers.push(p); return p; }],
+  ['PATCH', /^\/partner\/providers\/([^/]+)$/, (m, { body }) => { const p = db.providers.find((x) => x.id === m[1]); need(p, 404, 'Servidor não encontrado.'); Object.assign(p, body); return p; }],
+  ['GET', /^\/partner\/providers\/([^/]+)\/deletion-preview$/, (m) => { const p = db.providers.find((x) => x.id === m[1]); need(p, 404, 'Servidor não encontrado.'); const codes = db.codes.filter((c) => c.providerId === p.id).length; return { id: p.id, name: p.name, liveActivations: codes ? 3 : 0, codes, pools: 0, alternatives: db.providers.filter((x) => x.id !== p.id && x.status === 'active').map(({ id, name }) => ({ id, name })), replacementRecommended: codes > 0, warning: codes ? 'Há TVs em uso. Se não escolher outro servidor, elas podem perder acesso ao conteúdo.' : null }; }],
+  ['DELETE', /^\/partner\/providers\/([^/]+)$/, (m, { body }) => { const p = db.providers.find((x) => x.id === m[1]); need(p, 404, 'Servidor não encontrado.'); need(body?.confirmation === p.name, 422, 'A confirmação não confere com o nome do servidor.'); db.codes.forEach((c) => { if (c.providerId === p.id) { c.providerId = body.replacementProviderId || null; c.provider = db.providers.find((x) => x.id === c.providerId) || null; } }); db.providers = db.providers.filter((x) => x.id !== p.id); return { ok: true }; }],
+  // ----- Códigos de ativação -----
+  ['GET', /^\/partner\/codes$/, () => ({ data: db.codes })],
+  ['POST', /^\/partner\/codes$/, (_m, { body }) => { const code = (body.code || Math.random().toString(36).slice(2, 8)).toUpperCase(); need(!db.codes.some((c) => c.code === code), 409, 'Este código já existe.'); const c = { id: `k${Date.now()}`, activationCount: 0, status: 'active', ...body, code, provider: db.providers.find((x) => x.id === body.providerId) || null }; db.codes.unshift(c); return c; }],
+  ['PATCH', /^\/partner\/codes\/([^/]+)$/, (m, { body }) => { const c = db.codes.find((x) => x.id === m[1]); need(c, 404, 'Código não encontrado.'); Object.assign(c, body); c.provider = db.providers.find((x) => x.id === c.providerId) || null; return c; }],
+  ['POST', /^\/partner\/codes\/([^/]+)\/revoke$/, (m) => { const c = db.codes.find((x) => x.id === m[1]); need(c, 404, 'Código não encontrado.'); c.status = 'revoked'; return {}; }],
+  ['GET', /^\/partner\/codes\/([^/]+)\/deletion-preview$/, (m) => { const c = db.codes.find((x) => x.id === m[1]); need(c, 404, 'Código não encontrado.'); return { id: c.id, liveActivations: c.activationCount || 0 }; }],
+  ['DELETE', /^\/partner\/codes\/([^/]+)$/, (m, { body }) => { const c = db.codes.find((x) => x.id === m[1]); need(c, 404, 'Código não encontrado.'); need(body?.confirmation === c.code, 422, 'A confirmação não confere com o código.'); db.codes = db.codes.filter((x) => x.id !== c.id); return { ok: true }; }],
+  // ----- Rede de revendas -----
+  ['GET', /^\/partner\/network$/, () => ({ children: db.network, childrenTotal: db.network.length, childrenPageSize: 50 })],
+  ['GET', /^\/partner\/network\/invites$/, () => ({ data: db.invites })],
+  ['POST', /^\/partner\/network\/invites$/, (_m, { body }) => { const i = { id: `i${Date.now()}`, createdAt: stamp(0), expiresAt: body.daysValid ? day(body.daysValid) : null, maxUses: body.maxUses, uses: 0, revokedAt: null }; db.invites.unshift(i); return { id: i.id, url: `https://revenda.deltatv.com.br/#/convite?token=demo-${i.id}`, expiresAt: i.expiresAt, maxUses: i.maxUses }; }],
+  ['POST', /^\/partner\/network\/invites\/([^/]+)\/revoke$/, (m) => { const i = db.invites.find((x) => x.id === m[1]); need(i, 404, 'Convite não encontrado.'); i.revokedAt = stamp(0); return {}; }],
+  ['POST', /^\/partner\/network\/children\/([^/]+)\/(approve|suspend|reject|renew)$/, (m, { body }) => {
+    const c = db.network.find((x) => x.id === m[1]); need(c, 404, 'Revenda não encontrada.');
+    if (m[2] === 'approve') c.effectiveStatus = 'active'; else if (m[2] === 'suspend') c.effectiveStatus = 'suspended';
+    else if (m[2] === 'reject') db.network = db.network.filter((x) => x.id !== c.id);
+    else { need(db.credits.balance >= body.months, 402, 'Créditos insuficientes.'); db.credits.balance -= body.months; c.ends_at = day(60 * body.months); }
+    return { ok: true };
+  }],
+  // ----- Dispositivos: excluir, lote e listas -----
+  ['DELETE', /^\/partner\/devices\/([^/]+)$/, (m, { body }) => { const d = db.devices.find((x) => x.id === m[1]); need(d, 404, 'Dispositivo não encontrado.'); need(String(body?.confirmMac || '').toUpperCase() === d.mac, 422, 'Confirme exatamente o MAC do aparelho.'); db.devices = db.devices.filter((x) => x.id !== d.id); return { ok: true }; }],
+  ['POST', /^\/partner\/devices\/bulk-(delete|revoke)$/, (m, { body }) => { need(m[1] !== 'delete' || body.confirmation === 'EXCLUIR', 422, 'Digite EXCLUIR para confirmar o lote.'); if (m[1] === 'delete') db.devices = db.devices.filter((d) => !body.ids.includes(d.id)); else db.devices.forEach((d) => { if (body.ids.includes(d.id)) d.status = 'revoked'; }); return { ok: true }; }],
+  ['GET', /^\/partner\/devices\/([^/]+)\/lists$/, (m) => { const d = db.devices.find((x) => x.id === m[1]); need(d, 404, 'Dispositivo não encontrado.'); return { deviceId: d.id, mac: d.mac, activations: [{ activationId: `${d.id}-l1`, name: 'Lista principal', host: 'srv1.exemplo.com' }] }; }],
+  ['POST', /^\/partner\/devices\/([^/]+)\/remove-list$/, () => ({ removed: true })],
 ];
 
 // ---------- Sessão ----------

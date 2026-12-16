@@ -10,10 +10,13 @@ import Conta from './pages/Conta.jsx';
 import Comprar from './pages/Comprar.jsx';
 import Links from './pages/Links.jsx';
 import ActivateForm from './pages/ActivateForm.jsx';
-import { Dns, Faturamento, Revendedores, Tutoriais } from './pages/Outras.jsx';
+import { Faturamento, Tutoriais } from './pages/Outras.jsx';
+import Servidores from './pages/Servidores.jsx';
+import Codigos from './pages/Codigos.jsx';
+import Revendas from './pages/Revendas.jsx';
 import { useUi } from './ui.jsx';
 
-const KNOWN = ['painel', 'dispositivos', 'clientes', 'revendedores', 'dns', 'comprar', 'links', 'tutoriais', 'faturamento', 'conta'];
+const KNOWN = ['painel', 'dispositivos', 'clientes', 'revendedores', 'dns', 'codigos', 'comprar', 'links', 'tutoriais', 'faturamento', 'conta'];
 const OLD = { creditos: 'comprar', planos: 'comprar', relatorios: 'painel' }; // endereços da versão anterior
 const readPage = () => { const p = location.hash.replace(/^#\/?/, '').split('?')[0] || 'painel'; return OLD[p] || p; };
 
@@ -44,7 +47,7 @@ export default function App() {
   const activate = () => openDrawer({ kicker: 'Ativar dispositivo', title: 'Subir lista na TV', meta: 'Informe o MAC que aparece na TV e envie uma lista M3U ou use o código de parceiro.', body: ({ close }) => <ActivateForm close={close} /> });
   const screens = {
     painel: () => <Painel me={me} onActivate={activate} platforms={platforms} />,
-    dispositivos: () => <Dispositivos />, clientes: () => <Clientes />, revendedores: () => <Revendedores />, dns: () => <Dns />,
+    dispositivos: () => <Dispositivos />, clientes: () => <Clientes />, revendedores: () => <Revendas />, dns: () => <Servidores />, codigos: () => <Codigos />,
     comprar: () => <Comprar />, links: () => <Links platforms={platforms} />, tutoriais: () => <Tutoriais />,
     faturamento: () => <Faturamento />, conta: () => <Conta me={me} />,
   };

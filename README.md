@@ -30,3 +30,12 @@ Rotas novas ausentes não quebram o painel: ele cai para as rotas antigas (Paine
 - `src/Shell.jsx` — menu, topo, sino, busca, status, download.  `src/App.jsx` — sessão e rotas (`#/painel`, `#/comprar`...).
 - `src/ui.jsx` — avisos, janelas, gaveta, selos, tabela paginada, `Stat`, `Tabs`, `CopyButton`.
 - `src/pages/` — uma tela por arquivo.  `src/lib/api-client.js` — login e refresh de token (inalterado).
+
+## v3.3 — CRUD completo e responsivo
+- **CRUD que faltava** (todas as rotas já existiam no backend, nada novo a implementar lá):
+  - **Dispositivos**: Detalhes (gaveta com as listas da TV e remoção de lista), **Excluir** (digitar o MAC + motivo) e seleção em lote (desvincular / excluir com `EXCLUIR`).
+  - **Servidores (DNS)**: criar, editar, ativar/desativar e excluir (com prévia de uso e servidor substituto).
+  - **Códigos** (tela nova): criar, editar, copiar, revogar e excluir códigos de ativação.
+  - **Minhas revendas**: aba **Convites** (criar link, listar, revogar) e, na aba Revendas, aprovar, recusar, suspender, reativar e renovar.
+  - Clientes já tinha CRUD completo. Tutoriais, Links úteis e Faturamento continuam só de leitura (conteúdo do admin).
+- **Responsivo**: no celular (até 820px) as tabelas viram cartões com o rótulo de cada campo; formulários com fonte de 16px (sem zoom no iPhone), janelas e gaveta em tela cheia com respeito à área segura, barra de lote fixa, abas rolando na horizontal, alvos de toque maiores e ajustes para telas de 320px, tablets e telas largas.

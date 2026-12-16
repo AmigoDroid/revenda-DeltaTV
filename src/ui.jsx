@@ -74,11 +74,20 @@ function DialogHost({ req, onDone }) {
       <form method="dialog" className="modal-card">
         <div className="modal-head"><h2>{title}</h2></div>
         <div className="modal-body">
-          {body && <p>{body}</p>}
+          {body && (typeof body === 'string' ? <p className="modal-text">{body}</p> : body)}
           {fields.map((f) => (
-            <label key={f.name}><span>{f.label}</span>
-              <span className="control"><input name={f.name} type={f.type || 'text'} defaultValue={f.value ?? ''} required={f.required} readOnly={f.readOnly} minLength={f.minLength} maxLength={f.maxLength} step={f.step} min={f.min} placeholder={f.placeholder} /></span>
-            </label>
+            f.type === 'checkbox'
+              ? <label key={f.name} className="check"><input name={f.name} type="checkbox" defaultChecked={!!f.value} /><span>{f.label}</span></label>
+              : <label key={f.name}><span>{f.label}</span>
+                <span className="control">
+                  {f.type === 'select'
+                    ? <select name={f.name} defaultValue={f.value ?? ''} required={f.required}>{(f.options || []).map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
+                    : f.type === 'textarea'
+                      ? <textarea name={f.name} rows={3} defaultValue={f.value ?? ''} required={f.required} minLength={f.minLength} maxLength={f.maxLength} placeholder={f.placeholder} />
+                      : <input name={f.name} type={f.type || 'text'} defaultValue={f.value ?? ''} required={f.required} readOnly={f.readOnly} minLength={f.minLength} maxLength={f.maxLength} step={f.step} min={f.min} max={f.max} placeholder={f.placeholder} inputMode={f.inputMode} autoComplete="off" autoCapitalize={f.type === 'url' || f.type === 'email' ? 'none' : undefined} />}
+                </span>
+                {f.hint && <small className="field-hint">{f.hint}</small>}
+              </label>
           ))}
         </div>
         <div className="modal-foot">
@@ -155,6 +164,34 @@ export function Pager({ meta, onPage }) {
   );
 }
 
+// ---------- Tabela responsiva ----------
+/** Copia o texto de cada <th> para o atributo data-label das células. No celular a CSS troca a tabela por cartões e usa esse rótulo. */
+export function useStackLabels(ref) {
+  useEffect(() => {
+    const t = ref.current; if (!t) return;
+    const apply = () => {
+      const labels = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+      t.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((td, i) => { if (labels[i] && td.dataset.label !== labels[i]) td.dataset.label = labels[i]; }));
+    };
+    apply();
+    const mo = new MutationObserver(apply); mo.observe(t.querySelector('tbody') || t, { childList: true, subtree: true });
+    return () => mo.disconnect();
+  });
+}
+export function DataTable({ head, children, loading, cols = 6, empty, className = '' }) {
+  const ref = useRef(null);
+  useStackLabels(ref);
+  return (
+    <div className={`table-wrap ${className}`}>
+      <table className="table table--stack" ref={ref}>
+        <thead><tr>{head}</tr></thead>
+        <tbody>{loading ? <Skeleton rows={5} cols={cols} /> : children}</tbody>
+      </table>
+      {empty}
+    </div>
+  );
+}
+
 // ---------- Listas paginadas ----------
 const useDebounced = (v, ms = 300) => { const [d, setD] = useState(v); useEffect(() => { const t = setTimeout(() => setD(v), ms); return () => clearTimeout(t); }, [v, ms]); return d; };
 
@@ -192,16 +229,13 @@ export function ListPage({ title, headExtra, placeholder, list, filters, columns
         <b className="filters-total" aria-live="polite">{list.meta?.total != null ? `${list.meta.total} no total` : ''}</b>
       </div>
       {list.error && <div className="callout callout--danger" role="alert"><Icon name="circle-alert" /><span>{list.error}</span><button className="btn small" type="button" onClick={list.reload}>Tentar de novo</button></div>}
-      <div className="table-wrap">
-        <table className="table">
-          <thead><tr>{columns}</tr></thead>
-          <tbody>{list.loading && !list.rows.length ? <Skeleton cols={7} /> : list.rows.map(renderRow)}</tbody>
-        </table>
-        {!list.loading && !list.error && !list.rows.length && (
+      <DataTable head={columns} loading={list.loading && !list.rows.length} cols={7}
+        empty={!list.loading && !list.error && !list.rows.length && (
           <div className="empty"><span className="empty-icon"><Icon name="search-x" className="icon--xl" /></span>
             <b>{filtered ? 'Nada corresponde aos filtros' : emptyTitle}</b><p>{filtered ? 'Tente outra busca ou limpe os filtros.' : emptyText}</p></div>
-        )}
-      </div>
+        )}>
+        {list.rows.map(renderRow)}
+      </DataTable>
       <Pager meta={list.meta} onPage={list.setPage} />
     </section>
   );

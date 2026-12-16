@@ -39,3 +39,9 @@ Crédito serve só para criar/renovar revendas (1 crédito = 1 revenda por 1 mê
 
 ## Fora desta versão (precisam de backend)
 Transferir licença entre revendas, convites e preços da rede, listas/DNS por TV, Player Web, relatórios.
+
+## v3.3 — rotas usadas pelas telas novas (todas **[já existia]** no backend)
+- Dispositivos: `DELETE /partner/devices/:id` `{confirmMac, reason}` · `POST /partner/devices/bulk-(delete|revoke)` `{ids, reason, confirmation?}` · `GET /partner/devices/:id/lists` · `POST /partner/devices/:id/remove-list`
+- Servidores: `POST /partner/providers` · `PATCH /partner/providers/:id` · `GET /partner/providers/:id/deletion-preview` · `DELETE /partner/providers/:id` `{confirmation, reason?, replacementProviderId?, force?}`
+- Códigos: `GET|POST /partner/codes` · `PATCH|DELETE /partner/codes/:id` · `POST /partner/codes/:id/revoke` · `GET /partner/codes/:id/deletion-preview`
+- Rede: `GET|POST /partner/network/invites` · `POST /partner/network/invites/:id/revoke` · `POST /partner/network/children/:id/(approve|suspend|reject|renew)`

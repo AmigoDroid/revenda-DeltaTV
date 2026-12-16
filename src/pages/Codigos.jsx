@@ -1,79 +1,74 @@
 import { Icon } from '../icons.jsx';
-import { api } from '../lib/api.js';
-import { fmtDate, monthsLabel } from '../lib/format.js';
-import { Badge, CopyButton, Empty, LoadError, PageHead, RowActions, useLoad, useUi } from '../ui.jsx';
-import { TableCard } from './Outras.jsx';
+import { api, notifyChanged } from '../lib/api.js';
+import { fmtDay } from '../lib/format.js';
+import { Badge, CopyButton, DataTable, Empty, LoadError, PageHead, RowActions, useLoad, useUi } from '../ui.jsx';
 
-/** Códigos de ativação: o cliente digita na TV. Criar, editar, desativar e excluir. */
-export default function Codigos({ me }) {
-  const d = useLoad(async () => {
-    const [codes, providers, stock] = await Promise.all([api('/partner/codes'),
-      api('/partner/providers').catch(() => ({ data: [] })), api('/partner/stock', { query: { pageSize: 1 } }).catch(() => ({ balances: [] }))]);
-    return { codes: codes.data || [], providers: providers.data || [], stock: stock.balances || [] };
+/** Códigos de ativação da revenda (criar, ver, editar, revogar, excluir). */
+export default function Codigos() {
+  const d = useLoad(async () => ({ codes: (await api('/partner/codes')).data || [], providers: (await api('/partner/providers')).data || [] }));
+  const rows = d.data?.codes || [], providers = d.data?.providers || [];
+  const { dialog, confirm, act } = useUi();
+  const done = () => notifyChanged();
+
+  const fields = (c = {}) => [
+    ...(c.id ? [{ name: 'codeShown', label: 'Código', value: c.code, readOnly: true }] : [{ name: 'code', label: 'Código (deixe vazio para gerar)', minLength: 4, maxLength: 12, value: '' }]),
+    { name: 'label', label: 'Apelido', value: c.label, maxLength: 120, placeholder: 'Ex.: Clientes de Bacabal' },
+    { name: 'providerId', label: 'Servidor (DNS)', type: 'select', value: c.providerId || '', options: [['', 'Servidor padrão'], ...providers.map((p) => [p.id, p.name])] },
+    { name: 'maxActivations', label: 'Limite de ativações (vazio = sem limite)', type: 'number', min: 1, step: 1, value: c.maxActivations ?? '' },
+    { name: 'expiresAt', label: 'Validade do código', type: 'date', value: c.expiresAt?.slice(0, 10) },
+    { name: 'licenseMonths', label: 'Meses de licença por ativação', type: 'number', min: 1, max: 120, step: 1, value: c.licenseMonths ?? '', hint: 'Só vale para novas ativações.' },
+  ];
+  const toBody = (r, isNew) => ({
+    ...(isNew && r.code?.trim() ? { code: r.code.trim().toUpperCase() } : {}),
+    label: r.label?.trim() || undefined, providerId: r.providerId || null,
+    maxActivations: r.maxActivations ? Number(r.maxActivations) : null,
+    expiresAt: r.expiresAt ? new Date(`${r.expiresAt}T23:59:59`).toISOString() : null,
+    licenseMonths: r.licenseMonths ? Number(r.licenseMonths) : null,
   });
-  const { dialog, confirm, act, toast } = useUi();
-  const rows = d.data?.codes || [];
-  const done = (msg) => { toast(msg); d.reload(); };
-
-  const form = async (c) => {
-    const months = [...new Set([...(d.data?.stock || []).filter((b) => b.quantity > 0).map((b) => b.months), ...(c?.licenseMonths ? [c.licenseMonths] : [])])].sort((a, b) => a - b);
-    const needsMonths = me.kind === 'reseller';
-    if (needsMonths && !months.length) return toast('Você precisa ter licenças em estoque para criar um código.', 'error');
-    const servers = (d.data?.providers || []).filter((p) => p.status === 'active' || p.id === c?.providerId);
-    if (await dialog({ title: c ? `Editar código ${c.code}` : 'Novo código', confirmLabel: 'Salvar', fields: [
-      ...(c ? [] : [{ name: 'code', label: 'Código (deixe vazio para gerar)', minLength: 4, maxLength: 12 }]),
-      { name: 'label', label: 'Identificação', value: c?.label, maxLength: 120 },
-      { name: 'providerId', label: 'Servidor', type: 'select', value: c?.providerId || '', options: [['', 'Automático'], ...servers.map((p) => [p.id, p.name])] },
-      ...(months.length ? [{ name: 'licenseMonths', label: 'Licença consumida por ativação', type: 'select', value: c?.licenseMonths ?? months[0],
-        options: [...(needsMonths ? [] : [['', 'Nenhuma']]), ...months.map((m) => [m, monthsLabel(m)])] }] : []),
-      { name: 'maxActivations', label: 'Limite de ativações (vazio = sem limite)', type: 'number', min: 1, value: c?.maxActivations ?? '' },
-      { name: 'expiresAt', label: 'Válido até (vazio = sem prazo)', type: 'date', value: c?.expiresAt?.slice(0, 10) },
-    ], onSubmit: (v) => {
-      const body = { label: v.label.trim(), providerId: v.providerId || null, maxActivations: v.maxActivations ? Number(v.maxActivations) : null,
-        // fim do dia no fuso do navegador; sem mudança na data, mantém o instante já salvo
-        expiresAt: !v.expiresAt ? null : v.expiresAt === c?.expiresAt?.slice(0, 10) ? c.expiresAt : new Date(`${v.expiresAt}T23:59:59`).toISOString() };
-      if (v.licenseMonths !== undefined) body.licenseMonths = v.licenseMonths ? Number(v.licenseMonths) : null;
-      if (!c && v.code?.trim()) body.code = v.code.trim();
-      // "Automático" num código novo: omitir deixa o servidor escolher.
-      if (!c && !v.providerId) delete body.providerId;
-      return api(c ? `/partner/codes/${c.id}` : '/partner/codes', { method: c ? 'PATCH' : 'POST', body });
-    } })) done('Código salvo.');
+  const create = async () => {
+    const r = await dialog({ title: 'Novo código', confirmLabel: 'Criar', fields: fields() });
+    if (r && await act(() => api('/partner/codes', { method: 'POST', body: toBody(r, true) }), 'Código criado.')) done();
+  };
+  const edit = async (c) => {
+    const r = await dialog({ title: 'Editar código', confirmLabel: 'Salvar', fields: fields(c) });
+    if (r && await act(() => api(`/partner/codes/${c.id}`, { method: 'PATCH', body: toBody(r, false) }), 'Código atualizado.')) done();
   };
   const revoke = async (c) => {
-    if (await confirm(`O código ${c.code} deixa de aceitar novas ativações.`, { title: 'Desativar código', danger: true, confirmLabel: 'Desativar' })
-      && await act(() => api(`/partner/codes/${c.id}/revoke`, { method: 'POST' }))) done('Código desativado.');
+    if (await confirm(`${c.code} deixa de aceitar novas ativações. As TVs já ativadas continuam como estão.`, { title: 'Revogar código', danger: true, confirmLabel: 'Revogar' })
+      && await act(() => api(`/partner/codes/${c.id}/revoke`, { method: 'POST' }), 'Código revogado.')) done();
   };
-  const del = async (c) => {
-    const info = await act(() => api(`/partner/codes/${c.id}/deletion-preview`));
-    if (!info) return;
-    if (await dialog({ title: 'Excluir código', danger: true, confirmLabel: 'Excluir',
-      body: `${info.liveActivations} TV(s) ativas usam o código ${c.code}. ${info.warning || ''} Digite o código para confirmar.`,
-      fields: [{ name: 'confirmation', label: 'Código', required: true, placeholder: c.code }],
-      onSubmit: (v) => api(`/partner/codes/${c.id}`, { method: 'DELETE', body: { confirmation: v.confirmation } }) })) done('Código excluído.');
+  const remove = async (c) => {
+    const pv = await act(() => api(`/partner/codes/${c.id}/deletion-preview`));
+    if (!pv || pv === true) return;
+    const r = await dialog({
+      title: 'Excluir código', danger: true, confirmLabel: 'Excluir',
+      body: pv.liveActivations ? `${pv.liveActivations} TV(s) usam este código.` : 'Nenhuma TV ativa usa este código.',
+      fields: [{ name: 'confirmation', label: `Para confirmar, digite: ${c.code}`, required: true }, { name: 'reason', label: 'Motivo (opcional)', maxLength: 400 }],
+    });
+    if (r && await act(() => api(`/partner/codes/${c.id}`, { method: 'DELETE', body: { confirmation: r.confirmation.trim(), reason: r.reason || undefined, ...(pv.liveActivations ? { force: true } : {}) } }), 'Código excluído.')) done();
   };
 
   return (
     <section className="page">
-      <PageHead title="Códigos"><button className="btn primary" type="button" disabled={!d.data} onClick={() => form()}><Icon name="plus" />Novo código</button></PageHead>
+      <PageHead title="Códigos de ativação"><button className="btn primary" type="button" onClick={create}><Icon name="plus" />Novo código</button></PageHead>
       <LoadError error={d.error} onRetry={d.reload} />
-      <TableCard loading={d.loading} cols={7} head={<><th>Código</th><th>Identificação</th><th>Servidor</th><th>Licença</th><th>Ativações</th><th>Status</th><th className="actions" /></>}
-        empty={d.data && !rows.length && <Empty icon="qr-code" title="Nenhum código criado" text="Crie um código para o cliente digitar na TV." />}>
-        {rows.map((c) => (
-          <tr key={c.id}>
-            <td><b className="mono">{c.code}</b> <CopyButton text={c.code} label="" aria={`Copiar código ${c.code}`} className="ghost" /></td>
-            <td>{c.label || '—'}{c.expiresAt && <div className="muted small">até {fmtDate(c.expiresAt)}</div>}</td>
-            <td>{d.data.providers.find((p) => p.id === c.providerId)?.name || 'Automático'}</td>
-            <td>{c.licenseMonths ? <>{monthsLabel(c.licenseMonths)}<div className="muted small">{c.stockAvailable ?? 0} em estoque</div></> : '—'}</td>
-            <td>{c.activationCount}{c.maxActivations ? ` de ${c.maxActivations}` : ''}</td>
-            <td><Badge status={c.status === 'active' ? 'active' : 'blocked'} label={c.status === 'active' ? 'Ativo' : 'Desativado'} /></td>
-            <td className="actions"><RowActions items={[
-              c.status === 'active' && { label: 'Editar', onClick: () => form(c) },
-              c.status === 'active' && { label: 'Desativar', onClick: () => revoke(c) },
-              { label: 'Excluir', danger: true, onClick: () => del(c) },
-            ]} /></td>
-          </tr>
-        ))}
-      </TableCard>
+      <DataTable loading={d.loading} cols={6} head={<><th>Código</th><th>Servidor</th><th>Ativações</th><th>Validade</th><th>Status</th><th className="actions" /></>}
+        empty={d.data && !rows.length && <Empty icon="ticket" title="Nenhum código criado" text="O cliente digita o código no app para ativar a TV na sua revenda." />}>
+        {rows.map((c) => {
+          const revoked = c.status === 'revoked' || !!c.revokedAt;
+          return (
+            <tr key={c.id}>
+              <td><div className="cell-person"><b className="mono">{c.code}</b>{c.label && <small>{c.label}</small>}</div></td>
+              <td>{c.provider?.name || <span className="muted">Padrão</span>}</td>
+              <td>{c.activationCount ?? 0}{c.maxActivations ? ` / ${c.maxActivations}` : ''}</td>
+              <td>{c.expiresAt ? fmtDay(c.expiresAt) : <span className="muted">Sem validade</span>}</td>
+              <td><Badge status={revoked ? 'blocked' : 'active'} label={revoked ? 'Revogado' : 'Ativo'} /></td>
+              <td className="actions"><span className="row-actions"><CopyButton text={c.code} label="Copiar" done="Código copiado." className="ghost" />
+                <RowActions items={[{ label: 'Editar', onClick: () => edit(c) }, !revoked && { label: 'Revogar', onClick: () => revoke(c) }, { label: 'Excluir', danger: true, onClick: () => remove(c) }]} /></span></td>
+            </tr>
+          );
+        })}
+      </DataTable>
     </section>
   );
 }

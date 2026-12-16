@@ -8,7 +8,7 @@ import ActivateForm from './pages/ActivateForm.jsx';
 
 export const NAV = [
   ['painel', 'layout-dashboard', 'Painel'], ['dispositivos', 'monitor-smartphone', 'Dispositivos'], ['clientes', 'users', 'Clientes'],
-  ['revendedores', 'briefcase', 'Minhas revendas'], ['dns', 'server', 'DNS'],
+  ['revendedores', 'briefcase', 'Minhas revendas'], ['dns', 'server', 'Servidores (DNS)'], ['codigos', 'ticket', 'Códigos'],
   ['comprar', 'shopping-cart', 'Créditos'], ['links', 'link', 'Links úteis'], ['tutoriais', 'list-video', 'Tutoriais'], ['faturamento', 'wallet', 'Faturamento'],
 ];
 
