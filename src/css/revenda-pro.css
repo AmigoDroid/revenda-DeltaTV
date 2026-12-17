@@ -100,3 +100,17 @@
   .dv-pad, .dv-body, .dv-sub { padding-left: 14px; padding-right: 14px; }
   .dv-body > .btn, .dv-body .btn-row, .dv-body .btn-row .btn { width: 100%; justify-content: center; }
 }
+
+/* Vencimento no topo: no celular a busca passa para a linha de baixo, para a data caber. */
+.pill--due { white-space: nowrap; border-color: transparent; }
+.pill--due.is-ok { color: var(--accent-text); background: var(--accent-soft); }
+.pill--due.is-near { color: var(--warn); background: var(--warn-soft); }
+.pill--due.is-late { color: var(--danger); background: var(--danger-soft); }
+
+@media (max-width: 760px) {
+  .shell .topbar { flex-wrap: wrap; align-content: center; row-gap: 8px; height: auto; padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: 10px; }
+  .top-left { min-width: 0; gap: 6px; }
+  .top-search { order: 3; flex: 1 0 100%; }
+  .dv-guide { scroll-margin-top: 120px; }
+}
+@media (max-width: 360px) { .pill--due .icon { display: none; } }

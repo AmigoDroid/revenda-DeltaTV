@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { logout, rp } from './api.js';
-import { ago, levelName } from './format.js';
+import { ago, date, levelName } from './format.js';
 import { copyText, useUi } from './ui.jsx';
 import { useActivate } from './pages/activate.jsx';
 import { InstallButton } from './install.jsx';
@@ -153,7 +153,9 @@ export default function Shell({ me, nav, route, children }) {
 
   const toggleTheme = () => { window.ppTheme.set(dark ? 'light' : 'dark'); setDark(!dark); };
   const name = me.name || me.email || '';
-  const showDue = me.plan === 'trial' || me.daysLeft <= 7;
+  // Data do vencimento sempre à vista; a cor muda quando está perto ou já passou.
+  const dueTone = me.daysLeft <= 3 ? 'is-late' : me.daysLeft <= 7 ? 'is-near' : 'is-ok';
+  const dueLabel = me.daysLeft < 0 || me.state === 'grace' || disabled ? 'Venceu' : 'Vence';
 
   return (
     <div className="shell">
@@ -180,12 +182,14 @@ export default function Shell({ me, nav, route, children }) {
           <div className="top-left">
             <button className="btn ghost icon-only nav-toggle" type="button" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded={menu} onClick={(e) => { e.stopPropagation(); setMenu(!menu); }}><Icon name="menu" className="icon--lg" /></button>
             {master && <a className="pill pill--credits" href="#/creditos" aria-label={`Créditos: ${me.credits}`}><Icon name="layers" className="icon--sm" /><span><span className="pill-label">Créditos: </span>{me.credits}</span></a>}
+            {me.endsAt && (
+              <a className={`pill pill--due ${dueTone}`} href="#/creditos" title={`${me.plan === 'trial' ? 'Teste' : 'Painel'}: ${dueLabel.toLowerCase()} em ${date(me.endsAt)}`}>
+                <Icon name="calendar" className="icon--sm" /><span>{dueLabel} {date(me.endsAt)}</span>
+              </a>
+            )}
           </div>
           {!disabled && <QuickSearch master={master} />}
           <div className="top-actions">
-            {showDue && !disabled && me.daysLeft >= 0 && (
-              <a className={`pill pill--trial ${me.daysLeft > 3 ? 'is-ok' : ''}`} href="#/creditos"><Icon name="calendar" className="icon--sm" />{me.plan === 'trial' ? 'Teste' : 'Painel'}: {me.daysLeft === 0 ? 'vence hoje' : `vence em ${me.daysLeft} ${me.daysLeft === 1 ? 'dia' : 'dias'}`}</a>
-            )}
             {!disabled && <StatusButton />}
             {!disabled && <DownloadMenu />}
             <button className="btn ghost icon-only" type="button" aria-label="Trocar tema" onClick={toggleTheme}><Icon name={dark ? 'sun' : 'moon'} /></button>

@@ -86,8 +86,6 @@ form > label + label, .modal-body label + label { margin-top: 12px; }
 .pill { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 14px; font-size: 13px; font-weight: 700; white-space: nowrap; color: var(--text-2); background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-pill); }
 .pill:hover { border-color: var(--accent-line); }
 .pill--credits { color: var(--warn); background: var(--warn-soft); border-color: transparent; }
-.pill--trial { color: var(--danger); background: var(--danger-soft); border-color: transparent; }
-.pill--trial.is-ok { color: var(--warn); background: var(--warn-soft); }
 
 .status-dot { position: relative; }
 .status-dot::after { content: ''; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--text-4); border: 2px solid var(--bg); }
@@ -326,7 +324,7 @@ a.stat:hover { border-color: var(--accent-line); transform: translateY(-1px); }
 @media (max-width: 720px) {
   .stats, .stats--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .top-search { max-width: none; }
-  .pill--trial, .top-hide-sm { display: none; }
+  .top-hide-sm { display: none; }
   .hero { flex-direction: column; align-items: stretch; }
   .hero .btn { width: 100%; }
   .banner { flex-direction: column; align-items: stretch; padding-right: 52px; }
