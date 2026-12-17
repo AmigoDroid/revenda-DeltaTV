@@ -103,13 +103,26 @@ export default function Credits({ me, reload }) {
   const top = Boolean(me.isTop); // Master principal: mensalidade em dinheiro + créditos para a rede
   const payTo = info?.payTo;
   const contact = payTo?.phone || me.supportContact;
-  const buyCard = ({ title, label, value, change, max, unit, body }) => (
+  // Faixas por quantidade: vale a maior alcançada (o servidor calcula de novo na hora de cobrar).
+  const tiers = (master && info?.priceTiers) || [];
+  const creditPrice = (n) => tiers.reduce((best, t) => (n >= t.min && t.min > best.min ? t : best), { min: 0, priceCents: info?.priceCents }).priceCents;
+  const buyCard = ({ title, label, value, change, max, unit, body, options }) => (
     <Card icon="shopping-cart" title={title}>
       <form className="buy-form" onSubmit={(e) => buy(e, body)}>
         {payTo && <p className="muted">Você paga para: <b>{payTo.name}</b></p>}
         <Field label={label}>
           <input type="number" min="1" max={max} step="1" required value={value} onChange={(e) => { change(e.target.value); setCharge(null); }} />
         </Field>
+        {options?.length > 0 && (
+          <div className="btn-row">
+            {options.map((t) => (
+              <button type="button" key={t.min} className={`btn small ${Number(value) === t.min ? 'primary' : ''}`} onClick={() => { change(t.min); setCharge(null); }}>
+                {t.min} créditos · {money(t.min * t.priceCents)}
+              </button>
+            ))}
+          </div>
+        )}
+        {options?.length > 0 && <small className="muted">Cada crédito sai por {money(unit)} nesta quantidade.</small>}
         <div className="buy-total"><span className="muted">Total</span><b>{info ? money(unit * (Number(value) || 0)) : '—'}</b></div>
         <button className="btn primary" disabled={busy || !info?.canBuy}><Icon name="qr-code" />Pagar</button>
         {info && !info.canBuy && <Callout>{payTo?.name} ainda não recebe por aqui. Combine o pagamento direto{contact ? `: ${contact}` : '.'}</Callout>}
@@ -140,7 +153,7 @@ export default function Credits({ me, reload }) {
         {top && buyCard({ title: 'Pagar mensalidade', label: 'Meses', value: months, change: setMonths, max: 36, unit: info?.monthlyFeeCents,
           body: { credits: Number(months), kind: 'monthly' } })}
         {(master || !top) && buyCard({ title: master ? 'Comprar créditos' : 'Renovar meu painel', label: master ? 'Quantidade' : 'Meses', value: quantity, change: setQuantity,
-          max: info?.maxRecharge || 36, unit: info?.priceCents, body: { credits: Number(quantity) } })}
+          max: info?.maxRecharge || 36, unit: master ? creditPrice(Number(quantity) || 0) : info?.priceCents, options: tiers, body: { credits: Number(quantity) } })}
         <Card icon="qr-code" title="Pagamento">
           {charge ? <PixCharge key={charge.id} charge={charge} onChange={paid} />
             : <Empty icon="qr-code" title="Escolha a quantidade e toque em Pagar" text="O código aparece aqui e a liberação entra assim que o pagamento é confirmado." />}
