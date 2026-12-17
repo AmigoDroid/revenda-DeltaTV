@@ -48,8 +48,9 @@ function Network({ me, reload }) {
   };
   const transfer = async (c) => {
     const idempotencyKey = crypto.randomUUID();
-    if (await form({ title: `Repassar créditos para ${c.name}`, submit: 'Repassar', text: `Seu saldo: ${me.credits}.`,
-      fields: [{ name: 'quantity', label: 'Créditos', type: 'number', min: 1, step: 1, value: 1, required: true }],
+    const min = me.minCredits || 1;
+    if (await form({ title: `Repassar créditos para ${c.name}`, submit: 'Repassar', text: `Seu saldo: ${me.credits}.${min > 1 ? ` Mínimo por repasse: ${min}.` : ''}`,
+      fields: [{ name: 'quantity', label: 'Créditos', type: 'number', min, step: 1, value: min, required: true }],
       onSubmit: (v) => rp(`/resellers/${c.id}/transfer-credits`, { method: 'POST', body: { quantity: Number(v.quantity), idempotencyKey } }) })) done();
   };
   const url = invite.data?.url;
