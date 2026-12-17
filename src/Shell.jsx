@@ -154,8 +154,10 @@ export default function Shell({ me, nav, route, children }) {
   const toggleTheme = () => { window.ppTheme.set(dark ? 'light' : 'dark'); setDark(!dark); };
   const name = me.name || me.email || '';
   // Data do vencimento sempre à vista; a cor muda quando está perto ou já passou.
-  const dueTone = me.daysLeft <= 3 ? 'is-late' : me.daysLeft <= 7 ? 'is-near' : 'is-ok';
-  const dueLabel = me.daysLeft < 0 || me.state === 'grace' || disabled ? 'Venceu' : 'Vence';
+  // No próprio dia (data do calendário do aparelho) fica vermelho e piscando.
+  const dueToday = Boolean(me.endsAt) && new Date(me.endsAt).toDateString() === new Date().toDateString();
+  const dueTone = dueToday ? 'is-late is-today' : me.daysLeft <= 3 ? 'is-late' : me.daysLeft <= 7 ? 'is-near' : 'is-ok';
+  const dueLabel = dueToday ? 'Vence hoje' : me.daysLeft < 0 || me.state === 'grace' || disabled ? 'Venceu' : 'Vence';
 
   return (
     <div className="shell">

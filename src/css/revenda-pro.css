@@ -103,9 +103,12 @@
 
 /* Vencimento no topo: no celular a busca passa para a linha de baixo, para a data caber. */
 .pill--due { white-space: nowrap; border-color: transparent; }
-.pill--due.is-ok { color: var(--accent-text); background: var(--accent-soft); }
+.pill--due.is-ok { color: var(--ok); background: var(--ok-soft); }
 .pill--due.is-near { color: var(--warn); background: var(--warn-soft); }
 .pill--due.is-late { color: var(--danger); background: var(--danger-soft); }
+.pill--due.is-today { color: #fff; background: #d92d45; animation: due-blink 1s steps(2, jump-none) infinite; }
+@keyframes due-blink { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .pill--due.is-today { animation: none; } }
 
 @media (max-width: 760px) {
   .shell .topbar { flex-wrap: wrap; align-content: center; row-gap: 8px; height: auto; padding-top: calc(10px + env(safe-area-inset-top)); padding-bottom: 10px; }
