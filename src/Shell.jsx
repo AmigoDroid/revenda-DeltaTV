@@ -5,6 +5,7 @@ import { ago, levelName } from './format.js';
 import { copyText, useUi } from './ui.jsx';
 import { useActivate } from './pages/activate.jsx';
 import { InstallButton } from './install.jsx';
+import { useDetails } from './pages/details.jsx';
 
 const useOutside = (ref, onOut) => useEffect(() => {
   const h = (e) => { if (ref.current && !ref.current.contains(e.target)) onOut(); };
@@ -49,6 +50,7 @@ function Bell() {
 function QuickSearch({ master }) {
   const [q, setQ] = useState('');
   const [items, setItems] = useState(null);
+  const details = useDetails();
   const ref = useRef(null);
   const close = useCallback(() => setItems(null), []);
   useOutside(ref, close);
@@ -65,19 +67,19 @@ function QuickSearch({ master }) {
       const macs = new Set((clients.data || []).map((c) => c.mac));
       const low = term.toLowerCase();
       setItems([
-        ...(clients.data || []).map((c) => ({ k: `c${c.mac}`, t: c.name || 'Sem cadastro', s: c.mac, tag: 'Cliente', go: 'clientes' })),
-        ...(devices.data || []).filter((d) => !macs.has(d.mac)).map((d) => ({ k: `d${d.id}`, t: d.mac, s: 'Aparelho', tag: 'MAC', go: 'dispositivos' })),
-        ...(resellers.data || []).filter((r) => `${r.name} ${r.email}`.toLowerCase().includes(low)).slice(0, 4).map((r) => ({ k: `r${r.id}`, t: r.name, s: r.email, tag: 'Revenda', go: 'revendas' })),
+        ...(clients.data || []).map((c) => ({ k: `c${c.mac}`, t: c.name || 'Sem cadastro', s: c.mac, tag: 'Cliente', open: () => details.record({ mac: c.mac, title: c.name || 'Sem cadastro', kicker: 'Cliente' }) })),
+        ...(devices.data || []).filter((d) => !macs.has(d.mac)).map((d) => ({ k: `d${d.id}`, t: d.mac, s: 'Aparelho', tag: 'MAC', open: () => details.record({ mac: d.mac, deviceId: d.id, title: d.mac, kicker: 'Aparelho' }) })),
+        ...(resellers.data || []).filter((r) => `${r.name} ${r.email}`.toLowerCase().includes(low)).slice(0, 4).map((r) => ({ k: `r${r.id}`, t: r.name, s: r.email, tag: 'Revenda', open: () => details.reseller(r) })),
       ]);
     }, 300);
     return () => clearTimeout(timer);
-  }, [q, master]);
+  }, [q, master]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="quick-search top-search" role="search" ref={ref}>
       <label className="control search"><Icon name="search" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={window.matchMedia('(max-width: 720px)').matches ? 'Buscar' : master ? 'Buscar MAC, cliente ou revenda' : 'Buscar MAC ou cliente'} aria-label="Busca rápida" autoComplete="off" spellCheck={false} /></label>
       {items && (
         <div className="qs-pop">
-          {items.length ? items.map((i) => <button key={i.k} type="button" className="qs-item" onClick={() => { setItems(null); setQ(''); window.location.hash = `#/${i.go}`; }}><span><b>{i.t}</b><span className="qs-tag">{i.tag}</span></span><small>{i.s}</small></button>) : <p className="muted pad">Nada encontrado.</p>}
+          {items.length ? items.map((i) => <button key={i.k} type="button" className="qs-item" onClick={(e) => { e.stopPropagation(); setItems(null); setQ(''); e.currentTarget.blur(); i.open(); }}><span><b>{i.t}</b><span className="qs-tag">{i.tag}</span></span><small>{i.s}</small></button>) : <p className="muted pad">Nada encontrado.</p>}
         </div>
       )}
     </div>

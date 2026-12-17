@@ -117,8 +117,8 @@ export function Signup({ token }) {
         <Field label="Seu nome" icon="user"><input required minLength={2} maxLength={160} autoComplete="name" {...form.bind('contactName')} /></Field>
         <Field label="E-mail" icon="mail"><input type="email" required autoComplete="email" {...form.bind('email')} /></Field>
         <Field label="WhatsApp" icon="message-circle"><input type="tel" required minLength={8} maxLength={40} autoComplete="tel" {...form.bind('phone')} /></Field>
-        <Password label="Senha (mínimo 12 caracteres)" minLength={12} maxLength={128} autoComplete="new-password" {...form.bind('password')} />
-        <Password label="Repita a senha" minLength={12} maxLength={128} autoComplete="new-password" {...form.bind('confirm')} />
+        <Password label="Senha (mínimo 8 caracteres)" minLength={8} maxLength={128} autoComplete="new-password" {...form.bind('password')} />
+        <Password label="Repita a senha" minLength={8} maxLength={128} autoComplete="new-password" {...form.bind('confirm')} />
         {/* isca anti-robô: invisível para pessoas */}
         <input className="trap" tabIndex={-1} aria-hidden="true" autoComplete="off" name="website" {...form.bind('website')} />
         <FormError text={form.error} />
@@ -148,8 +148,8 @@ export function ResetPassword() {
         await publicApi('/auth/password-reset/complete', { token, newPassword: password });
         setDone(true);
       })}>
-        <Password label="Nova senha (mínimo 12 caracteres)" minLength={12} maxLength={128} autoComplete="new-password" {...form.bind('password')} />
-        <Password label="Repita a senha" minLength={12} maxLength={128} autoComplete="new-password" {...form.bind('confirm')} />
+        <Password label="Nova senha (mínimo 8 caracteres)" minLength={8} maxLength={128} autoComplete="new-password" {...form.bind('password')} />
+        <Password label="Repita a senha" minLength={8} maxLength={128} autoComplete="new-password" {...form.bind('confirm')} />
         <FormError text={form.error} />
         <button className="btn primary block" disabled={form.busy}>Salvar senha</button>
       </form>

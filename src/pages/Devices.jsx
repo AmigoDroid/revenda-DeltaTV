@@ -5,15 +5,12 @@ import { PLATFORM } from '../config.js';
 import { Badge, OnlineBadge, Page, Pager, RowActions, Table, useLoad, useUi } from '../ui.jsx';
 import { useActivate } from './activate.jsx';
 
-const STATUS = { active: ['Ativo', 'ok'], blocked: ['Bloqueado', 'bad'], revoked: ['Removido', 'muted'] };
+export const STATUS = { active: ['Ativo', 'ok'], blocked: ['Bloqueado', 'bad'], revoked: ['Removido', 'muted'] };
 
-export default function Devices({ reload }) {
+/** Ações de um aparelho: usado pela lista e pela tela do aparelho. */
+export function useDeviceActions(done) {
   const { form } = useUi();
   const open = useActivate();
-  const [filter, setFilter] = useState({ q: '', online: '', page: 1 });
-  const list = useLoad(() => rp('/devices', { query: { ...filter, pageSize: 25 } }), [filter]);
-  const done = () => { list.reload(); reload(); };
-
   const change = async (device, action, title) => {
     if (await form({
       title, text: device.mac, submit: title, danger: action !== 'unblock',
@@ -31,6 +28,22 @@ export default function Devices({ reload }) {
       onSubmit: (v) => rp(`/devices/${device.id}`, { method: 'DELETE', body: { confirmMac: v.confirmMac.trim(), reason: v.reason.trim() } }),
     })) done();
   };
+  return (a) => [
+    a.mac && { label: a.status === 'revoked' ? 'Ativar' : 'Trocar acesso', onClick: () => open(a.mac) },
+    a.status === 'active' && { label: 'Bloquear', onClick: () => change(a, 'block', 'Bloquear') },
+    a.status === 'blocked' && { label: 'Desbloquear', onClick: () => change(a, 'unblock', 'Desbloquear') },
+    a.status !== 'revoked' && { label: 'Desvincular', onClick: () => change(a, 'revoke', 'Desvincular') },
+    { label: 'Excluir', danger: true, onClick: () => remove(a) },
+  ];
+}
+
+export default function Devices({ reload }) {
+  const open = useActivate();
+  const [filter, setFilter] = useState({ q: '', online: '', page: 1 });
+  const list = useLoad(() => rp('/devices', { query: { ...filter, pageSize: 25 } }), [filter]);
+  const done = () => { list.reload(); reload(); };
+
+  const actions = useDeviceActions(done);
 
   return (
     <Page title="Dispositivos" actions={<button type="button" className="btn primary" onClick={() => open()}><Icon name="plus" />Ativar aparelho</button>}>
@@ -49,13 +62,7 @@ export default function Devices({ reload }) {
         ['Conexão', (a) => <OnlineBadge online={a.online} />],
         ['Assistindo', (a) => a.live?.playback?.title || '—'],
         ['Situação', (a) => <Badge tone={STATUS[a.status]?.[1]}>{STATUS[a.status]?.[0] || a.status}</Badge>],
-        ['Ações', (a) => <RowActions items={[
-          a.mac && { label: a.status === 'revoked' ? 'Ativar' : 'Trocar acesso', onClick: () => open(a.mac) },
-          a.status === 'active' && { label: 'Bloquear', onClick: () => change(a, 'block', 'Bloquear') },
-          a.status === 'blocked' && { label: 'Desbloquear', onClick: () => change(a, 'unblock', 'Desbloquear') },
-          a.status !== 'revoked' && { label: 'Desvincular', onClick: () => change(a, 'revoke', 'Desvincular') },
-          { label: 'Excluir', danger: true, onClick: () => remove(a) },
-        ]} />],
+        ['Ações', (a) => <RowActions items={actions(a)} />],
       ]} />
       <Pager meta={list.data?.meta} onPage={(page) => setFilter({ ...filter, page })} />
     </Page>

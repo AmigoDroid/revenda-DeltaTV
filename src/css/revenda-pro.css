@@ -42,3 +42,16 @@ a.plat-go { margin-left: auto; }
 .page { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 520px) { .topbar { gap: 8px; padding: 0 12px; } .top-actions { gap: 4px; } .user-chip .icon { display: none; } .user-chip { padding: 0 5px; } }
 .control textarea { flex: 1; min-width: 0; min-height: 120px; padding: 10px 0; background: transparent; border: 0; outline: 0; resize: vertical; }
+
+/* Leitor do QR Code da TV */
+.qr-view { position: relative; aspect-ratio: 1; margin-bottom: 10px; overflow: hidden; background: #000; border-radius: var(--r-lg); }
+.qr-view video { width: 100%; height: 100%; object-fit: cover; }
+.qr-view::after { content: ''; position: absolute; inset: 18%; border: 3px solid #fff; border-radius: 14px; opacity: 0.85; }
+.qr-file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.qr-btn { width: 100%; margin: 8px 0 12px; justify-content: center; }
+.detail-list { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; margin: 0; }
+.detail-list dt { color: var(--text-3); font-size: 13px; }
+.detail-list dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.detail-block { margin-bottom: 22px; }
+.detail-block h3 { margin-bottom: 10px; font-size: 14px; font-weight: 800; }
+.detail-block .row-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin-top: 14px; }

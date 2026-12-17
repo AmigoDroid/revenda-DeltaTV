@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Icon } from '../icons.jsx';
 import { rp } from '../api.js';
 import { Callout, Field, LoadError, notifyChanged, useLoad, useUi } from '../ui.jsx';
+import QrScan from './QrScan.jsx';
 
 /**
  * Ativar dispositivo (gaveta lateral): o cliente entra com o código do seu DNS + usuário e senha dele.
@@ -18,6 +19,7 @@ function ActivateForm({ close, mac: fixedMac = '' }) {
   const [f, setF] = useState({ mac: fixedMac, code: '', username: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const bind = (k) => ({ value: f[k], onChange: (e) => setF((s) => ({ ...s, [k]: e.target.value })) });
   const codes = load.data || [];
 
@@ -39,6 +41,8 @@ function ActivateForm({ close, mac: fixedMac = '' }) {
   return (
     <form onSubmit={submit} autoComplete="off">
       <Field label="MAC da TV" icon="tv"><input required placeholder="AA:BB:CC:DD:EE:FF" readOnly={!!fixedMac} spellCheck={false} {...bind('mac')} /></Field>
+      {!fixedMac && <button type="button" className="btn qr-btn" onClick={() => setScanning(true)}><Icon name="tv" className="icon--sm" />Ler QR Code da TV</button>}
+      {scanning && <QrScan onClose={() => setScanning(false)} onMac={(mac) => { setF((s) => ({ ...s, mac })); setScanning(false); toast(`MAC lido: ${mac}`); }} />}
       <Field label="Servidor" icon="key-round"><select {...bind('code')}>{codes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
       <Field label="Usuário do cliente" icon="user"><input required autoComplete="off" spellCheck={false} {...bind('username')} /></Field>
       <Field label="Senha do cliente" icon="lock"><input type="password" required autoComplete="new-password" {...bind('password')} /></Field>

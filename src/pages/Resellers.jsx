@@ -6,6 +6,27 @@ import { Badge, Callout, Card, CopyButton, Page, Pager, RowActions, Stat, Table,
 
 const months = (min = 1, value = 1) => ({ name: 'months', label: min ? 'Meses' : 'Meses (0 = teste grátis)', type: 'number', min, max: 36, step: 1, value, required: true });
 
+/** Renovar e repassar créditos: usado pela lista e pela tela da revenda. */
+export function useResellerActions(me, done) {
+  const { form } = useUi();
+  const renew = async (c) => {
+    const idempotencyKey = crypto.randomUUID(); // repetir o envio não cobra duas vezes
+    if (await form({ title: `Renovar ${c.name}`, submit: 'Renovar', text: `Gasta 1 crédito por mês. Seu saldo: ${me.credits}.`, fields: [months()],
+      onSubmit: (v) => rp(`/resellers/${c.id}/renew`, { method: 'POST', body: { months: Number(v.months), idempotencyKey } }) })) done();
+  };
+  const transfer = async (c) => {
+    const idempotencyKey = crypto.randomUUID();
+    const min = me.minCredits || 1;
+    if (await form({ title: `Repassar créditos para ${c.name}`, submit: 'Repassar', text: `Seu saldo: ${me.credits}.${min > 1 ? ` Mínimo por repasse: ${min}.` : ''}`,
+      fields: [{ name: 'quantity', label: 'Créditos', type: 'number', min, step: 1, value: min, required: true }],
+      onSubmit: (v) => rp(`/resellers/${c.id}/transfer-credits`, { method: 'POST', body: { quantity: Number(v.quantity), idempotencyKey } }) })) done();
+  };
+  return (c) => [
+    { label: 'Renovar', onClick: () => renew(c) },
+    c.role === 'master' && c.plan === 'paid' && { label: 'Repassar créditos', onClick: () => transfer(c) },
+  ];
+}
+
 export default function Resellers({ me, reload }) {
   if (!me.canCreateResellers) return (
     <Page title="Minhas revendas">
@@ -33,7 +54,7 @@ function Network({ me, reload }) {
         { name: 'name', label: 'Nome', required: true, minLength: 2, maxLength: 160 },
         { name: 'email', label: 'E-mail', type: 'email', required: true },
         { name: 'phone', label: 'WhatsApp (opcional)', type: 'tel', minLength: 8, maxLength: 40 },
-        { name: 'password', label: 'Senha provisória (mínimo 12)', type: 'password', required: true, minLength: 12, maxLength: 128, autoComplete: 'new-password' },
+        { name: 'password', label: 'Senha provisória (mínimo 8)', type: 'password', required: true, minLength: 8, maxLength: 128, autoComplete: 'new-password' },
         months(0, 0),
       ],
       onSubmit: (v) => rp('/resellers', { method: 'POST', body: {
@@ -41,18 +62,8 @@ function Network({ me, reload }) {
       } }),
     })) done();
   };
-  const renew = async (c) => {
-    const idempotencyKey = crypto.randomUUID(); // repetir o envio não cobra duas vezes
-    if (await form({ title: `Renovar ${c.name}`, submit: 'Renovar', text: `Gasta 1 crédito por mês. Seu saldo: ${me.credits}.`, fields: [months()],
-      onSubmit: (v) => rp(`/resellers/${c.id}/renew`, { method: 'POST', body: { months: Number(v.months), idempotencyKey } }) })) done();
-  };
-  const transfer = async (c) => {
-    const idempotencyKey = crypto.randomUUID();
-    const min = me.minCredits || 1;
-    if (await form({ title: `Repassar créditos para ${c.name}`, submit: 'Repassar', text: `Seu saldo: ${me.credits}.${min > 1 ? ` Mínimo por repasse: ${min}.` : ''}`,
-      fields: [{ name: 'quantity', label: 'Créditos', type: 'number', min, step: 1, value: min, required: true }],
-      onSubmit: (v) => rp(`/resellers/${c.id}/transfer-credits`, { method: 'POST', body: { quantity: Number(v.quantity), idempotencyKey } }) })) done();
-  };
+  const actions = useResellerActions(me, done);
+
   const url = invite.data?.url;
   return (
     <Page title="Minhas revendas" actions={<button type="button" className="btn primary" onClick={create}><Icon name="user-plus" />Cadastrar revenda</button>}>
@@ -80,10 +91,7 @@ function Network({ me, reload }) {
         ['Vence em', (c) => date(c.endsAt)],
         ['Situação', (c) => <Badge tone={STATE[c.state]?.[1]}>{STATE[c.state]?.[0]}</Badge>],
         ['Clientes', (c) => c.clients],
-        ['Ações', (c) => <RowActions items={[
-          { label: 'Renovar', onClick: () => renew(c) },
-          c.role === 'master' && c.plan === 'paid' && { label: 'Repassar créditos', onClick: () => transfer(c) },
-        ]} />],
+        ['Ações', (c) => <RowActions items={actions(c)} />],
       ]} />
       <Pager meta={list.data?.meta} onPage={setPage} />
     </Page>

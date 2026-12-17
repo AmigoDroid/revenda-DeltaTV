@@ -12,12 +12,9 @@ function nextMonth(dueDate) {
   return new Date(Date.UTC(y, m, Math.min(d, last))).toISOString().slice(0, 10);
 }
 
-export default function Clients({ reload }) {
+/** Editar, +1 mês e excluir: usado pela lista e pela tela do cliente. */
+export function useClientActions(done) {
   const { form, run } = useUi();
-  const [filter, setFilter] = useState({ q: '', filter: 'all', page: 1 });
-  const list = useLoad(() => rp('/clients', { query: { ...filter, pageSize: 25 } }), [filter]);
-  const done = () => { list.reload(); reload(); };
-
   const edit = async (c = {}) => {
     if (await form({
       title: c.clientId ? 'Editar cliente' : 'Cadastrar cliente',
@@ -44,6 +41,15 @@ export default function Clients({ reload }) {
       onSubmit: () => rp(`/clients/${c.clientId}`, { method: 'DELETE' }),
     })) done();
   };
+  return { edit, renew, remove };
+}
+
+export default function Clients({ reload }) {
+  const [filter, setFilter] = useState({ q: '', filter: 'all', page: 1 });
+  const list = useLoad(() => rp('/clients', { query: { ...filter, pageSize: 25 } }), [filter]);
+  const done = () => { list.reload(); reload(); };
+
+  const { edit, renew, remove } = useClientActions(done);
 
   return (
     <Page title="Clientes" actions={<button type="button" className="btn primary" onClick={() => edit()}><Icon name="user-plus" />Novo cliente</button>}>

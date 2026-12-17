@@ -10,7 +10,7 @@ export default function Account({ me }) {
       title: 'Trocar senha', text: 'Depois de salvar, entre de novo com a senha nova.',
       fields: [
         { name: 'currentPassword', label: 'Senha atual', type: 'password', required: true, autoComplete: 'current-password' },
-        { name: 'newPassword', label: 'Nova senha (mínimo 12)', type: 'password', required: true, minLength: 12, maxLength: 128, autoComplete: 'new-password' },
+        { name: 'newPassword', label: 'Nova senha (mínimo 8)', type: 'password', required: true, minLength: 8, maxLength: 128, autoComplete: 'new-password' },
       ],
       onSubmit: (v) => api('/auth/change-password', { method: 'POST', body: v }),
     })) toast('Senha alterada.');
