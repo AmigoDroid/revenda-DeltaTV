@@ -5,7 +5,7 @@ import { Field, useLoad } from '../ui.jsx';
 import { Icon } from '../icons.jsx';
 
 const FEATS = [['zap', 'Ativação em segundos', 'Informe o MAC e ative a TV'], ['users', 'Clientes e vencimentos', 'Cobre no WhatsApp quem está vencendo'], ['layers', 'Créditos', 'Saldo e movimentações à vista'], ['activity', 'Tudo à vista', 'Online agora, aparelhos e avisos']];
-const Brand = () => <div className="brand"><img src="/brand.svg" alt="" width="46" height="46" /><span>Revenda Pro</span></div>;
+const Brand = () => <div className="brand"><img src="/brand.svg?v=2" alt="" width="46" height="46" /><span>Revenda Pro</span></div>;
 
 /** Mesma tela de entrada do painel v3.2: cartão à esquerda e vitrine azul à direita. */
 const Screen = ({ title, text, children }) => (
@@ -20,7 +20,7 @@ const Screen = ({ title, text, children }) => (
         </div>
       </div>
       <section className="login-stage" aria-hidden="true">
-        <div className="stage-brand"><span className="stage-logo"><img src="/brand.svg" alt="" width="72" height="72" /></span><b>DeltaTV</b></div>
+        <div className="stage-brand"><span className="stage-logo"><img src="/brand.svg?v=2" alt="" width="72" height="72" /></span><b>DeltaTV</b></div>
         <h2 className="stage-title">Bem-vindo ao <span>Revenda Pro</span></h2>
         <p className="stage-lead">Suas TVs, clientes e revendas em um só lugar.</p>
         <div className="stage-feats">
