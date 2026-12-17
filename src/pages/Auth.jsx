@@ -1,3 +1,4 @@
+import { InstallButton } from '../install.jsx';
 import { useState } from 'react';
 import { login, publicApi } from '../api.js';
 import { Field, useLoad } from '../ui.jsx';
@@ -15,6 +16,7 @@ const Screen = ({ title, text, children }) => (
           <Brand />
           <header className="login-head"><h1>{title}</h1>{text && <p>{text}</p>}</header>
           {children}
+          <InstallButton className="btn block" />
         </div>
       </div>
       <section className="login-stage" aria-hidden="true">

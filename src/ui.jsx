@@ -192,7 +192,7 @@ export function Table({ load, rows = [], columns, emptyIcon, emptyTitle = 'Nada 
           <tbody>
             {load.loading && !rows.length
               ? Array.from({ length: 4 }, (_, r) => <tr key={r}>{columns.map(([name]) => <td key={name}><span className="skeleton" /></td>)}</tr>)
-              : rows.map((row) => <tr key={row.id || row.mac}>{columns.map(([name, render]) => <td key={name} className={name === 'Ações' ? 'actions' : undefined}>{render(row)}</td>)}</tr>)}
+              : rows.map((row) => <tr key={row.id || row.mac}>{columns.map(([name, render]) => <td key={name} data-label={name} className={name === 'Ações' ? 'actions' : undefined}>{render(row)}</td>)}</tr>)}
           </tbody>
         </table>
         {!load.loading && !load.error && !rows.length && <Empty icon={emptyIcon} title={emptyTitle} text={emptyText} />}

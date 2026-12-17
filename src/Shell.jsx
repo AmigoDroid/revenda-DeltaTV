@@ -4,6 +4,7 @@ import { logout, rp } from './api.js';
 import { ago, levelName } from './format.js';
 import { copyText, useUi } from './ui.jsx';
 import { useActivate } from './pages/activate.jsx';
+import { InstallButton } from './install.jsx';
 
 const useOutside = (ref, onOut) => useEffect(() => {
   const h = (e) => { if (ref.current && !ref.current.contains(e.target)) onOut(); };
@@ -73,7 +74,7 @@ function QuickSearch({ master }) {
   }, [q, master]);
   return (
     <div className="quick-search top-search" role="search" ref={ref}>
-      <label className="control search"><Icon name="search" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={master ? 'Buscar MAC, cliente ou revenda' : 'Buscar MAC ou cliente'} aria-label="Busca rápida" autoComplete="off" spellCheck={false} /></label>
+      <label className="control search"><Icon name="search" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={window.matchMedia('(max-width: 720px)').matches ? 'Buscar' : master ? 'Buscar MAC, cliente ou revenda' : 'Buscar MAC ou cliente'} aria-label="Busca rápida" autoComplete="off" spellCheck={false} /></label>
       {items && (
         <div className="qs-pop">
           {items.length ? items.map((i) => <button key={i.k} type="button" className="qs-item" onClick={() => { setItems(null); setQ(''); window.location.hash = `#/${i.go}`; }}><span><b>{i.t}</b><span className="qs-tag">{i.tag}</span></span><small>{i.s}</small></button>) : <p className="muted pad">Nada encontrado.</p>}
@@ -165,6 +166,7 @@ export default function Shell({ me, nav, route, children }) {
           ))}
         </nav>
         <div className="side-foot">
+          <InstallButton className="btn" />
           {!disabled && <button className="btn primary" type="button" onClick={() => { setMenu(false); activate(); }}><Icon name="plus" />Ativar dispositivo</button>}
           <a className={`btn ghost side-settings ${route === 'conta' ? 'active' : ''}`} href="#/conta"><Icon name="settings" />Configurações</a>
         </div>
@@ -200,6 +202,17 @@ export default function Shell({ me, nav, route, children }) {
           </div>
         </header>
         <main className="content">{children}</main>
+        {!disabled && (
+          <nav className="bottom-nav" aria-label="Atalhos">
+            <a href="#/painel" className={route === 'painel' ? 'active' : undefined}><Icon name="layout-dashboard" /><span>Painel</span></a>
+            <a href="#/clientes" className={route === 'clientes' ? 'active' : undefined}><Icon name="users" /><span>Clientes</span></a>
+            <button type="button" className="bottom-main" onClick={() => { setMenu(false); activate(); }}><i><Icon name="plus" className="icon--lg" /></i><span>Ativar</span></button>
+            {master
+              ? <a href="#/revendas" className={route === 'revendas' ? 'active' : undefined}><Icon name="briefcase" /><span>Revendas</span></a>
+              : <a href="#/dispositivos" className={route === 'dispositivos' ? 'active' : undefined}><Icon name="monitor-smartphone" /><span>Aparelhos</span></a>}
+            <button type="button" aria-controls="sidebar" aria-expanded={menu} onClick={(e) => { e.stopPropagation(); setMenu(!menu); }}><Icon name="menu" /><span>Menu</span></button>
+          </nav>
+        )}
       </div>
     </div>
   );

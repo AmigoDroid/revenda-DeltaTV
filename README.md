@@ -34,3 +34,8 @@ Preço, dias de teste, limite do teste, carência e contato do suporte são edit
 Mesmo visual do painel do revendedor v3.2: `src/css/tokens.css` e `src/css/app.css` são cópias dele (cor da marca: `--accent` em `tokens.css`).
 Ajustes só do Revenda Pro ficam em `src/css/revenda-pro.css`. Menu e topo em `src/Shell.jsx`; tema claro por padrão, escuro no botão da lua.
 A faixa de canais e os links por plataforma são opcionais (`VITE_CHANNEL_*`, `VITE_URL_*` no `.env`).
+
+## Instalar no celular (PWA)
+Publicado em HTTPS, o painel pode ser instalado: botão **Instalar no celular** (Android) ou
+Safari → Compartilhar → Adicionar à Tela de Início (iPhone). Arquivos: `public/manifest.webmanifest`,
+`public/sw.js`, `public/icon-*.png`. No nginx, não coloque cache longo em `sw.js` e `index.html`.

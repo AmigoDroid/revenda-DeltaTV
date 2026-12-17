@@ -11,16 +11,21 @@ const CSS = `
 .chat-dock iframe{flex:1;width:100%;border:0;background:#111b2b}
 .chat-dock.is-min{height:auto;width:min(280px,calc(100vw - 32px))}
 .chat-dock.is-min iframe{display:none}
-@media(max-width:600px){.chat-dock:not(.is-min){inset:0;width:100%;height:100dvh;border:0;border-radius:0}}
+@media(max-width:600px){.chat-dock:not(.is-min){inset:0;width:100%;height:100dvh;border:0;border-radius:0}.chat-dock:not(.is-min) header{padding-top:calc(8px + env(safe-area-inset-top))}.chat-dock.is-min{bottom:calc(80px + env(safe-area-inset-bottom))}}
 `;
 
 let dock = null;
 let request = 0;
 
+// No celular a conversa cobre a tela: o botão "voltar" do aparelho fecha a conversa em vez de sair da página.
+window.addEventListener('popstate', () => { if (dock && !window.history.state?.chatDock) closeChatDock(); });
+
 export function closeChatDock() {
   request += 1;
+  const wasOpen = Boolean(dock);
   dock?.node.remove();
   dock = null;
+  if (wasOpen && window.history.state?.chatDock) window.history.back();
 }
 
 /** `getUrl` pede ao servidor o link de uso único; só é chamado quando a conversa ainda não está aberta. */
@@ -50,6 +55,7 @@ export async function openChatDock({ id, title, getUrl }) {
   node.querySelector('[data-do="close"]').onclick = closeChatDock;
   document.body.append(node);
   dock = { id, node };
+  if (window.matchMedia('(max-width: 600px)').matches && !window.history.state?.chatDock) window.history.pushState({ chatDock: true }, '');
 }
 
 function setMinimized(value) {
