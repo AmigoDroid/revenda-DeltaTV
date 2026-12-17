@@ -1,4 +1,5 @@
 import { rp } from '../api.js';
+import { openChatDock } from '../chatDock.js';
 import { dateTime, whatsapp } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, Callout, Card, Empty, LoadError, Page, useLoad, useUi } from '../ui.jsx';
@@ -21,14 +22,10 @@ export default function Support({ me }) {
       onSubmit: (v) => rp('/tickets', { method: 'POST', body: { subject: v.subject.trim(), description: v.description.trim() } }),
     })) load.reload();
   };
-  const chat = async (ticket) => {
-    const win = window.open('', '_blank'); // abre já no clique, senão o navegador bloqueia a aba
-    if (win) win.opener = null;
-    const result = await run(() => rp(`/tickets/${ticket.id}/chat`, { method: 'POST', body: {} }));
-    if (!result?.url) win?.close();
-    else if (win) win.location.replace(result.url);
-    else window.location.assign(result.url);
-  };
+  const chat = (ticket) => openChatDock({
+    id: ticket.id, title: `Chamado #${ticket.number} · Suporte`,
+    getUrl: async () => (await run(() => rp(`/tickets/${ticket.id}/chat`, { method: 'POST', body: {} })))?.url,
+  });
 
   const contact = me.supportContact;
   return (
@@ -52,7 +49,7 @@ export default function Support({ me }) {
           </div>
         </Card>
       ))}
-      {load.data?.chatAvailable && rows.length > 0 && <small className="muted">A conversa abre no DeltaChat. Se você já usa o DeltaChat neste navegador, ele passa para a conta do suporte.</small>}
+      {load.data?.chatAvailable && rows.length > 0 && <small className="muted">A conversa abre aqui mesmo, no canto da tela. Você pode continuar usando o painel enquanto conversa.</small>}
     </Page>
   );
 }
