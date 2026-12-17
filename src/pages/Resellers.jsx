@@ -34,11 +34,10 @@ function Network({ me, reload }) {
         { name: 'email', label: 'E-mail', type: 'email', required: true },
         { name: 'phone', label: 'WhatsApp (opcional)', type: 'tel', minLength: 8, maxLength: 40 },
         { name: 'password', label: 'Senha provisória (mínimo 12)', type: 'password', required: true, minLength: 12, maxLength: 128, autoComplete: 'new-password' },
-        { name: 'role', label: 'Tipo', value: 'reseller', options: [['reseller', 'Revenda'], ['master', 'Revenda Master']] },
         months(0, 0),
       ],
       onSubmit: (v) => rp('/resellers', { method: 'POST', body: {
-        name: v.name.trim(), email: v.email.trim(), password: v.password, role: v.role, months: Number(v.months), ...(v.phone.trim() ? { phone: v.phone.trim() } : {}),
+        name: v.name.trim(), email: v.email.trim(), password: v.password, months: Number(v.months), ...(v.phone.trim() ? { phone: v.phone.trim() } : {}),
       } }),
     })) done();
   };
@@ -53,11 +52,6 @@ function Network({ me, reload }) {
       fields: [{ name: 'quantity', label: 'Créditos', type: 'number', min: 1, step: 1, value: 1, required: true }],
       onSubmit: (v) => rp(`/resellers/${c.id}/transfer-credits`, { method: 'POST', body: { quantity: Number(v.quantity), idempotencyKey } }) })) done();
   };
-  const promote = async (c) => {
-    if (await form({ title: 'Tornar Revenda Master', submit: 'Tornar Master', text: `${c.name} passa a comprar créditos, criar revendas e ter o próprio link de convite.`,
-      onSubmit: () => rp(`/resellers/${c.id}/make-master`, { method: 'POST' }) })) done();
-  };
-
   const url = invite.data?.url;
   return (
     <Page title="Minhas revendas" actions={<button type="button" className="btn primary" onClick={create}><Icon name="user-plus" />Cadastrar revenda</button>}>
@@ -67,7 +61,7 @@ function Network({ me, reload }) {
       </div>
       <Card icon="link" title="Seu link de convite">
         <div className="card-body">
-          <p className="muted">Quem abrir este link cria a conta já na sua rede, em teste grátis. Não gasta crédito.</p>
+          <p className="muted">Quem abrir este link cria a conta já na sua rede, em teste grátis, e depois do teste pode montar a própria rede. Não gasta crédito.</p>
           {invite.error && <p className="error">{invite.error}</p>}
           {url && <>
             <p className="link-box">{url}</p>
@@ -81,13 +75,13 @@ function Network({ me, reload }) {
       </Card>
       <Table load={list} rows={list.data?.data} emptyIcon="briefcase" emptyTitle="Nenhuma revenda na sua rede" emptyText="Cadastre uma revenda ou envie o seu link de convite." columns={[
         ['Revenda', (c) => <div className="cell-person"><b>{c.name}</b><small>{c.email}</small>{whatsapp(c.phone) && <small><a href={whatsapp(c.phone)} target="_blank" rel="noopener noreferrer">WhatsApp</a></small>}</div>],
-        ['Tipo', (c) => (c.role === 'master' ? 'Master' : 'Revenda')],
+        ['Criar revendas', (c) => (c.role !== 'master' ? <Badge tone="bad">Bloqueado</Badge> : c.plan === 'trial' ? 'Após o teste' : 'Liberado')],
         ['Vence em', (c) => date(c.endsAt)],
         ['Situação', (c) => <Badge tone={STATE[c.state]?.[1]}>{STATE[c.state]?.[0]}</Badge>],
         ['Clientes', (c) => c.clients],
         ['Ações', (c) => <RowActions items={[
           { label: 'Renovar', onClick: () => renew(c) },
-          c.role === 'master' ? { label: 'Repassar créditos', onClick: () => transfer(c) } : { label: 'Tornar Master', onClick: () => promote(c) },
+          c.role === 'master' && c.plan === 'paid' && { label: 'Repassar créditos', onClick: () => transfer(c) },
         ]} />],
       ]} />
       <Pager meta={list.data?.meta} onPage={setPage} />

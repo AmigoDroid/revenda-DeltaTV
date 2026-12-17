@@ -99,12 +99,13 @@ export default function Credits({ me, reload }) {
       onSubmit: (v) => rp('/renew', { method: 'POST', body: { months: Number(v.months), idempotencyKey } }) })) paid();
   };
 
-  const master = me.role === 'master';
+  const master = Boolean(me.canBuyCredits);
   const top = Boolean(me.isTop); // Master principal: mensalidade em dinheiro + créditos para a rede
   const payTo = info?.payTo;
   const contact = payTo?.phone || me.supportContact;
   // Faixas por quantidade: vale a maior alcançada (o servidor calcula de novo na hora de cobrar).
   const tiers = (master && info?.priceTiers) || [];
+  const blocked = !top && me.role !== 'master';
   const creditPrice = (n) => tiers.reduce((best, t) => (n >= t.min && t.min > best.min ? t : best), { min: 0, priceCents: info?.priceCents }).priceCents;
   const buyCard = ({ title, label, value, change, max, unit, body, options }) => (
     <Card icon="shopping-cart" title={title}>
@@ -131,14 +132,14 @@ export default function Credits({ me, reload }) {
   );
   const due = me.daysLeft > 0 ? `faltam ${me.daysLeft} dia(s)` : 'vencido';
   return (
-    <Page title={top ? (master ? 'Mensalidade e créditos' : 'Mensalidade') : master ? 'Créditos' : 'Renovar painel'} sub={top
+    <Page title={top ? (master ? 'Mensalidade e créditos' : 'Mensalidade') : master ? 'Créditos e painel' : 'Renovar painel'} sub={top
       ? `A mensalidade mantém o seu painel ativo.${master ? ' Os créditos são para a sua rede: 1 crédito = 1 mês de 1 revenda.' : ''}`
       : master
-        ? '1 crédito = 1 mês de 1 painel. Serve para criar ou renovar revendas e o seu próprio painel. Clientes e aparelhos não gastam crédito.'
-        : 'Pague a mensalidade do seu painel para quem está acima de você. Clientes e aparelhos não têm custo extra.'}>
+        ? '1 crédito = 1 mês de 1 painel. Serve para criar ou renovar as suas revendas e o seu próprio painel. Você paga para quem está logo acima.'
+        : `Pague o seu painel para quem está acima de você. Clientes e aparelhos não têm custo extra.${blocked ? '' : ' Depois do teste você também pode montar a sua rede.'}`}>
       <LoadError load={load} />
       <div className="stats stats--compact">
-        {(top || !master) && <Stat label="Painel vence em" value={date(me.endsAt)} hint={due} />}
+        <Stat label="Painel vence em" value={date(me.endsAt)} hint={due} />
         {top && <Stat label="Mensalidade" value={info ? money(info.monthlyFeeCents) : null} hint={payTo ? `você paga para ${payTo.name}` : ''} />}
         {master && <Stat label="Saldo de créditos" value={info?.balance ?? me.credits} hint="disponíveis" />}
         {(master || !top) && <Stat label={master ? 'Valor de 1 crédito' : 'Valor por mês'} value={info ? money(info.priceCents) : null} hint={payTo ? `você paga para ${payTo.name}` : ''} />}
@@ -152,8 +153,10 @@ export default function Credits({ me, reload }) {
       <div className="buy-grid">
         {top && buyCard({ title: 'Pagar mensalidade', label: 'Meses', value: months, change: setMonths, max: 36, unit: info?.monthlyFeeCents,
           body: { credits: Number(months), kind: 'monthly' } })}
-        {(master || !top) && buyCard({ title: master ? 'Comprar créditos' : 'Renovar meu painel', label: master ? 'Quantidade' : 'Meses', value: quantity, change: setQuantity,
-          max: info?.maxRecharge || 36, unit: master ? creditPrice(Number(quantity) || 0) : info?.priceCents, options: tiers, body: { credits: Number(quantity) } })}
+        {!top && buyCard({ title: 'Pagar meu painel', label: 'Meses', value: months, change: setMonths, max: 36, unit: info?.priceCents,
+          body: { credits: Number(months), kind: 'renewal' } })}
+        {master && buyCard({ title: 'Comprar créditos', label: 'Quantidade', value: quantity, change: setQuantity,
+          max: info?.maxRecharge || 36, unit: creditPrice(Number(quantity) || 0), options: tiers, body: { credits: Number(quantity), kind: 'credits' } })}
         <Card icon="qr-code" title="Pagamento">
           {charge ? <PixCharge key={charge.id} charge={charge} onChange={paid} />
             : <Empty icon="qr-code" title="Escolha a quantidade e toque em Pagar" text="O código aparece aqui e a liberação entra assim que o pagamento é confirmado." />}

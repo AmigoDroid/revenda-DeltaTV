@@ -13,6 +13,7 @@ import Disabled from './pages/Disabled.jsx';
 import Apps from './pages/Apps.jsx';
 import Receiving from './pages/Receiving.jsx';
 import Tutorials from './pages/Tutorials.jsx';
+import Support from './pages/Support.jsx';
 import Shell from './Shell.jsx';
 import { Callout } from './ui.jsx';
 
@@ -21,12 +22,13 @@ const PAGES = [
   { id: 'painel', icon: 'layout-dashboard', label: 'Painel', page: Home },
   { id: 'dispositivos', icon: 'monitor-smartphone', label: 'Dispositivos', page: Devices },
   { id: 'clientes', icon: 'users', label: 'Clientes', page: Clients },
-  { id: 'revendas', icon: 'briefcase', label: 'Minhas revendas', page: Resellers, master: true },
+  { id: 'revendas', icon: 'briefcase', label: 'Minhas revendas', page: Resellers, network: true },
   { id: 'codigos', icon: 'server', label: 'DNS e códigos', page: Codes },
   { id: 'creditos', icon: 'shopping-cart', label: 'Créditos', resellerLabel: 'Renovar painel', page: Credits, whenDisabled: true },
-  { id: 'recebimentos', icon: 'wallet', label: 'Recebimentos', page: Receiving, master: true },
+  { id: 'recebimentos', icon: 'wallet', label: 'Recebimentos', page: Receiving, network: true },
   { id: 'aplicativos', icon: 'link', label: 'Links úteis', page: Apps },
   { id: 'tutoriais', icon: 'list-video', label: 'Tutoriais', page: Tutorials },
+  { id: 'suporte', icon: 'message-circle', label: 'Suporte', page: Support, whenDisabled: true },
   { id: 'conta', icon: 'settings', label: 'Configurações', page: Account, whenDisabled: true, hidden: true }, // botão no rodapé do menu
 ];
 
@@ -84,8 +86,8 @@ function Panel({ route }) {
   );
 
   const disabled = me.state === 'disabled';
-  const pages = PAGES.filter((p) => (!p.master || me.role === 'master') && (!disabled || p.whenDisabled))
-    .map((p) => (me.role !== 'master' && p.resellerLabel ? { ...p, label: p.resellerLabel } : p));
+  const pages = PAGES.filter((p) => (!p.network || me.canBuyCredits) && (!disabled || p.whenDisabled))
+    .map((p) => (!me.canBuyCredits && p.resellerLabel ? { ...p, label: p.resellerLabel } : p));
   const current = pages.find((p) => p.id === route) || (disabled ? null : pages[0]);
   const Current = current?.page || Disabled;
   return (

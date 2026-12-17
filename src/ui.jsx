@@ -87,7 +87,9 @@ function Dialog({ title, text, fields = [], submit = 'Salvar', danger, onSubmit,
                 ? <select value={values[name]} onChange={(e) => setValues({ ...values, [name]: e.target.value })} {...input}>
                     {options.map(([value, option]) => <option key={value} value={value}>{option}</option>)}
                   </select>
-                : <input {...input} value={values[name]} onChange={(e) => setValues({ ...values, [name]: e.target.value })} />}
+                : input.type === 'textarea'
+                  ? <textarea {...input} type={undefined} value={values[name]} onChange={(e) => setValues({ ...values, [name]: e.target.value })} />
+                  : <input {...input} value={values[name]} onChange={(e) => setValues({ ...values, [name]: e.target.value })} />}
             </Field>
           ))}
           {error && <p className="error" role="alert" style={{ marginTop: 12 }}>{error}</p>}

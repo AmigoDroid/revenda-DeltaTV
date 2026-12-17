@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { Icon } from '../icons.jsx';
-import { date, money, STATE } from '../format.js';
+import { date, money, STATE, levelName } from '../format.js';
 import { Card, Page, useUi } from '../ui.jsx';
 
 export default function Account({ me }) {
@@ -15,7 +15,7 @@ export default function Account({ me }) {
       onSubmit: (v) => api('/auth/change-password', { method: 'POST', body: v }),
     })) toast('Senha alterada.');
   };
-  const kv = [['Nome', me.name], ['E-mail', me.email], ['Tipo', me.role === 'master' ? 'Revenda Master' : 'Revenda'],
+  const kv = [['Nome', me.name], ['E-mail', me.email], ['Tipo', levelName(me.level)],
     ['Situação', STATE[me.state]?.[0]], ['Vigência até', date(me.endsAt)], [me.isTop ? 'Mensalidade' : 'Valor do painel', `${money(me.isTop ? me.monthlyFeeCents : me.priceCents)} por mês`]];
   return (
     <Page title="Configurações">

@@ -10,7 +10,7 @@ export default function Disabled({ me }) {
           {me.canRenewSelf
             ? <a className="btn primary" href="#/creditos"><Icon name="refresh-cw" className="icon--sm" />Renovar meu painel</a>
             : <p>Peça a renovação a {me.parent?.name ? <b>{me.parent.name}</b> : 'quem criou a sua revenda'}{me.parent?.phone ? ` (${me.parent.phone})` : ''}.</p>}
-          {me.supportContact && <p className="muted">Suporte: {me.supportContact}</p>}
+          <p className="muted">Ficou na mão por causa de quem está acima de você? <a href="#/suporte"><b>Abra um chamado</b></a>{me.supportContact ? ` ou fale com ${me.supportContact}` : ''}.</p>
         </div>
       </Card>
     </Page>

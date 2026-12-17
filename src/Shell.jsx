@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { logout, rp } from './api.js';
-import { ago } from './format.js';
+import { ago, levelName } from './format.js';
 import { copyText, useUi } from './ui.jsx';
 import { useActivate } from './pages/activate.jsx';
 
@@ -142,7 +142,7 @@ export default function Shell({ me, nav, route, children }) {
   const [menu, setMenu] = useState(false);
   const user = usePop();
   const disabled = me.state === 'disabled';
-  const master = me.role === 'master';
+  const master = Boolean(me.canBuyCredits);
 
   useEffect(() => { setMenu(false); user.setOpen(false); window.scrollTo({ top: 0 }); }, [route]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.body.classList.toggle('nav-open', menu); return () => document.body.classList.remove('nav-open'); }, [menu]);
@@ -191,7 +191,7 @@ export default function Shell({ me, nav, route, children }) {
               </button>
               {user.open && (
                 <div className="pop">
-                  <div className="pop-head"><div><b>{name}</b><small>{master ? 'Revenda Master' : 'Revenda'} · {me.email}</small></div></div>
+                  <div className="pop-head"><div><b>{name}</b><small>{levelName(me.level)} · {me.email}</small></div></div>
                   <a className="pop-link" href="#/conta" onClick={() => user.setOpen(false)}><Icon name="settings" className="icon--sm" /><b>Configurações</b></a>
                   <div className="pop-sep" />
                   <button className="pop-link" type="button" onClick={logout}><Icon name="log-out" className="icon--sm" /><b>Sair</b></button>

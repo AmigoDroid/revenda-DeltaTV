@@ -16,3 +16,5 @@ export const ago = (v) => {
   if (m < 60) return `há ${m} min`;
   return m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`;
 };
+/** Degrau na escada: quem é o topo, quem está logo abaixo e os demais. */
+export const levelName = (level) => ['Revenda Master', 'Revenda', 'Sub-revenda'][level] || 'Revenda';

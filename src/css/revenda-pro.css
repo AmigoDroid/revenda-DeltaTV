@@ -41,3 +41,4 @@ a.plat-go { margin-left: auto; }
 .content, .page > * { min-width: 0; }
 .page { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 520px) { .topbar { gap: 8px; padding: 0 12px; } .top-actions { gap: 4px; } .user-chip .icon { display: none; } .user-chip { padding: 0 5px; } }
+.control textarea { flex: 1; min-width: 0; min-height: 120px; padding: 10px 0; background: transparent; border: 0; outline: 0; resize: vertical; }

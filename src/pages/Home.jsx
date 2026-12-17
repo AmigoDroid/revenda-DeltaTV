@@ -83,13 +83,13 @@ export default function Home({ me }) {
 
       <div className="stats">
         <Stat label="Ativos" value={d?.active} hint="aparelhos" href="#/dispositivos" />
-        {me.role === 'master'
+        {me.canBuyCredits
           ? <Stat label="Ativos na rede" value={d?.activeTree} hint="com os de baixo" href="#/revendas" />
           : <Stat label="Vencidos" value={d?.overdueTotal} hint="clientes" tone={d?.overdueTotal ? 'danger' : 'neutral'} href="#/clientes" />}
         <Stat label="Online agora" value={d?.online} hint="seus aparelhos" tone={d?.online ? 'ok' : 'neutral'} href="#/dispositivos" />
         <Stat label="Acessos ao app hoje" value={d?.accessesToday} hint="seus aparelhos" />
         <Stat label="Clientes" value={d?.clients} hint="cadastrados" href="#/clientes" />
-        {me.role === 'master'
+        {me.canBuyCredits
           ? <Stat label="Créditos" value={me.credits} hint="para revendas" href="#/creditos" />
           : <Stat label="Dias de painel" value={Math.max(0, me.daysLeft)} hint={`até ${date(me.endsAt)}`} href="#/creditos" />}
       </div>
