@@ -35,6 +35,7 @@ export default function Support({ me }) {
     <Page title="Suporte" sub="Teve problema com a sua rede? Abra um chamado e acompanhe por aqui."
       actions={<button type="button" className="btn primary" onClick={create}><Icon name="plus" />Abrir chamado</button>}>
       <LoadError load={load} />
+      {load.data?.chatAvailable === false && <Callout>A conversa por aqui ainda não está ativada. Seu chamado fica registrado e a resposta aparece nesta tela.</Callout>}
       {contact && <Callout>Contato do suporte: {whatsapp(contact) ? <a href={whatsapp(contact)} target="_blank" rel="noopener noreferrer"><b>{contact}</b></a> : <b>{contact}</b>}</Callout>}
       {load.data && !rows.length && <Empty icon="message-circle" title="Nenhum chamado" text="Se alguém acima de você sumiu ou deixou de renovar, abra um chamado." />}
       {rows.map((t) => (
