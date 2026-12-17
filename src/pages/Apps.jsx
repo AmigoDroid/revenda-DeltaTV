@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { rp } from '../api.js';
 import { androidApp, DEVICES, instructions, isTvBrand, MSX_HOST, ROKU_STORE, rokuApp, safeLink } from '../apps-data.js';
-import arte from '../assets/deltatv-arte.png';
-import logo from '../assets/deltatv-logo.png';
+import arte from '../assets/deltatv.jpg';
+import icone from '../assets/deltatv-icone.jpg';
+import roku from '../assets/deltatv-arte.png';
 import { Icon } from '../icons.jsx';
 import { CopyButton, LoadError, Page, useLoad } from '../ui.jsx';
 import DeviceGrid from './DeviceGrid.jsx';
@@ -26,7 +27,7 @@ function Download({ device, items }) {
     const url = safeLink(rokuApp(items)?.downloadUrl);
     return (
       <>
-        <div className="dv-roku"><img src={arte} alt="Ícone do DeltaTV na Loja Roku" /><span><b>Este é o ícone do DeltaTV na Loja Roku</b><small>Não instale APK na Roku.</small></span></div>
+        <div className="dv-roku"><img src={roku} alt="Ícone do DeltaTV na Loja Roku" /><span><b>Este é o ícone do DeltaTV na Loja Roku</b><small>Não instale APK na Roku.</small></span></div>
         <div className="btn-row"><Open url={url || ROKU_STORE} primary><Icon name="external-link" />Abrir loja da Roku</Open>{url && <CopyButton text={url} label="Copiar link" done="Link copiado." />}</div>
       </>
     );
@@ -80,7 +81,7 @@ export default function Apps({ sub }) {
               const url = safeLink(item.downloadUrl);
               return (
                 <div className={`link-card ${url ? '' : 'is-off'}`} key={item.id}>
-                  <img className="link-logo" src={logo} alt="" />
+                  <img className="link-logo" src={icone} alt="" />
                   <div><b>{item.name}{item.version ? ` ${item.version}` : ''}</b><small>{item.downloaderCode ? `Código Downloader: ${item.downloaderCode}` : url || 'Link ainda não configurado'}</small></div>
                   {url && <>
                     <CopyButton text={url} label="" aria={`Copiar link de ${item.name}`} done="Link copiado." className="small ghost" />

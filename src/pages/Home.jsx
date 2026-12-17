@@ -3,7 +3,7 @@ import { Icon } from '../icons.jsx';
 import { rp } from '../api.js';
 import { ago, date, STATE, whatsapp } from '../format.js';
 import { CHANNELS } from '../config.js';
-import arte from '../assets/deltatv-arte.png';
+import arte from '../assets/deltatv.jpg';
 import DeviceGrid from './DeviceGrid.jsx';
 import { EmptyOk, ListItem, LoadError, Stat, Tabs, useLoad } from '../ui.jsx';
 import { useActivate } from './activate.jsx';
