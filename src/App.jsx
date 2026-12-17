@@ -26,7 +26,7 @@ const PAGES = [
   { id: 'codigos', icon: 'server', label: 'DNS e códigos', page: Codes },
   { id: 'creditos', icon: 'shopping-cart', label: 'Créditos', resellerLabel: 'Renovar painel', page: Credits, whenDisabled: true },
   { id: 'recebimentos', icon: 'wallet', label: 'Recebimentos', page: Receiving, network: true },
-  { id: 'aplicativos', icon: 'link', label: 'Links úteis', page: Apps },
+  { id: 'aplicativos', icon: 'link', label: 'Aplicativos', page: Apps },
   { id: 'tutoriais', icon: 'list-video', label: 'Tutoriais', page: Tutorials },
   { id: 'suporte', icon: 'message-circle', label: 'Suporte', page: Support, whenDisabled: true },
   { id: 'conta', icon: 'settings', label: 'Configurações', page: Account, whenDisabled: true, hidden: true }, // botão no rodapé do menu
@@ -88,7 +88,8 @@ function Panel({ route }) {
   const disabled = me.state === 'disabled';
   const pages = PAGES.filter((p) => (!p.network || me.canBuyCredits) && (!disabled || p.whenDisabled))
     .map((p) => (!me.canBuyCredits && p.resellerLabel ? { ...p, label: p.resellerLabel } : p));
-  const current = pages.find((p) => p.id === route) || (disabled ? null : pages[0]);
+  const [section, subRoute] = route.split('/');
+  const current = pages.find((p) => p.id === section) || (disabled ? null : pages[0]);
   const Current = current?.page || Disabled;
   return (
     <Shell me={me} nav={pages} route={current?.id || ''}>
@@ -100,7 +101,7 @@ function Panel({ route }) {
           </Callout>
         </div>
       )}
-      <Current me={me} reload={reload} />
+      <Current me={me} reload={reload} sub={subRoute} />
     </Shell>
   );
 }

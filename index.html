@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#f6f7fa">
+  <meta name="theme-color" content="#f6f5fb">
   <script>
 (function () {
   var root = document.documentElement;
@@ -15,7 +15,7 @@
   window.ppTheme = {
     get: function () { return root.dataset.theme; },
     set: function (v) { try { localStorage.setItem('deltatv-theme', v); } catch (e) {} root.dataset.theme = v;
-      var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = v === 'light' ? '#f6f7fa' : '#0a0f1d'; },
+      var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = v === 'light' ? '#f6f5fb' : '#0a0818'; },
   };
 })();
   </script>

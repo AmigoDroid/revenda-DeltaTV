@@ -21,8 +21,6 @@
 .modal-foot { gap: 8px; }
 .drawer form .field:first-child { margin-top: 0; }
 .pop-head .btn { flex: none; }
-a.plat-go { margin-left: auto; }
-.plat-foot .btn { margin-left: auto; }
 .login-card .field + .field { margin-top: 0; }
 .login-card form, .login-card .stack { display: grid; gap: 14px; }
 .login-card .field + .field { margin-top: 0; }
@@ -55,3 +53,50 @@ a.plat-go { margin-left: auto; }
 .detail-block { margin-bottom: 22px; }
 .detail-block h3 { margin-bottom: 10px; font-size: 14px; font-weight: 800; }
 .detail-block .row-actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin-top: 14px; }
+
+/* Aplicativos DeltaTV */
+.hero-art { order: 2; width: 120px; flex: none; border-radius: var(--r-lg); box-shadow: 0 8px 28px -8px rgba(139, 92, 246, 0.6); }
+.hero-text { flex: 1; min-width: 0; }
+.dv-sub { margin: -6px 0 12px; padding: 0 20px; color: var(--text-3); font-size: 13px; }
+.dv-pad { padding: 0 20px 20px; }
+.dv-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.dv-card { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 14px; text-align: left; color: var(--text); font: inherit; background: var(--tile); border: 1px solid var(--line-2); border-radius: 16px; cursor: pointer; }
+.dv-card:hover, .dv-card:focus-visible { border-color: var(--accent); }
+.dv-card.is-on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 22px -4px rgba(157, 104, 255, 0.75); }
+.dv-ic { display: grid; place-items: center; width: 48px; height: 48px; overflow: hidden; color: var(--accent-text); background: var(--accent-soft); border-radius: 13px; }
+.dv-ic svg { width: 30px; height: 30px; }
+.dv-ic img { width: 100%; height: 100%; object-fit: cover; }
+.dv-card b { font-size: 15px; }
+.dv-card small { color: var(--text-3); font-size: 12px; line-height: 1.35; }
+.dv-tag { margin-top: auto; padding: 3px 9px; color: var(--ok); font-size: 11px; font-weight: 700; background: var(--ok-soft); border-radius: var(--r-pill); }
+.card-head .dv-tag { margin-top: 0; }
+.dv-count { color: var(--text-3); font-size: 12px; }
+.dv-hero { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 14px; padding: 22px; color: #fff; background: radial-gradient(circle at 86% 20%, #5633a0 0, transparent 40%), linear-gradient(118deg, #0d1022, #21123c 65%, #101023); border: 1px solid rgba(152, 118, 255, 0.38); border-radius: 18px; }
+.dv-hero h2 { font-size: 24px; font-weight: 800; line-height: 1.2; }
+.dv-hero h2 span { color: #a77aff; }
+.dv-hero p { margin-top: 6px; color: #d3cce8; font-size: 14px; }
+.dv-hero img { width: 180px; flex: none; border-radius: 14px; }
+.dv-guide { margin-top: 18px; scroll-margin-top: calc(var(--top-h) + 10px); }
+.dv-body { display: grid; justify-items: start; gap: 14px; padding: 0 20px 20px; }
+.dv-steps { display: grid; gap: 10px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.dv-steps li { display: flex; align-items: flex-start; gap: 12px; padding: 13px; background: var(--surface-2); border-radius: 13px; line-height: 1.5; }
+.dv-steps li b { display: grid; place-items: center; width: 27px; height: 27px; flex: none; color: #fff; font-size: 13px; background: #8b5cf6; border-radius: 50%; }
+.dv-steps code, .dv-host { color: var(--accent-text); font-weight: 800; overflow-wrap: anywhere; user-select: all; }
+.dv-code { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 14px 16px; border: 1px dashed var(--accent-line); border-radius: 13px; }
+.dv-code small { display: block; color: var(--text-3); font-size: 12px; }
+.dv-code strong { font-size: 24px; letter-spacing: 1px; user-select: all; }
+.dv-roku { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.dv-roku img { width: 116px; border-radius: 10px; }
+.dv-roku small { display: block; color: var(--text-3); }
+.dv-title { margin: 22px 0 12px; font-size: 17px; font-weight: 800; }
+.link-logo { width: 40px; height: 40px; flex: none; padding: 7px; object-fit: contain; background: #1d1438; border-radius: 10px; }
+
+@media (max-width: 1100px) { .dv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .dv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero-art { order: 0; align-self: center; width: 150px; }
+  .dv-hero { flex-direction: column; text-align: center; }
+  .dv-hero img { width: 200px; max-width: 100%; }
+  .dv-pad, .dv-body, .dv-sub { padding-left: 14px; padding-right: 14px; }
+  .dv-body > .btn, .dv-body .btn-row, .dv-body .btn-row .btn { width: 100%; justify-content: center; }
+}

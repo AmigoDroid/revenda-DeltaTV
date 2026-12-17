@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { Icon } from '../icons.jsx';
 import { rp } from '../api.js';
 import { ago, date, STATE, whatsapp } from '../format.js';
-import { CHANNELS, PLATFORM, PLATFORMS } from '../config.js';
-import { CopyButton, EmptyOk, ListItem, LoadError, Stat, Tabs, useLoad } from '../ui.jsx';
+import { CHANNELS } from '../config.js';
+import arte from '../assets/deltatv-arte.png';
+import DeviceGrid from './DeviceGrid.jsx';
+import { EmptyOk, ListItem, LoadError, Stat, Tabs, useLoad } from '../ui.jsx';
 import { useActivate } from './activate.jsx';
 
 const DISMISS = 'revenda-pro-channels-dismissed';
@@ -58,14 +60,14 @@ export default function Home({ me }) {
   const dash = useLoad(() => rp('/dashboard'));
   const notices = useLoad(() => rp('/notifications', { query: { limit: 8 } }));
   const d = dash.data;
-  const count = (id) => (d ? (d.platforms?.[id]?.active ?? 0) + (id === 'roku' ? d.platforms?.rokutv?.active ?? 0 : 0) + (id === 'web' ? d.platforms?.webtv?.active ?? 0 : 0) : '—');
   const read = async (id) => { await rp(`/notifications/${id}/read`, { method: 'PATCH' }).catch(() => {}); notices.reload(); };
   const days = me.daysLeft > 0 ? ` (${me.daysLeft} ${me.daysLeft === 1 ? 'dia' : 'dias'})` : '';
   return (
     <section className="page">
       <LoadError load={dash} />
       <header className="card hero">
-        <div>
+        <img className="hero-art" src={arte} alt="DeltaTV" />
+        <div className="hero-text">
           <h1>Olá, {me.name.split(' ')[0]}</h1>
           <p className={me.state === 'grace' ? 'is-warn' : ''}>
             {STATE[me.state]?.[0]} · {me.plan === 'trial' ? 'teste' : 'plano'} até {date(me.endsAt)}{days}
@@ -94,28 +96,13 @@ export default function Home({ me }) {
           : <Stat label="Dias de painel" value={Math.max(0, me.daysLeft)} hint={`até ${date(me.endsAt)}`} href="#/creditos" />}
       </div>
 
-      <div className="dash-split">
-        <section className="card" aria-labelledby="plat-t">
-          <div className="card-head"><h2 className="card-title" id="plat-t">Plataformas</h2></div>
-          <div className="platforms">
-            {PLATFORMS.map((p) => (
-              <article key={p.id} className="plat">
-                <div className="plat-tile">
-                  <span className="plat-tag"><Icon name="check" className="icon--sm" />Disponível</span>
-                  <span className="plat-mark"><Icon name={p.icon} />{PLATFORM[p.id] || p.name}</span>
-                </div>
-                <b>{p.name}</b>
-                <small>{p.store}</small>
-                <div className="plat-foot">
-                  <strong>{count(p.id)}</strong><span>ativos</span>
-                  {p.url
-                    ? <CopyButton text={p.url} label="" aria={`Copiar link do app ${p.name}`} done="Link copiado." className="small ghost" />
-                    : <a className="btn small ghost icon-only" href="#/aplicativos" aria-label={`Ver downloads para ${p.name}`}><Icon name="download" className="icon--sm" /></a>}
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
+      <section className="card" aria-labelledby="apps-t">
+        <div className="card-head"><h2 className="card-title" id="apps-t">Aplicativos DeltaTV</h2><a className="btn small ghost" href="#/aplicativos">Ver todos</a></div>
+        <p className="dv-sub">Toque no aparelho para ver como instalar.</p>
+        <div className="dv-pad"><DeviceGrid counts={d?.platforms} onPick={(id) => { window.location.hash = `#/aplicativos/${id}`; }} /></div>
+      </section>
+
+      <div>
         <ActionPanel overdue={d?.overdue || []} total={d?.overdueTotal || 0} notices={notices.data?.data || []} onRead={read} />
       </div>
     </section>
