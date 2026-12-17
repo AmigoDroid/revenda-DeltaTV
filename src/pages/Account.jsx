@@ -16,7 +16,7 @@ export default function Account({ me }) {
     })) toast('Senha alterada.');
   };
   const kv = [['Nome', me.name], ['E-mail', me.email], ['Tipo', me.role === 'master' ? 'Revenda Master' : 'Revenda'],
-    ['Situação', STATE[me.state]?.[0]], ['Vigência até', date(me.endsAt)], ['Valor do painel', `${money(me.priceCents)} por mês`]];
+    ['Situação', STATE[me.state]?.[0]], ['Vigência até', date(me.endsAt)], [me.isTop ? 'Mensalidade' : 'Valor do painel', `${money(me.isTop ? me.monthlyFeeCents : me.priceCents)} por mês`]];
   return (
     <Page title="Configurações">
       <Card icon="user" title="Minha conta" extra={<button type="button" className="btn small" onClick={changePassword}><Icon name="lock" className="icon--sm" />Trocar senha</button>}>

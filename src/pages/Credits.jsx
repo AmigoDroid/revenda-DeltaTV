@@ -7,7 +7,7 @@ import { Callout, Card, CopyButton, Empty, Field, ListItem, LoadError, Page, Pag
 const KIND = { topup: 'Compra de créditos', panel_renewal: 'Renovação de painel', transfer_in: 'Créditos recebidos', transfer_out: 'Créditos repassados', adjust: 'Ajuste' };
 
 const ORDER = { pending: 'Aguardando pagamento', claimed: 'Aguardando confirmação', waiting: 'Pago, aguardando liberação', rejected: 'Recusado' };
-const amountText = (o) => (o.kind === 'renewal' ? `${o.credits} mês(es)` : `${o.credits} crédito(s)`);
+const amountText = (o) => (o.kind === 'monthly' ? `Mensalidade · ${o.credits} mês(es)` : o.kind === 'renewal' ? `${o.credits} mês(es)` : `${o.credits} crédito(s)`);
 
 /** Mostra o Pix e confere sozinho se já foi pago (ou confirmado por quem vende). */
 function PixCharge({ charge, onChange }) {
@@ -32,7 +32,7 @@ function PixCharge({ charge, onChange }) {
     const current = await run(() => rp(`/credits/charges/${charge.id}/claim`, { method: 'POST', body: {} }));
     if (current) { setStatus(current.status); onChange(); }
   };
-  if (status === 'paid') return <div className="pix-box"><b>Pagamento confirmado. {charge.kind === 'renewal' ? 'Seu painel foi renovado.' : 'Os créditos estão no seu saldo.'}</b></div>;
+  if (status === 'paid') return <div className="pix-box"><b>Pagamento confirmado. {charge.kind === 'credits' || !charge.kind ? 'Os créditos estão no seu saldo.' : 'Seu painel foi renovado.'}</b></div>;
   if (status === 'waiting') return <div className="pix-box"><b>Pagamento recebido.</b><span>A liberação sai assim que quem vendeu tiver créditos; avise essa pessoa.</span></div>;
   if (!open) return <div className="pix-box"><b>{status === 'rejected' ? `Pedido recusado${note ? `: ${note}` : ''}.` : 'Este Pix não foi concluído. Gere um novo.'}</b></div>;
   const image = charge.qrCodeBase64 && (charge.qrCodeBase64.startsWith('data:') ? charge.qrCodeBase64 : `data:image/png;base64,${charge.qrCodeBase64}`);
@@ -64,6 +64,7 @@ export default function Credits({ me, reload }) {
   const [page, setPage] = useState(1);
   const load = useLoad(() => rp('/credits', { query: { page, pageSize: 20 } }), [page]);
   const [quantity, setQuantity] = useState(1);
+  const [months, setMonths] = useState(1);
   const [charge, setCharge] = useState(null);
   const [busy, setBusy] = useState(false);
   const info = load.data;
@@ -85,9 +86,9 @@ export default function Credits({ me, reload }) {
     if (result) setCharge(result);
   };
 
-  const buy = async (e) => {
-    e.preventDefault(); setBusy(true);
-    const result = await run(() => rp('/credits', { method: 'POST', body: { credits: Number(quantity) } }));
+  const buy = async (e, body) => {
+    e.preventDefault(); setBusy(true); setCharge(null);
+    const result = await run(() => rp('/credits', { method: 'POST', body }));
     if (result) { setCharge(result); load.reload(); }
     setBusy(false);
   };
@@ -99,37 +100,47 @@ export default function Credits({ me, reload }) {
   };
 
   const master = me.role === 'master';
+  const top = Boolean(me.isTop); // Master principal: mensalidade em dinheiro + créditos para a rede
   const payTo = info?.payTo;
   const contact = payTo?.phone || me.supportContact;
+  const buyCard = ({ title, label, value, change, max, unit, body }) => (
+    <Card icon="shopping-cart" title={title}>
+      <form className="buy-form" onSubmit={(e) => buy(e, body)}>
+        {payTo && <p className="muted">Você paga para: <b>{payTo.name}</b></p>}
+        <Field label={label}>
+          <input type="number" min="1" max={max} step="1" required value={value} onChange={(e) => { change(e.target.value); setCharge(null); }} />
+        </Field>
+        <div className="buy-total"><span className="muted">Total</span><b>{info ? money(unit * (Number(value) || 0)) : '—'}</b></div>
+        <button className="btn primary" disabled={busy || !info?.canBuy}><Icon name="qr-code" />Pagar</button>
+        {info && !info.canBuy && <Callout>{payTo?.name} ainda não recebe por aqui. Combine o pagamento direto{contact ? `: ${contact}` : '.'}</Callout>}
+      </form>
+    </Card>
+  );
+  const due = me.daysLeft > 0 ? `faltam ${me.daysLeft} dia(s)` : 'vencido';
   return (
-    <Page title={master ? 'Créditos' : 'Renovar painel'} sub={master
-      ? '1 crédito = 1 mês de 1 painel. Serve para criar ou renovar revendas e o seu próprio painel. Clientes e aparelhos não gastam crédito.'
-      : 'Pague a mensalidade do seu painel para quem está acima de você. Clientes e aparelhos não têm custo extra.'}>
+    <Page title={top ? (master ? 'Mensalidade e créditos' : 'Mensalidade') : master ? 'Créditos' : 'Renovar painel'} sub={top
+      ? `A mensalidade mantém o seu painel ativo.${master ? ' Os créditos são para a sua rede: 1 crédito = 1 mês de 1 revenda.' : ''}`
+      : master
+        ? '1 crédito = 1 mês de 1 painel. Serve para criar ou renovar revendas e o seu próprio painel. Clientes e aparelhos não gastam crédito.'
+        : 'Pague a mensalidade do seu painel para quem está acima de você. Clientes e aparelhos não têm custo extra.'}>
       <LoadError load={load} />
       <div className="stats stats--compact">
-        {master
-          ? <Stat label="Saldo de créditos" value={info?.balance ?? me.credits} hint="disponíveis" />
-          : <Stat label="Painel vence em" value={date(me.endsAt)} hint={me.daysLeft > 0 ? `faltam ${me.daysLeft} dia(s)` : 'vencido'} />}
-        <Stat label={master ? 'Valor de 1 crédito' : 'Valor por mês'} value={info ? money(info.priceCents) : null} hint={payTo ? `você paga para ${payTo.name}` : ''} />
+        {(top || !master) && <Stat label="Painel vence em" value={date(me.endsAt)} hint={due} />}
+        {top && <Stat label="Mensalidade" value={info ? money(info.monthlyFeeCents) : null} hint={payTo ? `você paga para ${payTo.name}` : ''} />}
+        {master && <Stat label="Saldo de créditos" value={info?.balance ?? me.credits} hint="disponíveis" />}
+        {(master || !top) && <Stat label={master ? 'Valor de 1 crédito' : 'Valor por mês'} value={info ? money(info.priceCents) : null} hint={payTo ? `você paga para ${payTo.name}` : ''} />}
       </div>
-      {master && (
+      {master && !top && (
         <div className="card banner">
           <div className="banner-text"><b>Renovar o meu painel com o saldo</b><span>Cada mês gasta 1 crédito.</span></div>
           <button type="button" className="btn primary" onClick={renew} disabled={!me.credits}><Icon name="refresh-cw" className="icon--sm" />Renovar meu painel</button>
         </div>
       )}
       <div className="buy-grid">
-        <Card icon="shopping-cart" title={master ? 'Comprar créditos' : 'Renovar meu painel'}>
-          <form className="buy-form" onSubmit={buy}>
-            {payTo && <p className="muted">Você paga para: <b>{payTo.name}</b></p>}
-            <Field label={master ? 'Quantidade' : 'Meses'}>
-              <input type="number" min="1" max={info?.maxRecharge || 36} step="1" required value={quantity} onChange={(e) => { setQuantity(e.target.value); setCharge(null); }} />
-            </Field>
-            <div className="buy-total"><span className="muted">Total</span><b>{info ? money(info.priceCents * (Number(quantity) || 0)) : '—'}</b></div>
-            <button className="btn primary" disabled={busy || !info?.canBuy}><Icon name="qr-code" />Pagar</button>
-            {info && !info.canBuy && <Callout>{payTo?.name} ainda não recebe por aqui. Combine o pagamento direto{contact ? `: ${contact}` : '.'}</Callout>}
-          </form>
-        </Card>
+        {top && buyCard({ title: 'Pagar mensalidade', label: 'Meses', value: months, change: setMonths, max: 36, unit: info?.monthlyFeeCents,
+          body: { credits: Number(months), kind: 'monthly' } })}
+        {(master || !top) && buyCard({ title: master ? 'Comprar créditos' : 'Renovar meu painel', label: master ? 'Quantidade' : 'Meses', value: quantity, change: setQuantity,
+          max: info?.maxRecharge || 36, unit: info?.priceCents, body: { credits: Number(quantity) } })}
         <Card icon="qr-code" title="Pagamento">
           {charge ? <PixCharge key={charge.id} charge={charge} onChange={paid} />
             : <Empty icon="qr-code" title="Escolha a quantidade e toque em Pagar" text="O código aparece aqui e a liberação entra assim que o pagamento é confirmado." />}
