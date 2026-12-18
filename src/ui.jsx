@@ -187,7 +187,7 @@ export function RowActions({ items, inline }) {
     if (!open && box.current) {
       const r = box.current.getBoundingClientRect();
       const below = window.innerHeight - r.bottom;
-      setPos({ right: Math.max(8, window.innerWidth - r.right), ...(below > 260 ? { top: r.bottom + 4 } : { bottom: window.innerHeight - r.top + 4 }) });
+      setPos({ left: Math.max(8, Math.min(r.left, window.innerWidth - 226)), ...(below > 260 ? { top: r.bottom + 4 } : { bottom: window.innerHeight - r.top + 4 }) });
     }
     setOpen(!open);
   };
