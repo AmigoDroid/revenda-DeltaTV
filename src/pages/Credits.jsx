@@ -133,19 +133,19 @@ export default function Credits({ me, reload }) {
       ? `A mensalidade mantém o seu painel ativo.${master ? ' Os créditos são para a sua rede: 1 crédito = 1 mês de 1 revenda.' : ''}`
       : master
         ? '1 crédito = 1 mês do painel de 1 revenda abaixo de você. Você compra os créditos de quem está logo acima e usa para criar e renovar a sua rede. O seu próprio painel é pago a quem está acima.'
-        : `Pague o seu painel para quem está acima de você. Clientes e aparelhos não têm custo extra.${blocked ? '' : ' Depois do teste você também pode montar a sua rede.'}`}>
+        : `Pague a mensalidade do seu painel a quem está acima de você. Clientes e aparelhos não têm custo extra.${blocked ? '' : ' Depois do teste você também pode montar a sua rede.'}`}>
       <LoadError load={load} />
       <div className="stats stats--compact">
         <Stat label="Painel vence em" value={date(me.endsAt)} hint={due} />
-        {top && <Stat label="Mensalidade" value={info ? money(info.monthlyFeeCents) : null} hint={payTo ? `você paga para ${payTo.name}` : ''} />}
+        <Stat label="Mensalidade do painel" value={info ? money(info.monthlyFeeCents) : null} hint={payTo ? `você paga para ${payTo.name}` : ''} />
         {master && <Stat label="Saldo de créditos" value={info?.balance ?? me.credits} hint="disponíveis" />}
-        {(master || !top) && <Stat label={master ? 'Valor de 1 crédito' : 'Valor por mês'} value={info ? money(info.priceCents) : null} hint={payTo ? `você paga para ${payTo.name}` : ''} />}
+        {master && <Stat label="Valor de 1 crédito" value={info ? money(info.priceCents) : null} hint={payTo ? `você paga para ${payTo.name}` : ''} />}
       </div>
       {master && !top && <Callout>Os créditos servem só para criar e renovar as revendas abaixo de você. O seu painel você paga a {payTo?.name || 'quem está acima'} em "Pagar meu painel".</Callout>}
       <div className="buy-grid">
         {top && buyCard({ title: 'Pagar mensalidade', label: 'Meses', value: months, change: setMonths, max: 36, unit: info?.monthlyFeeCents,
           body: { credits: Number(months), kind: 'monthly' } })}
-        {!top && buyCard({ title: 'Pagar meu painel', label: 'Meses', value: months, change: setMonths, max: 36, unit: info?.priceCents,
+        {!top && buyCard({ title: 'Pagar meu painel', label: 'Meses', value: months, change: setMonths, max: 36, unit: info?.monthlyFeeCents,
           body: { credits: Number(months), kind: 'renewal' } })}
         {master && buyCard({ title: 'Comprar créditos', label: 'Quantidade', value: quantity, change: setQuantity,
           min: minCredits, max: info?.maxRecharge || 36, unit: creditPrice(Number(quantity) || 0), options: tiers, body: { credits: Number(quantity), kind: 'credits' } })}
