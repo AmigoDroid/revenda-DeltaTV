@@ -182,18 +182,21 @@ export function RowActions({ items, inline }) {
   const list = items.filter(Boolean);
   const [open, setOpen] = useState(false);
   const box = useRef(null);
+  const pop = useRef(null);
   const [pos, setPos] = useState({ top: 0, right: 0 });
   const toggle = () => {
     if (!open && box.current) {
       const r = box.current.getBoundingClientRect();
-      const below = window.innerHeight - r.bottom;
-      setPos({ left: Math.max(8, Math.min(r.left, window.innerWidth - 226)), ...(below > 260 ? { top: r.bottom + 4 } : { bottom: window.innerHeight - r.top + 4 }) });
+      const below = window.innerHeight - r.bottom - 12, above = r.top - 12;
+      const up = below < Math.min(list.length * 42 + 12, 320) && above > below;
+      const room = Math.max(120, up ? above : below);
+      setPos({ left: Math.max(8, Math.min(r.right - 210, window.innerWidth - 218)), maxHeight: room, ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }) });
     }
     setOpen(!open);
   };
   useEffect(() => {
     if (!open) return undefined;
-    const scroll = () => setOpen(false);
+    const scroll = (e) => { if (!pop.current?.contains(e.target)) setOpen(false); };
     window.addEventListener('scroll', scroll, true);
     const close = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
     const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
@@ -207,7 +210,7 @@ export function RowActions({ items, inline }) {
     <span className="rowmenu" ref={box}>
       <button type="button" className="btn small" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>Ações <Icon name="chevron-down" className="icon--sm" /></button>
       {open && (
-        <div className="rowmenu-pop" role="menu" style={pos}>
+        <div className="rowmenu-pop" role="menu" ref={pop} style={pos}>
           {list.map((i) => <button key={i.label} type="button" role="menuitem" className={i.danger ? 'danger' : ''} onClick={() => { setOpen(false); i.onClick(); }}>{i.label}</button>)}
         </div>
       )}

@@ -142,4 +142,4 @@ select, .control select { color-scheme: light dark; background-color: var(--surf
 :root[data-theme='dark'] select, :root[data-theme='dark'] .control select { color-scheme: dark; }
 :root[data-theme='light'] select, :root[data-theme='light'] .control select { color-scheme: light; }
 select option, select optgroup { background-color: var(--surface); color: var(--text); }
-.rowmenu-pop { max-height: min(70vh, 460px); overflow-y: auto; }
+.rowmenu-pop { overflow-y: auto; overscroll-behavior: contain; }
