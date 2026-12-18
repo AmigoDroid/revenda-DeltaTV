@@ -8,7 +8,7 @@ export const whatsapp = (phone) => {
   return digits.length < 10 ? null : `https://wa.me/${digits.length <= 11 ? `55${digits}` : digits}`;
 };
 /** Teste, ativa, vencida (carência) ou desativada. */
-export const STATE = { trial: ['Teste grátis', 'info'], active: ['Ativa', 'ok'], grace: ['Vencida (carência)', 'warn'], disabled: ['Desativada', 'bad'] };
+export const STATE = { trial: ['Teste grátis', 'info'], active: ['Ativa', 'ok'], grace: ['Vencida (carência)', 'warn'], disabled: ['Desativada', 'bad'], suspended: ['Suspensa', 'bad'] };
 export const ago = (v) => {
   if (!v) return '—';
   const m = Math.max(0, Math.round((Date.now() - new Date(v).getTime()) / 60000));

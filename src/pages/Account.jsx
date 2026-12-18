@@ -1,7 +1,7 @@
-import { api } from '../api.js';
 import { Icon } from '../icons.jsx';
 import { date, money, STATE, levelName } from '../format.js';
-import { Card, Page, useUi } from '../ui.jsx';
+import { api, rp } from '../api.js';
+import { Card, Page, useLoad, useUi } from '../ui.jsx';
 
 export default function Account({ me }) {
   const { form, toast } = useUi();
@@ -15,6 +15,19 @@ export default function Account({ me }) {
       onSubmit: (v) => api('/auth/change-password', { method: 'POST', body: v }),
     })) toast('Senha alterada.');
   };
+  const contacts = useLoad(() => (me.canCreateResellers ? rp('/support/contacts') : Promise.resolve(null)));
+  const editContacts = async () => {
+    const c = contacts.data || {};
+    if (await form({
+      title: 'Contatos de suporte', submit: 'Salvar',
+      text: 'As revendas abaixo de você veem os botões "Chamar no WhatsApp" e "Chamar no Telegram" no Suporte. O número e o usuário não aparecem para elas: o botão só abre a conversa. Deixe vazio para desligar o canal.',
+      fields: [
+        { name: 'whatsapp', label: 'WhatsApp (com DDD)', type: 'tel', value: c.whatsapp ? `+${c.whatsapp}` : '', maxLength: 40 },
+        { name: 'telegram', label: 'Usuário do Telegram (ex.: @minhaloja)', value: c.telegram ? `@${c.telegram}` : '', maxLength: 80 },
+      ],
+      onSubmit: (v) => rp('/support/contacts', { method: 'PUT', body: { whatsapp: v.whatsapp.trim(), telegram: v.telegram.trim() } }),
+    })) { contacts.reload(); toast('Contatos salvos.'); }
+  };
   const kv = [['Nome', me.name], ['E-mail', me.email], ['Tipo', levelName(me.level)],
     ['Situação', STATE[me.state]?.[0]], ['Vigência até', date(me.endsAt)], [me.isTop ? 'Mensalidade' : 'Valor do painel', `${money(me.isTop ? me.monthlyFeeCents : me.priceCents)} por mês`]];
   return (
@@ -22,6 +35,17 @@ export default function Account({ me }) {
       <Card icon="user" title="Minha conta" extra={<button type="button" className="btn small" onClick={changePassword}><Icon name="lock" className="icon--sm" />Trocar senha</button>}>
         <dl className="kv">{kv.map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd>{v ?? '—'}</dd></div>)}</dl>
       </Card>
+      {me.canCreateResellers && (
+        <Card icon="message-circle" title="Contatos de suporte da minha rede" extra={<button type="button" className="btn small" onClick={editContacts}>Editar</button>}>
+          <div className="card-body">
+            <p className="muted">Como as revendas abaixo de você falam com você. O chat do painel está sempre disponível; WhatsApp e Telegram aparecem só se você configurar aqui.</p>
+            <dl className="kv">
+              <div style={{ display: 'contents' }}><dt>WhatsApp</dt><dd>{contacts.data?.whatsapp ? 'Configurado' : 'Não configurado'}</dd></div>
+              <div style={{ display: 'contents' }}><dt>Telegram</dt><dd>{contacts.data?.telegram ? 'Configurado' : 'Não configurado'}</dd></div>
+            </dl>
+          </div>
+        </Card>
+      )}
       <Card icon="info" title="Como funciona">
         <div className="card-body">
           <ul className="note-list">

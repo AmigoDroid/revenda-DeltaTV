@@ -60,6 +60,24 @@ export const PANEL_GUIDES = [
     s('Histórico', 'Em "Ações > Histórico" veja quando o servidor caiu e voltou.', 'Se vários clientes reclamarem ao mesmo tempo, confira aqui antes de mexer nas TVs.'),
     s('Mudou o endereço do DNS?', 'Ao editar o endereço, as TVs são avisadas e passam a usar o novo na hora, sem o cliente refazer nada.'),
   ] },
+  { slug: 'falar-com-quem-cuida', category: 'Suporte', title: 'Pedir ajuda para a revenda de cima', summary: 'Chat, WhatsApp ou Telegram com seu nome e e-mail já preenchidos.', go: 'suporte', goLabel: 'Abrir Suporte', steps: [
+    s('Abra Suporte', 'No topo aparece o cartão "Falar com" e o nome de quem cuida da sua revenda.'),
+    s('Escolha o canal', '"Chat do painel" abre a conversa aqui mesmo, no canto da tela. "Chamar no WhatsApp" e "Chamar no Telegram" abrem a conversa direto, sem você ver ou digitar número.'),
+    s('Já vai identificado', 'No WhatsApp a mensagem já sai com seu nome, e-mail e identificação. No Telegram o texto é copiado: é só colar na conversa.', 'Só aparecem os canais que a revenda de cima configurou. Se não houver nenhum, abra um chamado.'),
+  ] },
+  { slug: 'configurar-contatos-rede', category: 'Minha rede', network: true, title: 'Configurar os contatos de suporte da sua rede', summary: 'Libere WhatsApp e Telegram para as revendas abaixo de você.', go: 'conta', goLabel: 'Abrir Configurações', steps: [
+    s('Abra Configurações', 'Procure o cartão "Contatos de suporte da minha rede" e toque em Editar.'),
+    s('Informe os contatos', 'WhatsApp com DDD e o usuário do Telegram (ex.: @minhaloja). Deixe vazio para desligar um canal.'),
+    s('Pronto', 'As revendas abaixo de você passam a ver os botões no Suporte. O número e o usuário não aparecem para elas: o botão só abre a conversa.', 'O chat do painel está sempre disponível, sem configurar nada.'),
+  ] },
+  { slug: 'gerenciar-revendas', category: 'Minha rede', network: true, title: 'Gerenciar as revendas da sua rede', summary: 'Busca, detalhes, anotações, suspensão e senha.', go: 'revendas', goLabel: 'Abrir Minhas revendas', steps: [
+    s('Ache rápido', 'Use a barra de busca (nome, e-mail ou WhatsApp) e o filtro de situação: ativas, em teste, vencidas, desativadas ou suspensas.'),
+    s('Veja os detalhes', 'Em Ações > Ver detalhes: saldo de créditos, clientes, aparelhos e quantas revendas ela tem abaixo.'),
+    s('Converse com ela', 'Ações > Conversar no chat abre a conversa no canto da tela. "Chamar no WhatsApp" abre a conversa com uma mensagem pronta.'),
+    s('Edite e anote', 'Ações > Editar dados e anotação: mude o nome e o WhatsApp e guarde uma anotação só sua (ex.: "paga todo dia 5").'),
+    s('Suspenda quem não pagou', 'Ações > Suspender tira o acesso da revenda e dos clientes dela. Reative quando ela pagar. Só você reativa o que você suspendeu.'),
+    s('Esqueceu a senha?', 'Ações > Redefinir senha: você define uma nova, ela é desconectada de todos os aparelhos e entra com a nova.', 'Combine a senha por uma conversa segura, nunca em grupo.'),
+  ] },
   { slug: 'painel-e-creditos', category: 'Pagamentos', title: 'Renovar o painel e comprar créditos', summary: 'O que fazer antes do vencimento.', go: 'creditos', goLabel: 'Abrir pagamentos', steps: [
     s('Olhe a data no topo', 'Verde: longe. Amarelo: faltam até 7 dias. Vermelho: faltam 3 dias ou menos. No dia, pisca.'),
     s('Toque na data', 'Ela abre a tela de renovação ou de créditos.'),
