@@ -28,8 +28,32 @@ export function useDeviceActions(done) {
       onSubmit: (v) => rp(`/devices/${device.id}`, { method: 'DELETE', body: { confirmMac: v.confirmMac.trim(), reason: v.reason.trim() } }),
     })) done();
   };
+  // Controle remoto da TV: tudo pelo WebSocket do aparelho (se a TV estiver offline, o comando espera na fila).
+  const { run, toast } = useUi();
+  const remote = async (device, type, ok, note) => {
+    const r = await run(() => rp(`/devices/${device.id}/remote`, { method: 'POST', body: { type, ...(note ? { note } : {}) } }));
+    if (r) toast(ok);
+  };
+  const message = async (device) => {
+    await form({
+      title: 'Enviar mensagem para a TV', text: device.mac, submit: 'Enviar',
+      fields: [{ name: 'note', label: 'Mensagem (3 a 180 caracteres)', type: 'textarea', required: true, minLength: 3, maxLength: 180, rows: 3 }],
+      onSubmit: (v) => rp(`/devices/${device.id}/remote`, { method: 'POST', body: { type: 'show-message', note: v.note.trim() } }),
+    }) && toast('Mensagem enviada para a TV.');
+  };
+  const removeList = async (device) => {
+    if (await form({
+      title: 'Apagar lista da TV', submit: 'Apagar lista', danger: true, text: `Remove a lista desta revenda da TV ${device.mac}. A TV é avisada na hora.`,
+      fields: [{ name: 'reason', label: 'Motivo', required: true, minLength: 3, maxLength: 500 }],
+      onSubmit: (v) => rp(`/devices/${device.id}/remove-list`, { method: 'POST', body: { reason: v.reason.trim() } }),
+    })) done();
+  };
   return (a) => [
     a.mac && { label: a.status === 'revoked' ? 'Ativar' : 'Trocar acesso', onClick: () => open(a.mac) },
+    a.status !== 'revoked' && { label: 'Atualizar catálogo da TV', onClick: () => remote(a, 'refresh-catalog', 'TV avisada para atualizar o catálogo.') },
+    a.status !== 'revoked' && { label: 'Limpar cache da TV', onClick: () => remote(a, 'clear-cache', 'TV avisada para limpar o cache.') },
+    a.status !== 'revoked' && { label: 'Enviar mensagem à TV', onClick: () => message(a) },
+    a.status !== 'revoked' && { label: 'Apagar lista da TV', danger: true, onClick: () => removeList(a) },
     a.status === 'active' && { label: 'Bloquear', onClick: () => change(a, 'block', 'Bloquear') },
     a.status === 'blocked' && { label: 'Desbloquear', onClick: () => change(a, 'unblock', 'Desbloquear') },
     a.status !== 'revoked' && { label: 'Desvincular', onClick: () => change(a, 'revoke', 'Desvincular') },
