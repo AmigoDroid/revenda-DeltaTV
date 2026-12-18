@@ -60,7 +60,7 @@ function PixCharge({ charge, onChange }) {
 }
 
 export default function Credits({ me, reload }) {
-  const { form, run } = useUi();
+  const { run } = useUi();
   const [page, setPage] = useState(1);
   const load = useLoad(() => rp('/credits', { query: { page, pageSize: 20 } }), [page]);
   const [quantity, setQuantity] = useState(1);
@@ -94,13 +94,6 @@ export default function Credits({ me, reload }) {
     if (result) { setCharge(result); load.reload(); }
     setBusy(false);
   };
-  const renew = async () => {
-    const idempotencyKey = crypto.randomUUID();
-    if (await form({ title: 'Renovar meu painel', submit: 'Renovar', text: `1 crédito por mês. Saldo: ${me.credits}.`,
-      fields: [{ name: 'months', label: 'Meses', type: 'number', min: 1, max: 36, step: 1, value: 1, required: true }],
-      onSubmit: (v) => rp('/renew', { method: 'POST', body: { months: Number(v.months), idempotencyKey } }) })) paid();
-  };
-
   const master = Boolean(me.canBuyCredits);
   const top = Boolean(me.isTop); // Master principal: mensalidade em dinheiro + créditos para a rede
   const payTo = info?.payTo;
@@ -136,10 +129,10 @@ export default function Credits({ me, reload }) {
   );
   const due = me.daysLeft > 0 ? `faltam ${me.daysLeft} dia(s)` : 'vencido';
   return (
-    <Page title={top ? (master ? 'Mensalidade e créditos' : 'Mensalidade') : master ? 'Créditos e painel' : 'Renovar painel'} sub={top
+    <Page title={top ? (master ? 'Mensalidade e créditos' : 'Mensalidade') : master ? 'Créditos e meu painel' : 'Renovar painel'} sub={top
       ? `A mensalidade mantém o seu painel ativo.${master ? ' Os créditos são para a sua rede: 1 crédito = 1 mês de 1 revenda.' : ''}`
       : master
-        ? '1 crédito = 1 mês de 1 painel. Serve para criar ou renovar as suas revendas e o seu próprio painel. Você paga para quem está logo acima.'
+        ? '1 crédito = 1 mês do painel de 1 revenda abaixo de você. Você compra os créditos de quem está logo acima e usa para criar e renovar a sua rede. O seu próprio painel é pago a quem está acima.'
         : `Pague o seu painel para quem está acima de você. Clientes e aparelhos não têm custo extra.${blocked ? '' : ' Depois do teste você também pode montar a sua rede.'}`}>
       <LoadError load={load} />
       <div className="stats stats--compact">
@@ -148,12 +141,7 @@ export default function Credits({ me, reload }) {
         {master && <Stat label="Saldo de créditos" value={info?.balance ?? me.credits} hint="disponíveis" />}
         {(master || !top) && <Stat label={master ? 'Valor de 1 crédito' : 'Valor por mês'} value={info ? money(info.priceCents) : null} hint={payTo ? `você paga para ${payTo.name}` : ''} />}
       </div>
-      {master && !top && (
-        <div className="card banner">
-          <div className="banner-text"><b>Renovar o meu painel com o saldo</b><span>Cada mês gasta 1 crédito.</span></div>
-          <button type="button" className="btn primary" onClick={renew} disabled={!me.credits}><Icon name="refresh-cw" className="icon--sm" />Renovar meu painel</button>
-        </div>
-      )}
+      {master && !top && <Callout>Os créditos servem só para criar e renovar as revendas abaixo de você. O seu painel você paga a {payTo?.name || 'quem está acima'} em "Pagar meu painel".</Callout>}
       <div className="buy-grid">
         {top && buyCard({ title: 'Pagar mensalidade', label: 'Meses', value: months, change: setMonths, max: 36, unit: info?.monthlyFeeCents,
           body: { credits: Number(months), kind: 'monthly' } })}

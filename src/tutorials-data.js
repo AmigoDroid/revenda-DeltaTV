@@ -88,7 +88,8 @@ export const PANEL_GUIDES = [
   { slug: 'painel-e-creditos', category: 'Pagamentos', title: 'Renovar o painel e comprar créditos', summary: 'O que fazer antes do vencimento.', go: 'creditos', goLabel: 'Abrir pagamentos', steps: [
     s('Olhe a data no topo', 'Verde: longe. Amarelo: faltam até 7 dias. Vermelho: faltam 3 dias ou menos. No dia, pisca.'),
     s('Toque na data', 'Ela abre a tela de renovação ou de créditos.'),
-    s('Pague', 'Escolha os meses ou a quantidade, toque em Pagar e siga as instruções. O painel libera quando o pagamento é confirmado.'),
+    s('Pague o seu painel', 'Em "Pagar meu painel" escolha os meses e pague a quem está logo acima de você. O Master do topo paga a mensalidade. O painel libera quando o pagamento é confirmado.'),
+    s('Créditos são para a sua rede', 'Em "Comprar créditos" você compra de quem está acima (pelo mesmo valor de renovação) e usa só para criar e renovar as revendas abaixo de você. Crédito não renova o seu próprio painel.'),
     s('Se vencer', 'O painel ainda funciona por 3 dias. Depois é desativado e os clientes perdem o acesso até renovar.'),
   ] },
   { slug: 'instalar-no-celular', category: 'Painel', title: 'Instalar o painel no celular', summary: 'Abra o painel como um aplicativo.', steps: [
