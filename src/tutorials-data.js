@@ -19,7 +19,7 @@ export const PANEL_GUIDES = [
   ] },
   { slug: 'clientes', category: 'Clientes', title: 'Cadastrar e renovar clientes', summary: 'Vencimento, valor mensal e a TV do cliente na mesma lista.', go: 'clientes', goLabel: 'Abrir Clientes e TVs', steps: [
     s('Cadastre o cliente', 'Em Clientes, toque em "Novo cliente" e informe nome, MAC, WhatsApp, vencimento e valor mensal.'),
-    s('Renove quando ele pagar', 'Use "+1 mês" no cliente: o vencimento anda um mês.'),
+    s('Renove quando ele pagar', 'Use o botão "Renovar +1 mês" no topo da lista: marque os clientes que pagaram (ou escolha "todos os vencidos da página") e confirme. O vencimento de cada um anda um mês.'),
     s('Acompanhe os vencidos', 'Filtre por "Vencidos" ou "Vencem em 7 dias". A tela inicial também mostra quem está vencido, com atalho para o WhatsApp.'),
     s('Ache rápido', 'Digite o nome ou o MAC na busca do topo e toque no resultado para abrir o cadastro.'),
   ] },
@@ -35,7 +35,7 @@ export const PANEL_GUIDES = [
   ] },
   { slug: 'controle-remoto-tv', category: 'TVs', title: 'Controlar a TV do cliente pelo painel', summary: 'Atualizar catálogo, limpar cache e enviar mensagem sem ligar para o cliente.', go: 'clientes', goLabel: 'Abrir Clientes e TVs', steps: [
     s('Abra Clientes e TVs', 'Cada linha mostra o cliente, o vencimento e a TV dele: online ou offline e o que está assistindo.'),
-    s('Toque em "Ações" na linha do cliente', 'O menu reúne o cadastro (+1 mês, editar) e tudo o que dá para fazer na TV dele. No celular ele abre sempre dentro da tela.'),
+    s('Toque em "Ações" na linha do cliente', 'O menu reúne editar o cliente e tudo o que dá para fazer na TV dele. "Excluir" apaga o cliente, a lista da TV e o aparelho de uma vez. No celular ele abre sempre dentro da tela.'),
     s('Atualizar catálogo', 'A TV baixa de novo os filmes, séries e canais do servidor. Use quando o cliente disser que não aparece um conteúdo novo.'),
     s('Limpar cache da TV', 'Apaga as cópias guardadas no aparelho (imagens, capas, informações dos filmes). Use quando algo aparece desatualizado ou travado.', 'Os comandos chegam em poucos segundos com a TV ligada e o app aberto. TV desligada recebe quando ligar, por alguns minutos.'),
     s('Enviar mensagem', 'Escreva de 3 a 180 caracteres. O texto aparece na tela da TV, útil para avisar de vencimento ou manutenção.'),

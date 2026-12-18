@@ -178,7 +178,7 @@ export const LoadError = ({ load }) => (load.error ? (
 ) : null);
 
 /** Menuzinho "⋯" por linha (`inline` mostra os botões soltos, para dentro de gavetas). */
-export function RowActions({ items, inline }) {
+export function RowActions({ items, inline, label = 'Ações', icon }) {
   const list = items.filter(Boolean);
   const [open, setOpen] = useState(false);
   const box = useRef(null);
@@ -208,7 +208,7 @@ export function RowActions({ items, inline }) {
   if (list.length === 1) { const i = list[0]; return <button type="button" className={`btn small ${i.danger ? 'danger' : ''}`} onClick={i.onClick}>{i.label}</button>; }
   return (
     <span className="rowmenu" ref={box}>
-      <button type="button" className="btn small" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>Ações <Icon name="chevron-down" className="icon--sm" /></button>
+      <button type="button" className="btn small" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>{icon && <><Icon name={icon} className="icon--sm" />{' '}</>}{label} <Icon name="chevron-down" className="icon--sm" /></button>
       {open && (
         <div className="rowmenu-pop" role="menu" ref={pop} style={pos}>
           {list.map((i) => <button key={i.label} type="button" role="menuitem" className={i.danger ? 'danger' : ''} onClick={() => { setOpen(false); i.onClick(); }}>{i.label}</button>)}
@@ -219,13 +219,13 @@ export function RowActions({ items, inline }) {
 }
 
 /** Tabela com estados de carregando, erro e vazio. `columns`: [[título, render]]. */
-export function Table({ load, rows = [], columns, emptyIcon, emptyTitle = 'Nada encontrado', emptyText }) {
+export function Table({ load, rows = [], columns, emptyIcon, emptyTitle = 'Nada encontrado', emptyText, head = {} }) {
   return (
     <>
       <LoadError load={load} />
       <div className="table-wrap">
         <table className="table">
-          <thead><tr>{columns.map(([name]) => <th key={name} className={name === 'Ações' ? 'actions' : undefined}>{name === 'Ações' ? '' : name}</th>)}</tr></thead>
+          <thead><tr>{columns.map(([name]) => <th key={name} className={name === 'Ações' ? 'actions' : undefined}>{name === 'Ações' ? '' : (head[name] ?? name)}</th>)}</tr></thead>
           <tbody>
             {load.loading && !rows.length
               ? Array.from({ length: 4 }, (_, r) => <tr key={r}>{columns.map(([name]) => <td key={name}><span className="skeleton" /></td>)}</tr>)
