@@ -136,3 +136,9 @@
 .rowmenu-pop button { text-align: left; padding: 10px 12px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .rowmenu-pop button:hover, .rowmenu-pop button:focus-visible { background: rgba(124, 58, 237, .12); outline: none; }
 .rowmenu-pop button.danger { color: #dc2626; }
+
+/* Listas de opções acompanham o tema (no escuro o menu nativo abria claro). */
+select, .control select { color-scheme: light dark; background-color: var(--surface); color: var(--text); }
+:root[data-theme='dark'] select, :root[data-theme='dark'] .control select { color-scheme: dark; }
+:root[data-theme='light'] select, :root[data-theme='light'] .control select { color-scheme: light; }
+select option, select optgroup { background-color: var(--surface); color: var(--text); }

@@ -35,7 +35,7 @@ export default function Broadcast() {
         <Field label="Mensagem (3 a 180 caracteres)" hint={`${text.trim().length}/180`}>
           <textarea rows={3} maxLength={180} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ex.: Manutenção programada hoje às 22h. O serviço pode ficar instável por alguns minutos." />
         </Field>
-        <Field label="Quem recebe">
+        <Field label="Prazo para entregar">
           <select value={ttl} onChange={(e) => setTtl(Number(e.target.value))}>{TTL.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         </Field>
         <button type="button" className="btn primary" disabled={!valid || busy || !total} onClick={send}>Enviar comunicado</button>
