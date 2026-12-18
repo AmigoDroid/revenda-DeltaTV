@@ -139,7 +139,7 @@ function DownloadMenu() {
   );
 }
 
-export default function Shell({ me, nav, route, children }) {
+export default function Shell({ me, nav, route, children, badges = {} }) {
   const activate = useActivate();
   const [dark, setDark] = useState(() => window.ppTheme.get() === 'dark');
   const [menu, setMenu] = useState(false);
@@ -168,7 +168,7 @@ export default function Shell({ me, nav, route, children }) {
         </div>
         <nav className="side-nav">
           {nav.filter((p) => !p.hidden).map((p) => (
-            <a key={p.id} href={`#/${p.id}`} className={route === p.id ? 'active' : undefined} aria-current={route === p.id ? 'page' : undefined}><Icon name={p.icon} />{p.label}</a>
+            <a key={p.id} href={`#/${p.id}`} className={route === p.id ? 'active' : undefined} aria-current={route === p.id ? 'page' : undefined}><Icon name={p.icon} />{p.label}{badges[p.id] > 0 && <span className="nav-badge" aria-label={`${badges[p.id]} mensagem(ns) nova(s)`}>{badges[p.id] > 99 ? '99+' : badges[p.id]}</span>}</a>
           ))}
         </nav>
         <div className="side-foot">
@@ -218,7 +218,7 @@ export default function Shell({ me, nav, route, children }) {
             {master
               ? <a href="#/revendas" className={route === 'revendas' ? 'active' : undefined}><Icon name="briefcase" /><span>Revendas</span></a>
               : <a href="#/suporte" className={route === 'suporte' ? 'active' : undefined}><Icon name="message-circle" /><span>Suporte</span></a>}
-            <button type="button" aria-controls="sidebar" aria-expanded={menu} onClick={(e) => { e.stopPropagation(); setMenu(!menu); }}><Icon name="menu" /><span>Menu</span></button>
+            <button type="button" aria-controls="sidebar" aria-expanded={menu} onClick={(e) => { e.stopPropagation(); setMenu(!menu); }}><Icon name="menu" />{badges.suporte > 0 && <i className="nav-dot" aria-hidden="true" />}<span>Menu</span></button>
           </nav>
         )}
       </div>

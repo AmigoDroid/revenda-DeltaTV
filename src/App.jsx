@@ -16,6 +16,7 @@ import Receiving from './pages/Receiving.jsx';
 import Tutorials from './pages/Tutorials.jsx';
 import Support from './pages/Support.jsx';
 import Shell from './Shell.jsx';
+import { useChatAlerts } from './chatAlerts.js';
 import { Callout } from './ui.jsx';
 
 /* Para criar uma tela: faça o componente em pages/ e acrescente uma linha aqui. */
@@ -63,6 +64,7 @@ export default function App() {
 
 function Panel({ route }) {
   const [me, setMe] = useState(null);
+  const chat = useChatAlerts(me);
   const [error, setError] = useState('');
   const reload = useCallback(async () => {
     try { setMe(await rp('/me')); setError(''); } catch (e) { setError(e.message); }
@@ -94,7 +96,7 @@ function Panel({ route }) {
   const current = pages.find((p) => p.id === section) || (disabled ? null : pages[0]);
   const Current = current?.page || Disabled;
   return (
-    <Shell me={me} nav={pages} route={current?.id || ''}>
+    <Shell me={me} nav={pages} route={current?.id || ''} badges={{ suporte: chat.total }}>
       {me.state === 'grace' && (
         <div className="page" style={{ marginBottom: 18 }}>
           <Callout tone="danger" icon="circle-alert">
@@ -103,7 +105,7 @@ function Panel({ route }) {
           </Callout>
         </div>
       )}
-      <Current me={me} reload={reload} sub={subRoute} />
+      <Current me={me} reload={reload} sub={subRoute} chat={chat} />
     </Shell>
   );
 }

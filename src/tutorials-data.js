@@ -71,6 +71,12 @@ export const PANEL_GUIDES = [
     s('Informe os contatos', 'WhatsApp com DDD e o usuário do Telegram (ex.: @minhaloja). Deixe vazio para desligar um canal.'),
     s('Pronto', 'As revendas abaixo de você passam a ver os botões no Suporte. O número e o usuário não aparecem para elas: o botão só abre a conversa.', 'O chat do painel está sempre disponível, sem configurar nada.'),
   ] },
+  { slug: 'chat-da-rede', category: 'Minha rede', network: true, title: 'Atender as revendas pelo Chat da rede', summary: 'Veja quem escreveu, responda e receba avisos de mensagem.', go: 'suporte', goLabel: 'Abrir Suporte', steps: [
+    s('Abra Suporte > Chat da rede', 'A lista mostra suas revendas diretas. Quem mandou mensagem aparece primeiro, com a quantidade de mensagens novas e um trecho do que ele escreveu.'),
+    s('Responda', 'Toque em Responder (ou Conversar). A conversa abre no canto da tela e você continua usando o painel. Use a busca para achar uma revenda pelo nome.'),
+    s('Ative as notificações', 'No cartão "Avisos de mensagem", toque em Ativar notificações e permita no navegador. Quando uma revenda escrever, você recebe notificação e som, e o menu Suporte ganha uma bolinha vermelha com o número.', 'Os avisos funcionam com o painel aberto no navegador, mesmo em outra aba ou minimizado. Com o painel fechado não há aviso.'),
+    s('Ajuste o som', 'Use "Som: ligado/desligado" e "Testar som". Se o navegador bloqueou as notificações, clique no cadeado ao lado do endereço e libere "Notificações".'),
+  ] },
   { slug: 'gerenciar-revendas', category: 'Minha rede', network: true, title: 'Gerenciar as revendas da sua rede', summary: 'Busca, detalhes, anotações, suspensão e senha.', go: 'revendas', goLabel: 'Abrir Minhas revendas', steps: [
     s('Ache rápido', 'Use a barra de busca (nome, e-mail ou WhatsApp) e o filtro de situação: ativas, em teste, vencidas, desativadas ou suspensas.'),
     s('Veja os detalhes', 'Em Ações > Ver detalhes: saldo de créditos, clientes, aparelhos e quantas revendas ela tem abaixo.'),

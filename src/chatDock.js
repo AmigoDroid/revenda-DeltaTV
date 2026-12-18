@@ -20,6 +20,8 @@ let request = 0;
 // No celular a conversa cobre a tela: o botão "voltar" do aparelho fecha a conversa em vez de sair da página.
 window.addEventListener('popstate', () => { if (dock && !window.history.state?.chatDock) closeChatDock(); });
 
+export const isChatDockOpen = (id) => Boolean(dock && dock.id === id && !dock.node.classList.contains('is-min'));
+
 export function closeChatDock() {
   request += 1;
   const wasOpen = Boolean(dock);

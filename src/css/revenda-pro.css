@@ -143,3 +143,9 @@ select, .control select { color-scheme: light dark; background-color: var(--surf
 :root[data-theme='light'] select, :root[data-theme='light'] .control select { color-scheme: light; }
 select option, select optgroup { background-color: var(--surface); color: var(--text); }
 .rowmenu-pop { overflow-y: auto; overscroll-behavior: contain; }
+
+.nav-badge { margin-left: auto; min-width: 20px; padding: 1px 7px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 11.5px; font-weight: 700; line-height: 18px; text-align: center; }
+.side-nav a { display: flex; align-items: center; }
+.bottom-nav button { position: relative; }
+.nav-dot { position: absolute; top: 6px; left: calc(50% + 6px); width: 10px; height: 10px; border-radius: 50%; background: #dc2626; border: 2px solid var(--surface, #fff); }
+.stack { display: grid; gap: 8px; margin: 12px 0; }
