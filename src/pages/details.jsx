@@ -41,7 +41,7 @@ function RecordDetail({ mac, deviceId }) {
             ['Vencimento', c.dueDate ? <>{day(c.dueDate)} {c.daysLeft < 0 ? <Badge tone="alert">Vencido</Badge> : c.daysLeft <= 7 ? <Badge tone="warn">{c.daysLeft === 0 ? 'Vence hoje' : `${c.daysLeft} dia(s)`}</Badge> : <Badge tone="ok">Em {c.daysLeft} dias</Badge>}</> : '—'],
             ['Valor mensal', money(c.priceCents)],
           ] : [['Cadastro', 'TV ativa sem cadastro de cliente']]} />
-          <RowActions items={c.clientId
+          <RowActions inline items={c.clientId
             ? [{ label: '+1 mês', onClick: () => client.renew(c) }, { label: 'Editar', onClick: () => client.edit(c) }, { label: 'Excluir cliente', danger: true, onClick: () => client.remove(c) }]
             : [{ label: 'Cadastrar', onClick: () => client.edit(c) }]} />
         </section>
@@ -57,7 +57,7 @@ function RecordDetail({ mac, deviceId }) {
               ['Assistindo', d.live?.playback?.title || '—'],
               ['Situação', <Badge tone={STATUS[d.status]?.[1]}>{STATUS[d.status]?.[0] || d.status}</Badge>],
             ]} />
-            <RowActions items={device(d)} />
+            <RowActions inline items={device(d)} />
           </>
         ) : (
           <>
@@ -93,7 +93,7 @@ function ResellerBody({ me, c }) {
         ['Criar revendas', c.role !== 'master' ? 'Bloqueado' : c.plan === 'trial' ? 'Após o teste' : 'Liberado'],
         ['Clientes', c.clients],
       ]} />
-      {me.canCreateResellers && <RowActions items={actions(c)} />}
+      {me.canCreateResellers && <RowActions inline items={actions(c)} />}
     </section>
   );
 }

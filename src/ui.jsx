@@ -177,9 +177,43 @@ export const LoadError = ({ load }) => (load.error ? (
     <button className="btn small" type="button" onClick={load.reload}><Icon name="refresh-cw" className="icon--sm" />Tentar de novo</button></div>
 ) : null);
 
-export const RowActions = ({ items }) => (
-  <span className="row-actions">{items.filter(Boolean).map((i) => <button key={i.label} type="button" className={`btn small ghost ${i.danger ? 'danger' : ''}`} onClick={i.onClick}>{i.label}</button>)}</span>
-);
+/** Menuzinho "⋯" por linha (`inline` mostra os botões soltos, para dentro de gavetas). */
+export function RowActions({ items, inline }) {
+  const list = items.filter(Boolean);
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  const [pos, setPos] = useState({ top: 0, right: 0 });
+  const toggle = () => {
+    if (!open && box.current) {
+      const r = box.current.getBoundingClientRect();
+      const below = window.innerHeight - r.bottom;
+      setPos({ right: Math.max(8, window.innerWidth - r.right), ...(below > 260 ? { top: r.bottom + 4 } : { bottom: window.innerHeight - r.top + 4 }) });
+    }
+    setOpen(!open);
+  };
+  useEffect(() => {
+    if (!open) return undefined;
+    const scroll = () => setOpen(false);
+    window.addEventListener('scroll', scroll, true);
+    const close = (e) => { if (!box.current?.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', close); document.addEventListener('keydown', esc);
+    return () => { window.removeEventListener('scroll', scroll, true); document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  if (inline) return <span className="row-actions">{list.map((i) => <button key={i.label} type="button" className={`btn small ghost ${i.danger ? 'danger' : ''}`} onClick={i.onClick}>{i.label}</button>)}</span>;
+  if (!list.length) return null;
+  if (list.length === 1) { const i = list[0]; return <button type="button" className={`btn small ${i.danger ? 'danger' : ''}`} onClick={i.onClick}>{i.label}</button>; }
+  return (
+    <span className="rowmenu" ref={box}>
+      <button type="button" className="btn small" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>Ações <Icon name="chevron-down" className="icon--sm" /></button>
+      {open && (
+        <div className="rowmenu-pop" role="menu" style={pos}>
+          {list.map((i) => <button key={i.label} type="button" role="menuitem" className={i.danger ? 'danger' : ''} onClick={() => { setOpen(false); i.onClick(); }}>{i.label}</button>)}
+        </div>
+      )}
+    </span>
+  );
+}
 
 /** Tabela com estados de carregando, erro e vazio. `columns`: [[título, render]]. */
 export function Table({ load, rows = [], columns, emptyIcon, emptyTitle = 'Nada encontrado', emptyText }) {

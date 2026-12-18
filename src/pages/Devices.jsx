@@ -81,6 +81,7 @@ export default function Devices({ reload }) {
         <b className="filters-total">{list.data?.meta?.total != null ? `${list.data.meta.total} no total` : ''}</b>
       </div>
       <Table load={list} rows={list.data?.data} emptyIcon="monitor-smartphone" emptyTitle="Nenhum aparelho ativado" emptyText='Use "Ativar aparelho" para ligar a primeira TV.' columns={[
+        ['Cliente', (a) => a.clientName ? <b>{a.clientName}</b> : <span className="muted">—</span>],
         ['MAC', (a) => <span className="mono">{a.mac || '—'}</span>],
         ['Tipo', (a) => PLATFORM[a.platform] || a.platform || '—'],
         ['Conexão', (a) => <OnlineBadge online={a.online} />],
