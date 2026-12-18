@@ -149,3 +149,5 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .bottom-nav button { position: relative; }
 .nav-dot { position: absolute; top: 6px; left: calc(50% + 6px); width: 10px; height: 10px; border-radius: 50%; background: #dc2626; border: 2px solid var(--surface, #fff); }
 .stack { display: grid; gap: 8px; margin: 12px 0; }
+
+.pix-anchor{scroll-margin-top:76px}

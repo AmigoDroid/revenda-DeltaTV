@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { rp } from '../api.js';
 import { date, dateTime, money } from '../format.js';
 import { Icon } from '../icons.jsx';
@@ -9,8 +9,18 @@ const KIND = { topup: 'Compra de créditos', panel_renewal: 'Renovação de pain
 const ORDER = { pending: 'Aguardando pagamento', claimed: 'Aguardando confirmação', waiting: 'Pago, aguardando liberação', rejected: 'Recusado' };
 const amountText = (o) => (o.kind === 'monthly' ? `Mensalidade · ${o.credits} mês(es)` : o.kind === 'renewal' ? `${o.credits} mês(es)` : `${o.credits} crédito(s)`);
 
+/** Ao gerar o pagamento, a página rola até o código (no celular ele fica abaixo das opções de compra). */
+function PixCharge(props) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const timer = setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
+    return () => clearTimeout(timer);
+  }, []);
+  return <div ref={ref} className="pix-anchor"><PixBody {...props} /></div>;
+}
+
 /** Mostra o Pix e confere sozinho se já foi pago (ou confirmado por quem vende). */
-function PixCharge({ charge, onChange }) {
+function PixBody({ charge, onChange }) {
   const { run } = useUi();
   const [status, setStatus] = useState(charge.status);
   const [note, setNote] = useState(charge.note);
