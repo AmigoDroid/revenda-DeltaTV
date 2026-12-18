@@ -34,6 +34,7 @@ export default function QrScan({ onMac, onClose }) {
   const found = async (text) => {
     const qr = parseTvQr(text);
     if (!qr) { setError('Este QR Code não é de uma TV do DeltaTV.'); return false; }
+    try { navigator.vibrate?.(60); } catch { /* sem vibração neste aparelho */ }
     try {
       const mac = qr.mac || (await rp('/pair/resolve', { method: 'POST', body: { token: qr.token } })).mac;
       if (alive.current) onMac(mac);
