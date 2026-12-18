@@ -29,7 +29,7 @@ export default function Account({ me }) {
     })) { contacts.reload(); toast('Contatos salvos.'); }
   };
   const kv = [['Nome', me.name], ['E-mail', me.email], ['Tipo', levelName(me.level)],
-    ['Situação', STATE[me.state]?.[0]], ['Vigência até', date(me.endsAt)], ['Mensalidade do painel', `${money(me.monthlyFeeCents)} por mês`]];
+    ['Situação', STATE[me.state]?.[0]], ['Vigência até', me.houseAccount ? 'Sem vencimento' : date(me.endsAt)], ['Mensalidade do painel', me.houseAccount ? 'Isenta (conta própria)' : `${money(me.monthlyFeeCents)} por mês`]];
   return (
     <Page title="Configurações">
       <Card icon="user" title="Minha conta" extra={<button type="button" className="btn small" onClick={changePassword}><Icon name="lock" className="icon--sm" />Trocar senha</button>}>

@@ -184,7 +184,7 @@ export default function Shell({ me, nav, route, children, badges = {} }) {
           <div className="top-left">
             <button className="btn ghost icon-only nav-toggle" type="button" aria-label="Abrir menu" aria-controls="sidebar" aria-expanded={menu} onClick={(e) => { e.stopPropagation(); setMenu(!menu); }}><Icon name="menu" className="icon--lg" /></button>
             {master && <a className="pill pill--credits" href="#/creditos" aria-label={`Créditos: ${me.credits}`}><Icon name="layers" className="icon--sm" /><span><span className="pill-label">Créditos: </span>{me.credits}</span></a>}
-            {me.endsAt && (
+            {me.endsAt && !me.houseAccount && (
               <a className={`pill pill--due ${dueTone}`} href="#/creditos" title={`${me.plan === 'trial' ? 'Teste' : 'Painel'}: ${dueLabel.toLowerCase()} em ${date(me.endsAt)}`}>
                 <Icon name="calendar" className="icon--sm" /><span>{dueLabel} {date(me.endsAt)}</span>
               </a>

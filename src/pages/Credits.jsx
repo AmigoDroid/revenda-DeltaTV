@@ -94,6 +94,11 @@ export default function Credits({ me, reload }) {
     if (result) { setCharge(result); load.reload(); }
     setBusy(false);
   };
+  if (me.houseAccount) return (
+    <Page title="Minha conta" sub="Esta é uma conta própria da DeltaTV.">
+      <Callout>Sem mensalidade e sem créditos: o seu painel fica sempre ativo, e você cria e renova as revendas abaixo de graça. As revendas abaixo de você pagam pelos meios de pagamento da DeltaTV.</Callout>
+    </Page>
+  );
   const master = Boolean(me.canBuyCredits);
   const top = Boolean(me.isTop); // Master principal: mensalidade em dinheiro + créditos para a rede
   const payTo = info?.payTo;

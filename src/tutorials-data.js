@@ -77,6 +77,11 @@ export const PANEL_GUIDES = [
     s('Ative as notificações', 'No cartão "Avisos de mensagem", toque em Ativar notificações e permita no navegador. Quando uma revenda escrever, você recebe notificação e som, e o menu Suporte ganha uma bolinha vermelha com o número.', 'Os avisos funcionam com o painel aberto no navegador, mesmo em outra aba ou minimizado. Com o painel fechado não há aviso.'),
     s('Ajuste o som', 'Use "Som: ligado/desligado" e "Testar som". Se o navegador bloqueou as notificações, clique no cadeado ao lado do endereço e libere "Notificações".'),
   ] },
+  { slug: 'conta-propria', category: 'Minha rede', network: true, title: 'Conta própria da DeltaTV (sem mensalidade e sem créditos)', summary: 'Como o dono da plataforma usa o Revenda Pro sem pagar.', steps: [
+    s('Quem marca', 'Só o Superadmin, em Admin > Revenda Pro > conta do Master do topo > "Marcar como minha conta".'),
+    s('O que muda', 'A conta fica com o painel sempre ativo, sem mensalidade e sem créditos. Ela cria e renova as revendas abaixo de graça.'),
+    s('Quem está abaixo', 'As revendas abaixo pagam a renovação e compram créditos pelos meios de pagamento da DeltaTV (Pix da plataforma ou o recebimento da rede), e o sistema libera na hora.', 'Para voltar ao normal, desmarque: a conta ganha 30 dias para pagar a mensalidade.'),
+  ] },
   { slug: 'gerenciar-revendas', category: 'Minha rede', network: true, title: 'Gerenciar as revendas da sua rede', summary: 'Busca, detalhes, anotações, suspensão e senha.', go: 'revendas', goLabel: 'Abrir Minhas revendas', steps: [
     s('Ache rápido', 'Use a barra de busca (nome, e-mail ou WhatsApp) e o filtro de situação: ativas, em teste, vencidas, desativadas ou suspensas.'),
     s('Veja os detalhes', 'Em Ações > Ver detalhes: saldo de créditos, clientes, aparelhos e quantas revendas ela tem abaixo.'),
