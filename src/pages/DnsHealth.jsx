@@ -24,9 +24,13 @@ export default function DnsHealth() {
         ['Servidor', (p) => <div className="cell-person"><b>{p.name}</b><span className="muted mono">{p.baseUrl}</span></div>],
         ['Situação', (p) => { const [t, tone] = STATE[p.health?.state || 'unknown'] || STATE.unknown; return <Badge tone={tone}>{t}</Badge>; }],
         ['Latência', (p) => (p.health?.latencyMs != null ? `${Math.round(p.health.latencyMs)} ms` : '—')],
-        ['Disponibilidade', (p) => (p.availability?.percent != null ? `${Number(p.availability.percent).toFixed(1)}%` : p.availability?.availability != null ? `${Number(p.availability.availability).toFixed(1)}%` : '—')],
+        ['Disponibilidade', (p) => {
+          const pct = (r) => (r?.samples > 0 && r.percent != null ? `${Number(r.percent).toFixed(1)}%` : '—');
+          const a = p.availability;
+          return a ? <div className="cell-person"><b>{pct(a['24h'])}</b><span className="muted">24 h · 7 d {pct(a['7d'])} · 30 d {pct(a['30d'])}</span></div> : '—';
+        }],
         ['Última medição', (p) => ago(p.health?.lastCheckedAt)],
-        ['Último erro', (p) => (p.health?.state === 'down' || p.health?.state === 'slow') ? <span className="muted">{p.health?.lastError || '—'}</span> : '—'],
+        ['Último erro', (p) => p.health?.lastError ? <span className="muted">{p.health.lastError}</span> : <span className="muted">Nenhum</span>],
         ['Ações', (p) => <RowActions items={[{ label: 'Histórico', onClick: () => history(p) }]} />],
       ]} />
     </Page>

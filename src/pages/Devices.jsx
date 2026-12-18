@@ -48,11 +48,20 @@ export function useDeviceActions(done) {
       onSubmit: (v) => rp(`/devices/${device.id}/remove-list`, { method: 'POST', body: { reason: v.reason.trim() } }),
     })) done();
   };
+  const resetApp = async (device) => {
+    if (await form({
+      title: 'Resetar aplicativo da TV', submit: 'Resetar app', danger: true,
+      text: `Apaga todos os dados do app na TV ${device.mac} (listas, sessões, favoritos e cache). A TV volta para a tela de login e busca a lista de novo. Não apaga a lista do servidor.`,
+      fields: [],
+      onSubmit: () => rp(`/devices/${device.id}/remote`, { method: 'POST', body: { type: 'reset-app' } }),
+    })) toast('TV avisada para resetar o aplicativo.');
+  };
   return (a) => [
     a.mac && { label: a.status === 'revoked' ? 'Ativar' : 'Trocar acesso', onClick: () => open(a.mac) },
+    { label: 'Resetar app da TV', danger: true, onClick: () => resetApp(a) },
     a.status !== 'revoked' && { label: 'Atualizar catálogo da TV', onClick: () => remote(a, 'refresh-catalog', 'TV avisada para atualizar o catálogo.') },
-    a.status !== 'revoked' && { label: 'Limpar cache da TV', onClick: () => remote(a, 'clear-cache', 'TV avisada para limpar o cache.') },
-    a.status !== 'revoked' && { label: 'Enviar mensagem à TV', onClick: () => message(a) },
+    { label: 'Limpar cache da TV', onClick: () => remote(a, 'clear-cache', 'TV avisada para limpar o cache.') },
+    { label: 'Enviar mensagem à TV', onClick: () => message(a) },
     a.status !== 'revoked' && { label: 'Apagar lista da TV', danger: true, onClick: () => removeList(a) },
     a.status === 'active' && { label: 'Bloquear', onClick: () => change(a, 'block', 'Bloquear') },
     a.status === 'blocked' && { label: 'Desbloquear', onClick: () => change(a, 'unblock', 'Desbloquear') },
@@ -63,7 +72,7 @@ export function useDeviceActions(done) {
 
 export default function Devices({ reload }) {
   const open = useActivate();
-  const [filter, setFilter] = useState({ q: '', online: '', page: 1 });
+  const [filter, setFilter] = useState({ q: '', online: '', showRemoved: '', page: 1 });
   const list = useLoad(() => rp('/devices', { query: { ...filter, pageSize: 25 } }), [filter]);
   const done = () => { list.reload(); reload(); };
 
@@ -76,6 +85,9 @@ export default function Devices({ reload }) {
         <div className="filter-row">
           <select aria-label="Conexão" value={filter.online} onChange={(e) => setFilter({ ...filter, online: e.target.value, page: 1 })}>
             <option value="">Online e offline</option><option value="true">Só online</option><option value="false">Só offline</option>
+          </select>
+          <select aria-label="Removidos" value={filter.showRemoved} onChange={(e) => setFilter({ ...filter, showRemoved: e.target.value, page: 1 })}>
+            <option value="">Sem removidos</option><option value="true">Incluir removidos</option>
           </select>
         </div>
         <b className="filters-total">{list.data?.meta?.total != null ? `${list.data.meta.total} no total` : ''}</b>
