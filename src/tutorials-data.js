@@ -8,6 +8,7 @@ export const PANEL_GUIDES = [
     s('Deixe o app aberto na TV', 'A TV mostra o QR Code e o MAC virtual.'),
     s('Toque em Ativar', 'O botão fica no meio da barra de baixo no celular, ou em "Ativar dispositivo" no computador.'),
     s('Leia o QR Code', 'Toque em "Ler QR Code da TV" e aponte a câmera. O MAC é preenchido sozinho; se preferir, digite.', 'Se a câmera não abrir, libere a permissão do navegador ou use "Foto da galeria".'),
+    s('Cadastre o cliente junto', 'Digite o nome do cliente: aparecem WhatsApp, vencimento e valor mensal, e o cadastro sai pronto na mesma hora. Se não quiser cadastrar agora, deixe o nome vazio.'),
     s('Escolha o servidor e o login', 'Selecione o servidor, digite o usuário e a senha do cliente e toque em Ativar.'),
   ] },
   { slug: 'dns-e-codigo', category: 'Comece aqui', title: 'Cadastrar seu DNS e criar o código', summary: 'Precisa ser feito uma vez antes da primeira ativação.', go: 'codigos', goLabel: 'Abrir DNS e códigos', steps: [
@@ -16,7 +17,7 @@ export const PANEL_GUIDES = [
     s('Crie o código', 'Toque em "Criar código" no DNS cadastrado. Deixe o campo do código vazio para gerar automático.'),
     s('Passe para o cliente', 'No aplicativo ele digita o código, o usuário e a senha.'),
   ] },
-  { slug: 'clientes', category: 'Clientes', title: 'Cadastrar e renovar clientes', summary: 'Vencimento, valor mensal e cobrança pelo WhatsApp.', go: 'clientes', goLabel: 'Abrir Clientes', steps: [
+  { slug: 'clientes', category: 'Clientes', title: 'Cadastrar e renovar clientes', summary: 'Vencimento, valor mensal e a TV do cliente na mesma lista.', go: 'clientes', goLabel: 'Abrir Clientes e TVs', steps: [
     s('Cadastre o cliente', 'Em Clientes, toque em "Novo cliente" e informe nome, MAC, WhatsApp, vencimento e valor mensal.'),
     s('Renove quando ele pagar', 'Use "+1 mês" no cliente: o vencimento anda um mês.'),
     s('Acompanhe os vencidos', 'Filtre por "Vencidos" ou "Vencem em 7 dias". A tela inicial também mostra quem está vencido, com atalho para o WhatsApp.'),
@@ -32,19 +33,19 @@ export const PANEL_GUIDES = [
     s('Confira os pedidos', 'Com chave Pix, confira o dinheiro na sua conta antes de confirmar. Mercado Pago e InfinitePay confirmam sozinhos.'),
     s('Tenha saldo de créditos', 'A liberação de quem comprou sai quando você tem créditos para entregar.'),
   ] },
-  { slug: 'controle-remoto-tv', category: 'TVs', title: 'Controlar a TV do cliente pelo painel', summary: 'Atualizar catálogo, limpar cache e enviar mensagem sem ligar para o cliente.', go: 'dispositivos', goLabel: 'Abrir Dispositivos', steps: [
-    s('Abra Dispositivos', 'A lista mostra o nome do cliente, o MAC e se a TV está online agora.'),
-    s('Toque em "Ações" na linha da TV', 'O menu reúne tudo o que dá para fazer naquela TV. No celular ele abre sempre dentro da tela.'),
+  { slug: 'controle-remoto-tv', category: 'TVs', title: 'Controlar a TV do cliente pelo painel', summary: 'Atualizar catálogo, limpar cache e enviar mensagem sem ligar para o cliente.', go: 'clientes', goLabel: 'Abrir Clientes e TVs', steps: [
+    s('Abra Clientes e TVs', 'Cada linha mostra o cliente, o vencimento e a TV dele: online ou offline e o que está assistindo.'),
+    s('Toque em "Ações" na linha do cliente', 'O menu reúne o cadastro (+1 mês, editar) e tudo o que dá para fazer na TV dele. No celular ele abre sempre dentro da tela.'),
     s('Atualizar catálogo', 'A TV baixa de novo os filmes, séries e canais do servidor. Use quando o cliente disser que não aparece um conteúdo novo.'),
     s('Limpar cache da TV', 'Apaga as cópias guardadas no aparelho (imagens, capas, informações dos filmes). Use quando algo aparece desatualizado ou travado.', 'Os comandos chegam em poucos segundos com a TV ligada e o app aberto. TV desligada recebe quando ligar, por alguns minutos.'),
     s('Enviar mensagem', 'Escreva de 3 a 180 caracteres. O texto aparece na tela da TV, útil para avisar de vencimento ou manutenção.'),
   ] },
-  { slug: 'resetar-app-tv', category: 'TVs', title: 'Apagar a lista ou resetar o app da TV', summary: 'Para trocar de cliente, resolver erro de login ou começar do zero.', go: 'dispositivos', goLabel: 'Abrir Dispositivos', steps: [
+  { slug: 'resetar-app-tv', category: 'TVs', title: 'Apagar a lista ou resetar o app da TV', summary: 'Para trocar de cliente, resolver erro de login ou começar do zero.', go: 'clientes', goLabel: 'Abrir Clientes e TVs', steps: [
     s('Escolha o que fazer', 'Em "Ações" há duas opções parecidas. "Apagar lista" tira a lista da sua revenda daquela TV. "Resetar app da TV" apaga os dados do aplicativo no aparelho.'),
     s('Apagar lista', 'A TV é avisada na hora e volta para a tela de login. Informe o motivo, que fica registrado.'),
     s('Resetar app da TV', 'Apaga listas, sessões, favoritos e cache do aparelho. A TV abre a tela de login e busca a lista de novo. Não apaga nada do seu servidor.', 'Funciona até com a TV sem lista, vencida ou cancelada, porque a TV fica sempre conectada pelo MAC.'),
     s('Suba a lista de novo', 'Ative de novo a TV (botão Ativar). Ela busca a lista sozinha, sem precisar reabrir o app. Pode mandar uma mensagem para testar.'),
-    s('Quem não aparece', 'Marque "Incluir removidos" no filtro para ver TVs sem lista e ainda poder resetar ou mandar mensagem.'),
+    s('Quem não aparece', 'Escolha "Incluir TVs removidas" no filtro para ver TVs sem lista e ainda poder resetar ou mandar mensagem.'),
   ] },
   { slug: 'comunicado-tvs', category: 'TVs', title: 'Avisar todas as TVs de uma vez (comunicado)', summary: 'Ideal para avisar manutenção ou mudança de servidor.', go: 'comunicado', goLabel: 'Abrir Comunicado', steps: [
     s('Abra Comunicado', 'Em cima aparece quantas TVs serão alcançadas. Só entram as TVs da sua conta, nunca as das revendas abaixo de você.'),

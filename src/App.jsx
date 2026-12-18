@@ -3,7 +3,6 @@ import { getSession, logout, rp } from './api.js';
 import { date } from './format.js';
 import { Login, ResetPassword, Signup } from './pages/Auth.jsx';
 import Home from './pages/Home.jsx';
-import Devices from './pages/Devices.jsx';
 import Clients from './pages/Clients.jsx';
 import Codes from './pages/Codes.jsx';
 import DnsHealth from './pages/DnsHealth.jsx';
@@ -22,8 +21,7 @@ import { Callout } from './ui.jsx';
 /* Para criar uma tela: faça o componente em pages/ e acrescente uma linha aqui. */
 const PAGES = [
   { id: 'painel', icon: 'layout-dashboard', label: 'Painel', page: Home },
-  { id: 'dispositivos', icon: 'monitor-smartphone', label: 'Dispositivos', page: Devices },
-  { id: 'clientes', icon: 'users', label: 'Clientes', page: Clients },
+  { id: 'clientes', icon: 'users', label: 'Clientes e TVs', page: Clients },
   { id: 'revendas', icon: 'briefcase', label: 'Minhas revendas', page: Resellers, network: true },
   { id: 'codigos', icon: 'server', label: 'DNS e códigos', page: Codes },
   { id: 'comunicado', icon: 'megaphone', label: 'Comunicado', page: Broadcast },
@@ -60,7 +58,7 @@ export default function App() {
   // Link de convite: #cadastro?convite=rv_...
   if (hash.startsWith('#cadastro')) return <Signup token={new URLSearchParams(hash.split('?')[1]).get('convite') || ''} />;
   if (!session) return <Login />;
-  return <Panel key={session.user.id} route={hash.replace(/^#\/?/, '')} />;
+  return <Panel key={session.user.id} route={hash.replace(/^#\/?/, '').replace(/^dispositivos/, 'clientes')} />;
 }
 
 function Panel({ route }) {

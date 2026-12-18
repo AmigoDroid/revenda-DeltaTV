@@ -66,7 +66,7 @@ export function useDeviceActions(done) {
     a.status === 'active' && { label: 'Bloquear', onClick: () => change(a, 'block', 'Bloquear') },
     a.status === 'blocked' && { label: 'Desbloquear', onClick: () => change(a, 'unblock', 'Desbloquear') },
     a.status !== 'revoked' && { label: 'Desvincular', onClick: () => change(a, 'revoke', 'Desvincular') },
-    { label: 'Excluir', danger: true, onClick: () => remove(a) },
+    { label: 'Excluir aparelho', danger: true, onClick: () => remove(a) },
   ];
 }
 

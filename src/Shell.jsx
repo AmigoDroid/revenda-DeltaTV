@@ -217,7 +217,7 @@ export default function Shell({ me, nav, route, children }) {
             <button type="button" className="bottom-main" onClick={() => { setMenu(false); activate(); }}><i><Icon name="plus" className="icon--lg" /></i><span>Ativar</span></button>
             {master
               ? <a href="#/revendas" className={route === 'revendas' ? 'active' : undefined}><Icon name="briefcase" /><span>Revendas</span></a>
-              : <a href="#/dispositivos" className={route === 'dispositivos' ? 'active' : undefined}><Icon name="monitor-smartphone" /><span>Aparelhos</span></a>}
+              : <a href="#/suporte" className={route === 'suporte' ? 'active' : undefined}><Icon name="message-circle" /><span>Suporte</span></a>}
             <button type="button" aria-controls="sidebar" aria-expanded={menu} onClick={(e) => { e.stopPropagation(); setMenu(!menu); }}><Icon name="menu" /><span>Menu</span></button>
           </nav>
         )}
