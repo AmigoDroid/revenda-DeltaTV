@@ -151,3 +151,5 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .stack { display: grid; gap: 8px; margin: 12px 0; }
 
 .pix-anchor{scroll-margin-top:76px}
+
+.qr-zoom{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:.9rem}.qr-zoom input{flex:1;width:auto}
