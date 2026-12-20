@@ -6,6 +6,7 @@ import Home from './pages/Home.jsx';
 import Clients from './pages/Clients.jsx';
 import Codes from './pages/Codes.jsx';
 import DnsHealth from './pages/DnsHealth.jsx';
+import WhatsApp from './pages/WhatsApp.jsx';
 import Broadcast from './pages/Broadcast.jsx';
 import Resellers from './pages/Resellers.jsx';
 import Credits from './pages/Credits.jsx';
@@ -26,6 +27,7 @@ const PAGES = [
   { id: 'clientes', icon: 'users', label: 'Clientes e TVs', page: Clients },
   { id: 'revendas', icon: 'briefcase', label: 'Minhas revendas', page: Resellers, network: true },
   { id: 'codigos', icon: 'server', label: 'DNS e códigos', page: Codes },
+  { id: 'whatsapp', icon: 'phone', label: 'WhatsApp', page: WhatsApp },
   { id: 'comunicado', icon: 'megaphone', label: 'Comunicado', page: Broadcast },
   { id: 'saude-dns', icon: 'activity', label: 'Saúde da DNS', page: DnsHealth },
   { id: 'creditos', icon: 'shopping-cart', label: 'Créditos', resellerLabel: 'Renovar painel', page: Credits, whenDisabled: true },
