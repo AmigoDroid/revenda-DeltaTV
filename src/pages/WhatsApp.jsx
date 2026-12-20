@@ -101,6 +101,7 @@ function Connection({ status, bot, onChange }) {
 function Activity({ d, onChange }) {
   const { run } = useUi();
   const resume = async (c) => { if (await run(() => rp(`/whatsapp/chats/${c.id}/resume`, { method: 'POST', body: {} }), 'O bot voltou a responder essa conversa.')) onChange(); };
+  const close = async (c) => { if (await run(() => rp(`/whatsapp/chats/${c.id}/close`, { method: 'POST', body: {} }), 'Atendimento encerrado. O bot mandou a despedida.')) onChange(); };
   return (
     <section className="card wa-act">
       <div className="card-head"><h2 className="card-title"><Icon name="activity" />Atendimento</h2><span className="muted">{d.testsToday} teste{d.testsToday === 1 ? '' : 's'} pelo WhatsApp em 24 h</span></div>
@@ -112,7 +113,8 @@ function Activity({ d, onChange }) {
               <li key={c.id}>
                 <div><b>{c.name || 'Cliente'}</b><small className="muted">{phoneLabel(c.phone)} · {ago(c.wantsAt)}</small></div>
                 <div className="btn-row">{wa(c.phone) && <a className="btn small primary" href={wa(c.phone)} target="_blank" rel="noopener noreferrer">Responder</a>}
-                  <button type="button" className="btn small" onClick={() => resume(c)}>Devolver ao bot</button></div>
+                  <button type="button" className="btn small" onClick={() => close(c)} title="Manda a despedida e o bot fica quieto até o cliente mandar menu">Encerrar</button>
+                  <button type="button" className="btn small ghost" onClick={() => resume(c)}>Devolver ao bot</button></div>
               </li>
             ))}
           </ul>
@@ -137,15 +139,16 @@ function Settings({ d, onSaved }) {
   const { toast } = useUi();
   const s = d.bot?.settings || d.defaults;
   const [f, setF] = useState({ enabled: d.bot?.enabled ?? true, welcome: s.welcome, menu: s.menu, install: s.install, trial: s.trial, attendant: s.attendant,
-    pauseHours: s.pauseHours ?? 12, trialProviderId: s.trialProviderId || '' });
+    close: s.close ?? d.defaults.close, thanks: s.thanks ?? d.defaults.thanks,
+    pauseHours: s.pauseHours ?? 12, closedHours: s.closedHours ?? 24, trialProviderId: s.trialProviderId || '' });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
   const gens = d.generators.filter((g) => g.enabled);
   const save = async (e) => {
     e.preventDefault(); setBusy(true);
     try {
-      const body = { ...f, pauseHours: Number(f.pauseHours) || 12, trialProviderId: f.trialProviderId || null };
-      for (const k of ['welcome', 'menu', 'install', 'trial', 'attendant']) if (body[k] === d.defaults[k]) body[k] = null; // igual ao padrão: segue o padrão
+      const body = { ...f, pauseHours: Number(f.pauseHours) || 12, closedHours: Number(f.closedHours) || 24, trialProviderId: f.trialProviderId || null };
+      for (const k of ['welcome', 'menu', 'install', 'trial', 'attendant', 'close', 'thanks']) if (body[k] === d.defaults[k]) body[k] = null; // igual ao padrão: segue o padrão
       await rp('/whatsapp/settings', { method: 'PUT', body });
       toast('Bot salvo.'); onSaved();
     } catch (ex) { toast(ex.message, 'bad'); } finally { setBusy(false); }
@@ -161,7 +164,7 @@ function Settings({ d, onSaved }) {
         <div className="wa-two">
           <div className="wa-col">
             <Txt label="Boas-vindas" hint="{nome} = primeiro nome do cliente · {revenda} = nome da sua revenda" value={f.welcome} onChange={set('welcome')} onReset={() => reset('welcome')} rows={2} />
-            <Txt label="Menu" hint="Mantenha as opções 1, 2 e 3: são elas que o bot entende." value={f.menu} onChange={set('menu')} onReset={() => reset('menu')} rows={5} />
+            <Txt label="Menu" hint="Mantenha as opções 1 a 4: são elas que o bot entende." value={f.menu} onChange={set('menu')} onReset={() => reset('menu')} rows={6} />
             <Txt label="Opção 2 – Como instalar" value={f.install} onChange={set('install')} onReset={() => reset('install')} rows={6} />
           </div>
           <div className="wa-col">
@@ -175,7 +178,13 @@ function Settings({ d, onSaved }) {
             )}
             <Txt label="Mensagem do teste" hint="{codigo} {usuario} {senha} {horas} {fim}" value={f.trial} onChange={set('trial')} onReset={() => reset('trial')} rows={8} />
             <Txt label="Opção 3 – Falar com atendente" value={f.attendant} onChange={set('attendant')} onReset={() => reset('attendant')} rows={3} />
-            <Field label="Quando você ou o atendente responde, o bot fica quieto por (horas)"><input type="number" min="1" max="72" value={f.pauseHours} onChange={set('pauseHours')} /></Field>
+            <Txt label="Opção 4 – Encerrar atendimento" value={f.close} onChange={set('close')} onReset={() => reset('close')} rows={3} />
+            <Txt label="Quando o cliente agradece (obrigado, ok, 👍)" hint="O bot responde uma vez e encerra, sem mandar o menu de novo." value={f.thanks} onChange={set('thanks')} onReset={() => reset('thanks')} rows={2} />
+            <div className="wa-nums">
+              <Field label="Depois de encerrar, o bot fica quieto por (horas)"><input type="number" min="1" max="168" value={f.closedHours} onChange={set('closedHours')} /></Field>
+              <Field label="Quando você ou o atendente responde, o bot fica quieto por (horas)"><input type="number" min="1" max="72" value={f.pauseHours} onChange={set('pauseHours')} /></Field>
+            </div>
+            <p className="muted wa-note">Nos dois casos o cliente volta ao bot mandando <b>menu</b>. Mensagens que o bot não entende recebem o menu no máximo 1 vez a cada 10 minutos.</p>
           </div>
         </div>
         <Preview f={f} />
