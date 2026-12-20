@@ -55,7 +55,7 @@ function Download({ device, items }) {
     const url = safeLink(rokuApp(items)?.downloadUrl);
     return (
       <>
-        <div className="dv-roku"><img src={roku} alt="Ícone do DeltaTV na Loja Roku" /><span><b>Este é o ícone do DeltaTV na Loja Roku</b><small>Não instale APK na Roku.</small></span></div>
+        <div className="dv-roku"><img src={roku} alt="Ícone do DeltaTV na Loja Roku" /><span><b>Este é o ícone do DeltaTV na Loja Roku</b><small>Procure por esse ícone na Loja de Canais da TV.</small></span></div>
         <div className="btn-row"><Open url={url || ROKU_STORE} primary><Icon name="external-link" />Abrir loja da Roku</Open>{url && <CopyButton text={url} label="Copiar link" done="Link copiado." />}</div>
       </>
     );
