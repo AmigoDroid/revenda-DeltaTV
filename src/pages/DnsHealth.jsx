@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { rp } from '../api.js';
 import { ago, dateTime } from '../format.js';
 import { Icon } from '../icons.jsx';
-import { Badge, Callout, Empty, LoadError, Page, Stat, useLoad, useUi } from '../ui.jsx';
+import { Badge, Callout, Empty, Field, LoadError, Page, Stat, notifyChanged, useLoad, useUi } from '../ui.jsx';
 
 const STATE = {
   healthy: ['Online', 'ok'], slow: ['Lento', 'warn'], down: ['Fora do ar', 'bad'],
@@ -51,6 +51,8 @@ export default function DnsHealth() {
   const live = providers.filter((p) => p.health?.latencyMs != null && stateOf(p) !== 'down');
   const avgLat = live.length ? live.reduce((n, p) => n + p.health.latencyMs, 0) / live.length : null;
   const details = (p) => openDrawer({ kicker: 'Saúde do DNS', title: p.name, meta: p.baseUrl, body: () => <Detail provider={p} slowMs={data?.slowMs} /> });
+  const migrate = (p) => openDrawer({ kicker: 'Migrar TVs', title: `Tirar TVs de “${p.name}”`, meta: p.baseUrl,
+    body: ({ close }) => <Migrate from={p} providers={providers} close={close} onDone={load.reload} /> });
 
   return (
     <Page title="Saúde da DNS" sub="Como estão os seus servidores agora e nos últimos dias: quedas, lentidão, tempo fora do ar e quantas TVs dependem de cada um."
@@ -72,13 +74,14 @@ export default function DnsHealth() {
       {!data && !load.error && <p className="muted">Carregando…</p>}
 
       <div className="dnsh-list">
-        {providers.map((p) => <ServerCard key={p.id} p={p} slowMs={data?.slowMs} auto={data?.autoPriority} onDetails={() => details(p)} />)}
+        {providers.map((p) => <ServerCard key={p.id} p={p} slowMs={data?.slowMs} auto={data?.autoPriority} onDetails={() => details(p)}
+          onMigrate={providers.length > 1 && p.tvs?.total > 0 ? () => migrate(p) : null} />)}
       </div>
     </Page>
   );
 }
 
-function ServerCard({ p, slowMs, auto, onDetails }) {
+function ServerCard({ p, slowMs, auto, onDetails, onMigrate }) {
   const s = stateOf(p);
   const [label, tone] = STATE[s] || STATE.unknown;
   const [text, textTone] = summary(p, slowMs);
@@ -119,7 +122,10 @@ function ServerCard({ p, slowMs, auto, onDetails }) {
       )}
       <footer className="dnsh-foot">
         <span className="muted">{p.health?.lastCheckedAt ? `Última medição ${ago(p.health.lastCheckedAt)}` : 'Sem medição ainda'}</span>
-        <button type="button" className="btn" onClick={onDetails}><Icon name="activity" />Ver gráfico e histórico</button>
+        <div className="btn-row">
+          {onMigrate && <button type="button" className={`btn ${s === 'down' ? 'primary' : ''}`} onClick={onMigrate}><Icon name="arrow-right" />Migrar TVs</button>}
+          <button type="button" className="btn" onClick={onDetails}><Icon name="activity" />Ver gráfico e histórico</button>
+        </div>
       </footer>
     </article>
   );
@@ -244,5 +250,188 @@ function Chart({ points, limit, every }) {
       ) : null))}
       {points.map((p, i) => (i % every === 0 ? <text key={`t${i}`} className="tick" x={tx(i)} y={H - 4} textAnchor={anchor(i)}>{p.label}</text> : null))}
     </svg>
+  );
+}
+
+/* ---------------- Migrar TVs de um DNS para outro ---------------- */
+const HEALTH_TXT = { healthy: 'Online', slow: 'Lento', down: 'Fora do ar', suspect: 'Instável', checking: 'Verificando', unknown: 'Sem medição' };
+
+function Migrate({ from, providers, close, onDone }) {
+  const { toast } = useUi();
+  const targets = providers.filter((x) => x.id !== from.id);
+  const best = [...targets].sort((a, b) => (stateOf(a) === 'healthy' ? 0 : stateOf(a) === 'down' ? 2 : 1) - (stateOf(b) === 'healthy' ? 0 : stateOf(b) === 'down' ? 2 : 1))[0];
+  const [toId, setToId] = useState(best?.id || '');
+  const [mode, setMode] = useState('all');
+  const [codes, setCodes] = useState([]);
+  const [tvs, setTvs] = useState([]);
+  const [preview, setPreview] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [force, setForce] = useState(false);
+  const [done, setDone] = useState(null);
+  const to = targets.find((x) => x.id === toId);
+
+  const body = () => ({ toId, ...(mode === 'codes' ? { codeIds: codes } : mode === 'tvs' ? { activationIds: tvs } : {}) });
+  const ready = toId && (mode === 'all' || (mode === 'codes' ? codes.length : tvs.length));
+  // Qualquer mudança invalida a verificação anterior.
+  useEffect(() => { setPreview(null); setForce(false); }, [toId, mode, codes, tvs]);
+  // A lista de códigos vem da prévia "tudo" (sem testar o que ainda não foi escolhido).
+  const base = useLoad(() => (toId && mode === 'codes' ? rp(`/dns-health/${from.id}/migrate/preview`, { method: 'POST', body: { toId } }) : Promise.resolve(null)), [toId, mode === 'codes']);
+
+  const check = async () => {
+    setChecking(true);
+    try { setPreview(await rp(`/dns-health/${from.id}/migrate/preview`, { method: 'POST', body: body() })); }
+    catch (e) { toast(e.message, 'bad'); }
+    finally { setChecking(false); }
+  };
+  const go = async () => {
+    setBusy(true);
+    try {
+      const r = await rp(`/dns-health/${from.id}/migrate`, { method: 'POST', body: { ...body(), ...(force ? { force: true } : {}) } });
+      setDone(r);
+      toast(`${r.moved} TV(s) migrada(s) para ${r.to}.`);
+      notifyChanged(); onDone?.();
+    } catch (e) { toast(e.message, 'bad'); }
+    finally { setBusy(false); }
+  };
+  const moveCodesOf = () => { const ids = [...new Set((preview?.selected?.blocked || []).map((b) => b.codeId).filter(Boolean))]; setCodes(ids); setMode('codes'); };
+
+  if (done) {
+    return (
+      <div className="mig">
+        <div className="mig-done">
+          <Icon name="circle-check" className="icon--xl" />
+          <h3>{done.moved} TV{done.moved === 1 ? '' : 's'} migrada{done.moved === 1 ? '' : 's'} para “{done.to}”</h3>
+          {done.codes > 0 && <p>{done.codes} código{done.codes === 1 ? '' : 's'} também passa{done.codes === 1 ? '' : 'm'} a usar “{done.to}”: novas ativações já entram no DNS novo.</p>}
+          <p className="muted">As TVs ligadas recebem o aviso agora e trocam sozinhas. As desligadas trocam na próxima vez que abrirem o app.</p>
+          {done.skipped > 0 && <Callout tone="warn">{done.skipped} TV(s) não foram movidas porque o código delas não permite “{done.to}”.</Callout>}
+        </div>
+        <button type="button" className="btn primary" onClick={close}>Fechar</button>
+      </div>
+    );
+  }
+
+  const cred = preview?.credentials;
+  const credState = !cred || !cred.tested ? null : cred.ok === cred.tested ? 'ok' : cred.ok > 0 ? 'warn' : 'bad';
+  const blockedAll = mode === 'tvs' && preview?.selected && preview.selected.movable === 0;
+  const count = !preview ? null : mode === 'all' ? preview.tvs : mode === 'codes' ? preview.selected?.tvs : preview.selected?.movable;
+  const destDown = stateOf(to || {}) === 'down';
+  const needForce = credState === 'bad';
+
+  return (
+    <div className="mig">
+      <p className="muted mig-intro">As TVs continuam com a mesma conta (usuário e senha). Use para trocar para outro endereço do <b>mesmo painel</b>: um DNS reserva, um domínio novo, etc.</p>
+
+      <Field label="Para qual DNS?">
+        <select value={toId} onChange={(e) => setToId(e.target.value)}>
+          {targets.map((x) => <option key={x.id} value={x.id}>{x.name} — {HEALTH_TXT[stateOf(x)] || ''}{x.health?.latencyMs != null && stateOf(x) !== 'down' ? ` · ${ms(x.health.latencyMs)}` : ''}</option>)}
+        </select>
+      </Field>
+      {destDown && <Callout tone="danger" icon="circle-alert">“{to?.name}” está fora do ar agora. Escolha outro DNS.</Callout>}
+
+      <div className="mig-modes" role="radiogroup" aria-label="O que migrar">
+        <Mode value="all" mode={mode} setMode={setMode} title={`Todas as TVs (${from.tvs?.total ?? 0})`}
+          text="Move as TVs e também os códigos que usam este DNS. Recomendado quando o DNS acabou ou foi trocado." />
+        <Mode value="codes" mode={mode} setMode={setMode} title="Escolher códigos" text="Move só as TVs ativadas pelos códigos escolhidos (e os próprios códigos)." />
+        <Mode value="tvs" mode={mode} setMode={setMode} title="Escolher TVs" text="Move TVs específicas. Só funciona quando o código da TV permite o DNS de destino." />
+      </div>
+
+      {mode === 'codes' && (
+        <div className="mig-pick">
+          {base.error ? <LoadError load={base} /> : !base.data ? <p className="muted">Carregando códigos…</p> : !base.data.codeList.length ? <p className="muted">Nenhum código usa este DNS.</p> :
+            base.data.codeList.map((c) => (
+              <label key={c.id} className="mig-row">
+                <input type="checkbox" checked={codes.includes(c.id)} onChange={(e) => setCodes((v) => (e.target.checked ? [...v, c.id] : v.filter((x) => x !== c.id)))} />
+                <span><b className="mono">{c.code}</b>{c.label ? <span className="muted"> · {c.label}</span> : null}</span>
+                <span className="muted">{c.tvs} TV{c.tvs === 1 ? '' : 's'}</span>
+              </label>
+            ))}
+        </div>
+      )}
+      {mode === 'tvs' && <TvPicker fromId={from.id} value={tvs} onChange={setTvs} />}
+
+      {preview && (
+        <div className="mig-preview">
+          <h4>Verificação</h4>
+          <ul>
+            <li className={`tone-${stateOf(to || {}) === 'healthy' ? 'ok' : destDown ? 'bad' : 'warn'}`}>
+              <Icon name={destDown ? 'circle-alert' : 'server'} />
+              <span>Destino “{preview.to.name}”: <b>{HEALTH_TXT[preview.targetHealth?.state] || 'sem medição'}</b>{preview.targetHealth?.latencyMs != null && preview.targetHealth.state !== 'down' ? ` (${ms(preview.targetHealth.latencyMs)})` : ''}</span>
+            </li>
+            {cred && (
+              <li className={`tone-${credState || 'muted'}`}>
+                <Icon name={credState === 'ok' ? 'circle-check' : credState === 'bad' ? 'circle-alert' : 'info'} />
+                <span>{!cred.tested ? 'Nenhuma conta para testar.'
+                  : credState === 'ok' ? <>Contas testadas no destino: <b>{cred.ok} de {cred.tested} funcionaram</b>.</>
+                    : cred.ok > 0 ? <>Só <b>{cred.ok} de {cred.tested}</b> contas funcionaram no destino. Algumas TVs podem ficar sem sinal.</>
+                      : cred.invalid ? <>Nenhuma das {cred.tested} contas testadas funcionou no destino. <b>Parece outro painel</b>: as TVs ficariam sem sinal.</>
+                        : <>O destino não respondeu ao teste das contas ({cred.tested} testadas).</>}</span>
+              </li>
+            )}
+            <li><Icon name="tv" /><span>Serão migradas <b>{count ?? 0} TV{count === 1 ? '' : 's'}</b>{mode !== 'tvs' && (mode === 'all' ? preview.codes : preview.selected?.codes) ? <> e <b>{mode === 'all' ? preview.codes : preview.selected.codes} código(s)</b></> : null}.</span></li>
+          </ul>
+          {mode === 'tvs' && preview.selected?.blockedTotal > 0 && (
+            <Callout tone="warn">
+              {preview.selected.blockedTotal} TV(s) usam um código que só permite este DNS ({[...new Set(preview.selected.blocked.map((b) => b.code).filter(Boolean))].join(', ')}). Se mudar só a TV, ela volta sozinha para o DNS antigo.
+              {' '}<button type="button" className="link-btn" onClick={moveCodesOf}>Mover esses códigos inteiros</button>
+            </Callout>
+          )}
+          {needForce && (
+            <label className="mig-force"><input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} /> Migrar mesmo assim (eu sei que o destino é do mesmo painel)</label>
+          )}
+        </div>
+      )}
+
+      <div className="mig-actions">
+        <button type="button" className="btn" onClick={close}>Cancelar</button>
+        {!preview
+          ? <button type="button" className="btn primary" disabled={!ready || destDown || checking} onClick={check}>{checking ? 'Verificando…' : 'Verificar antes de migrar'}</button>
+          : <button type="button" className="btn primary" disabled={busy || destDown || blockedAll || !count || (needForce && !force)} onClick={go}>{busy ? 'Migrando…' : `Migrar ${count ?? 0} TV${count === 1 ? '' : 's'}`}</button>}
+      </div>
+    </div>
+  );
+}
+
+const Mode = ({ value, mode, setMode, title, text }) => (
+  <label className={`mig-mode ${mode === value ? 'on' : ''}`}>
+    <input type="radio" name="mig-mode" value={value} checked={mode === value} onChange={() => setMode(value)} />
+    <span><b>{title}</b><small>{text}</small></span>
+  </label>
+);
+
+function TvPicker({ fromId, value, onChange }) {
+  const [term, setTerm] = useState('');
+  const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
+  const [rows, setRows] = useState([]);
+  useEffect(() => { const t = setTimeout(() => { setQ(term.trim()); setPage(1); }, 350); return () => clearTimeout(t); }, [term]);
+  const load = useLoad(() => rp(`/dns-health/${fromId}/migrate/tvs`, { query: { q, page } }), [fromId, q, page]);
+  useEffect(() => { if (load.data) setRows((r) => (page === 1 ? load.data.data : [...r, ...load.data.data])); }, [load.data, page]);
+  const meta = load.data?.meta;
+  const toggle = (id, on) => onChange(on ? [...new Set([...value, id])] : value.filter((x) => x !== id));
+  const allShown = rows.length > 0 && rows.every((r) => value.includes(r.id));
+  return (
+    <div className="mig-pick">
+      <Field label="Procurar" icon="search"><input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="MAC, nome do cliente ou código" /></Field>
+      <div className="mig-pick-head">
+        <label className="mig-row mig-row--all"><input type="checkbox" checked={allShown} onChange={(e) => onChange(e.target.checked ? [...new Set([...value, ...rows.map((r) => r.id)])] : value.filter((x) => !rows.some((r) => r.id === x)))} /><span>Marcar as que aparecem</span></label>
+        <span className="muted">{value.length} escolhida{value.length === 1 ? '' : 's'}</span>
+      </div>
+      {load.error ? <LoadError load={load} /> : !rows.length && !load.data ? <p className="muted">Carregando…</p> : !rows.length ? <p className="muted">Nenhuma TV encontrada.</p> : (
+        <div className="mig-list">
+          {rows.map((r) => {
+            const online = r.lastSeenAt && Date.now() - new Date(r.lastSeenAt).getTime() < 5 * 60e3;
+            return (
+              <label key={r.id} className="mig-row">
+                <input type="checkbox" checked={value.includes(r.id)} onChange={(e) => toggle(r.id, e.target.checked)} />
+                <span><b>{r.clientName || 'Sem nome'}</b><small className="muted mono">{r.mac}{r.code ? ` · código ${r.code}` : ''}</small></span>
+                <span className={`mig-online ${online ? 'on' : ''}`}>{online ? 'Online' : r.lastSeenAt ? ago(r.lastSeenAt) : 'Nunca'}</span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+      {meta && meta.page < meta.totalPages && <button type="button" className="btn small" onClick={() => setPage((x) => x + 1)}>Carregar mais ({meta.total - rows.length})</button>}
+    </div>
   );
 }
