@@ -341,3 +341,12 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .trial-done .icon--xl { color: var(--ok); width: 48px; height: 48px; }
 .trial-done h3 { margin: 0; font-size: 20px; }
 .trial-done p { margin: 0; }
+
+/* ---------- Testes grátis na lista de clientes ---------- */
+.trial-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.trial-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text-2); font: inherit; font-size: 13.5px; cursor: pointer; }
+.trial-chip b { color: var(--info); font-size: 15px; }
+.trial-chip.warn b { color: var(--warn); }
+.trial-chip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.trial-chip.static { cursor: default; }
+.trial-chip.static b { color: var(--ok); }

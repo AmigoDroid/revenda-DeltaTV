@@ -28,13 +28,21 @@ function Channels() {
   );
 }
 
-function ActionPanel({ overdue, total, notices, onRead }) {
+function ActionPanel({ overdue, total, notices, onRead, trials }) {
   const [tab, setTab] = useState('action');
   const unread = notices.filter((n) => !n.readAt).length;
   return (
     <section className="card" aria-label="Pede ação">
-      <Tabs value={tab} onChange={setTab} tabs={[['action', 'Pede ação', total], ['notices', 'Avisos', unread]]} />
+      <Tabs value={tab} onChange={setTab} tabs={[['action', 'Pede ação', total + (trials?.ended || 0)], ['notices', 'Avisos', unread]]} />
       <div className="tab-panel">
+        {tab === 'action' && (trials?.ended > 0 || trials?.active > 0) && (
+          <div className="list" style={{ marginBottom: 10 }}>
+            {trials.ended > 0 && <ListItem left={<><b>{trials.ended} teste{trials.ended === 1 ? '' : 's'} grátis acabou</b><br /><small className="muted">Chame no WhatsApp para fechar a venda.</small></>}
+              right={<a className="btn small primary" href="#/clientes/teste-acabou">Ver testes</a>} />}
+            {trials.active > 0 && <ListItem left={<><b>{trials.active} em teste agora</b><br /><small className="muted">Testes gerados pelo QR code que ainda estão valendo.</small></>}
+              right={<a className="btn small" href="#/clientes/em-teste">Ver</a>} />}
+          </div>
+        )}
         {tab === 'action' ? (overdue.length ? (
           <div className="list">
             {overdue.slice(0, 8).map((c) => (
@@ -103,7 +111,7 @@ export default function Home({ me }) {
       </section>
 
       <div>
-        <ActionPanel overdue={d?.overdue || []} total={d?.overdueTotal || 0} notices={notices.data?.data || []} onRead={read} />
+        <ActionPanel overdue={d?.overdue || []} total={d?.overdueTotal || 0} trials={d?.trials} notices={notices.data?.data || []} onRead={read} />
       </div>
     </section>
   );
