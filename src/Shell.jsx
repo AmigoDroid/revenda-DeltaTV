@@ -161,7 +161,7 @@ export default function Shell({ me, nav, route, children, badges = {} }) {
             {master && <a className="pill pill--credits" href="#/creditos" aria-label={`Créditos: ${me.credits}`}><Icon name="layers" className="icon--sm" /><span><span className="pill-label">Créditos: </span>{me.credits}</span></a>}
             {me.endsAt && !me.houseAccount && (
               <a className={`pill pill--due ${dueTone}`} href="#/creditos" title={`${me.plan === 'trial' ? 'Teste' : 'Painel'}: ${dueLabel.toLowerCase()} em ${date(me.endsAt)}`}>
-                <Icon name="calendar" className="icon--sm" /><span>{dueLabel} {date(me.endsAt)}</span>
+                <Icon name="calendar" className="icon--sm" /><span><span className="pill-label">{dueLabel} </span>{date(me.endsAt)}</span>
               </a>
             )}
           </div>

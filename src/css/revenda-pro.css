@@ -193,3 +193,5 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .bell-text p { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.4; }
 .bell-text small { color: var(--text-3); font-size: 12px; }
 @media (max-width: 640px) { .top-actions .bell-wrap .pop.bell-pop { position: fixed; top: 64px; left: 10px; right: 10px; width: auto; } }
+/* Celular: com o sino na barra de cima, "Vence" vira só a data para tudo caber numa linha */
+@media (max-width: 640px) { .pill--due .pill-label { display: none; } .top-actions { gap: 4px; } }
