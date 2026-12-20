@@ -1,3 +1,4 @@
+import { Avatar } from './avatar.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { logout, rp } from './api.js';
@@ -197,11 +198,11 @@ export default function Shell({ me, nav, route, children, badges = {} }) {
             <button className="btn ghost icon-only" type="button" aria-label="Trocar tema" onClick={toggleTheme}><Icon name={dark ? 'sun' : 'moon'} /></button>
             <div className="pop-wrap" ref={user.ref}>
               <button className="user-chip" type="button" aria-label="Minha conta" aria-haspopup="true" aria-expanded={user.open} onClick={() => user.setOpen(!user.open)}>
-                <i>{name.trim().charAt(0).toUpperCase() || '?'}</i><span className="chip-name">{name}</span><Icon name="chevron-down" className="icon--sm" />
+                <Avatar name={name} /><span className="chip-name">{name}</span><Icon name="chevron-down" className="icon--sm" />
               </button>
               {user.open && (
                 <div className="pop">
-                  <div className="pop-head"><div><b>{name}</b><small>{levelName(me.level)} · {me.email}</small></div></div>
+                  <div className="pop-head"><Avatar name={name} size={40} className="pop-avatar" /><div><b>{name}</b><small>{levelName(me.level)} · {me.email}</small></div></div>
                   <a className="pop-link" href="#/conta" onClick={() => user.setOpen(false)}><Icon name="settings" className="icon--sm" /><b>Configurações</b></a>
                   <div className="pop-sep" />
                   <button className="pop-link" type="button" onClick={logout}><Icon name="log-out" className="icon--sm" /><b>Sair</b></button>

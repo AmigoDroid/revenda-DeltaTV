@@ -2,6 +2,46 @@ import { Icon } from '../icons.jsx';
 import { date, money, STATE, levelName } from '../format.js';
 import { api, rp } from '../api.js';
 import { Card, Page, useLoad, useUi } from '../ui.jsx';
+import { useRef, useState } from 'react';
+import { Avatar, prepareAvatar, saveAvatar, useAvatar } from '../avatar.jsx';
+
+/** Foto de perfil: aparece no canto de cima do painel (e no menu da conta). */
+function PhotoCard({ name }) {
+  const { toast } = useUi();
+  const photo = useAvatar();
+  const input = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const pick = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    try { await saveAvatar(await prepareAvatar(file)); toast('Foto de perfil salva.'); }
+    catch (err) { toast(err.message || 'Não foi possível salvar a foto.', 'bad'); }
+    finally { setBusy(false); }
+  };
+  const remove = async () => {
+    setBusy(true);
+    try { await saveAvatar(null); toast('Foto removida.'); }
+    catch (err) { toast(err.message || 'Não foi possível remover a foto.', 'bad'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Card icon="user" title="Foto de perfil">
+      <div className="card-body photo-card">
+        <Avatar name={name} size={88} className="photo-big" />
+        <div className="photo-side">
+          <p className="muted">Aparece no topo do painel. Use uma foto ou a logo da sua revenda (JPG, PNG ou WebP). O painel recorta em quadrado automaticamente.</p>
+          <div className="btn-row">
+            <button type="button" className="btn small primary" disabled={busy} onClick={() => input.current?.click()}><Icon name="upload" className="icon--sm" />{busy ? 'Salvando…' : photo ? 'Trocar foto' : 'Escolher foto'}</button>
+            {photo && <button type="button" className="btn small" disabled={busy} onClick={remove}><Icon name="x" className="icon--sm" />Remover</button>}
+          </div>
+          <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={pick} />
+        </div>
+      </div>
+    </Card>
+  );
+}
 
 export default function Account({ me }) {
   const { form, toast } = useUi();
@@ -32,6 +72,7 @@ export default function Account({ me }) {
     ['Situação', STATE[me.state]?.[0]], ['Vigência até', me.houseAccount ? 'Sem vencimento' : date(me.endsAt)], ['Mensalidade do painel', me.houseAccount ? 'Isenta (conta própria)' : `${money(me.monthlyFeeCents)} por mês`]];
   return (
     <Page title="Configurações">
+      <PhotoCard name={me.name} />
       <Card icon="user" title="Minha conta" extra={<button type="button" className="btn small" onClick={changePassword}><Icon name="lock" className="icon--sm" />Trocar senha</button>}>
         <dl className="kv">{kv.map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd>{v ?? '—'}</dd></div>)}</dl>
       </Card>
