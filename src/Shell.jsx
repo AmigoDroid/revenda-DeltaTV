@@ -1,4 +1,5 @@
 import { Avatar } from './avatar.jsx';
+import Bell from './bell.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { logout, rp } from './api.js';
@@ -19,32 +20,6 @@ function usePop() {
   const close = useCallback(() => setOpen(false), []);
   useOutside(ref, close);
   return { open, setOpen, ref };
-}
-
-/** Sino de avisos, ao lado da logo. */
-function Bell() {
-  const { open, setOpen, ref } = usePop();
-  const [data, setData] = useState(null);
-  const load = useCallback(() => rp('/notifications', { query: { limit: 12 } }).then(setData).catch(() => setData({ data: [] })), []);
-  useEffect(() => { load(); }, [load]);
-  const rows = data?.data || [];
-  const unread = data?.unread ?? rows.filter((n) => !n.readAt).length;
-  return (
-    <div className="bell-wrap" ref={ref}>
-      <button className="btn ghost icon-only bell-btn" type="button" aria-haspopup="true" aria-expanded={open} aria-label="Avisos" onClick={() => { setOpen(!open); if (!open) load(); }}>
-        <Icon name="bell" />{unread > 0 && <span className="bell-count">{unread}</span>}
-      </button>
-      {open && (
-        <div className="pop" role="region" aria-label="Avisos">
-          <div className="pop-head"><b>Avisos</b>{unread > 0 && <button type="button" className="btn small ghost" onClick={async () => { await rp('/notifications/read-all', { method: 'POST', body: {} }).catch(() => {}); load(); }}>Marcar como lidos</button>}</div>
-          {rows.length ? rows.map((n) => (
-            <div key={n.id} className={`bell-item ${n.readAt ? '' : 'is-new'}`} onClick={async () => { if (!n.readAt) { await rp(`/notifications/${n.id}/read`, { method: 'PATCH' }).catch(() => {}); load(); } }}>
-              <b>{n.title || 'Aviso'}</b><p>{n.message}</p><small>{ago(n.createdAt)}</small>
-            </div>)) : <p className="muted pad">Nenhum aviso por enquanto.</p>}
-        </div>
-      )}
-    </div>
-  );
 }
 
 /** Busca rápida: clientes, aparelhos (MAC) e revendas. */
@@ -165,7 +140,6 @@ export default function Shell({ me, nav, route, children, badges = {} }) {
       <aside className="side" id="sidebar" aria-label="Menu principal">
         <div className="side-brand">
           <a className="side-logo" href="#/painel" aria-label="Painel"><img src="/brand.svg?v=2" alt="" /><span>DeltaTV<small>Revenda Pro</small></span></a>
-          <Bell />
         </div>
         <nav className="side-nav">
           {nav.filter((p) => !p.hidden).map((p) => (
@@ -195,6 +169,7 @@ export default function Shell({ me, nav, route, children, badges = {} }) {
           <div className="top-actions">
             {!disabled && <StatusButton />}
             {!disabled && <DownloadMenu />}
+            {!disabled && <Bell />}
             <button className="btn ghost icon-only" type="button" aria-label="Trocar tema" onClick={toggleTheme}><Icon name={dark ? 'sun' : 'moon'} /></button>
             <div className="pop-wrap" ref={user.ref}>
               <button className="user-chip" type="button" aria-label="Minha conta" aria-haspopup="true" aria-expanded={user.open} onClick={() => user.setOpen(!user.open)}>

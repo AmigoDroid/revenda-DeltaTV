@@ -170,9 +170,26 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .avatar { display: grid; place-items: center; flex: none; width: 28px; height: 28px; overflow: hidden; font-style: normal; font-size: 13px; font-weight: 800; color: var(--accent-text); background: var(--accent-soft); border-radius: 50%; }
 .avatar.has-photo { background: var(--surface-2); }
 .avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.pop-head { display: flex; align-items: center; justify-content: flex-start; gap: 10px; }
+.pop-head:has(.pop-avatar) { justify-content: flex-start; gap: 10px; }
 .photo-card { display: flex; align-items: center; gap: 18px; }
 .photo-big { box-shadow: 0 0 0 3px var(--accent-soft); }
 .photo-side { display: grid; gap: 10px; min-width: 0; }
 .photo-side .muted { margin: 0; }
 @media (max-width: 640px) { .photo-card { flex-direction: column; text-align: center; } .photo-side .btn-row { justify-content: center; } }
+
+/* Sino de avisos */
+.top-actions .bell-wrap .pop.bell-pop { left: auto; right: 0; width: 390px; padding: 6px; }
+.bell-list { display: grid; gap: 2px; max-height: min(62vh, 520px); overflow-y: auto; }
+.bell-item { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 10px; text-align: left; color: var(--text); font: inherit; background: transparent; border: 0; border-radius: var(--r-sm); cursor: default; }
+.bell-item.has-link { cursor: pointer; }
+.bell-item.is-new { background: var(--accent-soft); }
+.bell-item:hover { background: var(--surface-2); }
+.bell-ic { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; color: var(--accent-text); background: var(--accent-soft); }
+.bell-ic.tone-ok { color: var(--ok); background: var(--ok-soft); }
+.bell-ic.tone-warn { color: #b7791f; background: rgba(245, 158, 11, 0.16); }
+.bell-ic.tone-bad { color: var(--danger); background: rgba(239, 68, 68, 0.14); }
+.bell-text { display: grid; gap: 2px; min-width: 0; }
+.bell-text b { font-size: 14px; }
+.bell-text p { margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.4; }
+.bell-text small { color: var(--text-3); font-size: 12px; }
+@media (max-width: 640px) { .top-actions .bell-wrap .pop.bell-pop { position: fixed; top: 64px; left: 10px; right: 10px; width: auto; } }
