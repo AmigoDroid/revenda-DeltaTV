@@ -13,7 +13,7 @@ export default function Codes() {
     const [providers, codes, trial] = await Promise.all([rp('/providers'), rp('/codes'), rp('/trial-generators').catch(() => null)]);
     const live = codes.data.filter((c) => c.status !== 'revoked' && !c.revokedAt);
     const gens = new Map((trial?.generators || []).map((g) => [g.providerId, g]));
-    panelsRef.current = trial?.panels || null;
+    panelsRef.current = trial ? { panels: trial.panels, serverIp: trial.serverIp || '' } : null;
     const rows = providers.data.map((p) => ({ id: p.id, provider: p, code: live.find((c) => c.providerId === p.id), trial: gens.get(p.id) || null }));
     // Códigos que ficaram sem DNS (servidor excluído sem substituto) continuam visíveis para exclusão.
     const orphans = live.filter((c) => !providers.data.some((p) => p.id === c.providerId)).map((c) => ({ id: c.id, provider: null, code: c }));
@@ -48,7 +48,7 @@ export default function Codes() {
 
   const trialSetup = (r) => openDrawer({
     kicker: 'Gerador de teste', title: r.provider.name, meta: r.provider.baseUrl,
-    body: ({ close }) => <TrialGenerator provider={r.provider} current={r.trial} panels={panelsRef.current} close={close} onSaved={list.reload} />,
+    body: ({ close }) => <TrialGenerator provider={r.provider} current={r.trial} panels={panelsRef.current?.panels} serverIp={panelsRef.current?.serverIp} close={close} onSaved={list.reload} />,
   });
 
   const codeFields = (c) => [
