@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '../icons.jsx';
 import { rp } from '../api.js';
-import { Callout, Field, LoadError, notifyChanged, useLoad, useUi } from '../ui.jsx';
+import { Callout, Field, LoadError, Tabs, notifyChanged, useLoad, useUi } from '../ui.jsx';
 import QrScan from './QrScan.jsx';
 
 /**
@@ -11,10 +11,13 @@ import QrScan from './QrScan.jsx';
 function ActivateForm({ close, mac: fixedMac = '', client = null }) {
   const { toast } = useUi();
   const load = useLoad(async () => {
-    const [providers, codes] = await Promise.all([rp('/providers'), rp('/codes')]);
+    const [providers, codes, trial] = await Promise.all([rp('/providers'), rp('/codes'), rp('/trial-generators').catch(() => null)]);
     const names = new Map(providers.data.map((p) => [p.id, p.name]));
-    return codes.data.filter((c) => c.status !== 'revoked' && !c.revokedAt && names.has(c.providerId))
-      .map((c) => [c.code, `${names.get(c.providerId)} (código ${c.code})`]);
+    const live = codes.data.filter((c) => c.status !== 'revoked' && !c.revokedAt && names.has(c.providerId));
+    // Teste grátis: só DNS com gerador ligado e com código.
+    const gens = (trial?.generators || []).filter((g) => g.enabled && live.some((c) => c.providerId === g.providerId))
+      .map((g) => ({ providerId: g.providerId, hours: g.hours, name: names.get(g.providerId) }));
+    return { codes: live.map((c) => [c.code, `${names.get(c.providerId)} (código ${c.code})`]), gens };
   });
   const [f, setF] = useState({
     mac: fixedMac, code: '', username: '', password: '',
@@ -25,7 +28,24 @@ function ActivateForm({ close, mac: fixedMac = '', client = null }) {
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
   const bind = (k) => ({ value: f[k], onChange: (e) => setF((s) => ({ ...s, [k]: e.target.value })) });
-  const codes = load.data || [];
+  const codes = load.data?.codes || [];
+  const gens = load.data?.gens || [];
+  const [tab, setTab] = useState(null);
+  const mode = tab || (gens.length && !fixedMac ? 'trial' : 'manual');
+  const [trialDns, setTrialDns] = useState('');
+  const [done, setDone] = useState(null);
+  const gen = gens.find((g) => g.providerId === trialDns) || gens[0];
+
+  const trial = async (e) => {
+    e.preventDefault(); setError(''); setBusy(true);
+    try {
+      const body = { mac: f.mac.trim(), providerId: gen.providerId };
+      if (f.name.trim()) body.client = { name: f.name.trim(), phone: f.phone.trim() || null };
+      const r = await rp('/mac/trial', { method: 'POST', body });
+      if (r?.clientError) toast(`TV ativada, mas o cliente não foi salvo: ${r.clientError}`, 'bad');
+      setDone(r); notifyChanged();
+    } catch (ex) { setError(ex.message); } finally { setBusy(false); }
+  };
 
   const submit = async (e) => {
     e.preventDefault(); setError(''); setBusy(true);
@@ -40,17 +60,46 @@ function ActivateForm({ close, mac: fixedMac = '', client = null }) {
   };
 
   if (load.error) return <LoadError load={load} />;
+  if (done) return (
+    <div className="trial-done">
+      <Icon name="circle-check" className="icon--xl" />
+      <h3>Teste liberado na TV!</h3>
+      <p>Usuário <b className="mono">{done.username}</b> no DNS <b>{done.provider}</b>, por {done.hours} hora{done.hours > 1 ? 's' : ''} (até {new Date(done.endsAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}).</p>
+      <p className="muted">Se o app estiver aberto, a TV carrega os canais em alguns segundos.</p>
+      <div className="btn-row"><button type="button" className="btn" onClick={() => { setDone(null); setF((s) => ({ ...s, mac: '', name: '', phone: '' })); }}>Gerar outro</button><button type="button" className="btn primary" onClick={close}>Fechar</button></div>
+    </div>
+  );
   if (load.data && !codes.length) return (
     <div className="stack">
       <Callout>Primeiro cadastre um DNS e crie o código dele.</Callout>
       <a className="btn primary" href="#/codigos" onClick={close}><Icon name="server" />Ir para DNS e códigos</a>
     </div>
   );
+  const macField = <>
+    <Field label="MAC da TV" icon="tv"><input required placeholder="AA:BB:CC:DD:EE:FF" readOnly={!!fixedMac} spellCheck={false} {...bind('mac')} /></Field>
+    {!fixedMac && <button type="button" className="btn qr-btn" onClick={() => setScanning(true)}><Icon name="tv" className="icon--sm" />Ler QR Code da TV</button>}
+    {scanning && <QrScan onClose={() => setScanning(false)} onMac={(mac) => { setF((s) => ({ ...s, mac })); setScanning(false); toast(`MAC lido: ${mac}`); }} />}
+  </>;
+  const tabs = gens.length ? <><Tabs tabs={[['trial', 'Teste grátis'], ['manual', 'Usuário e senha']]} value={mode} onChange={(k) => { setTab(k); setError(''); }} /><div style={{ height: 14 }} /></> : null;
+  if (mode === 'trial' && gens.length) return (
+    <form onSubmit={trial} autoComplete="off">
+      {tabs}
+      <p className="muted" style={{ margin: '0 0 12px' }}>Leia o QR code e toque em <b>Gerar teste</b>: o painel cria o usuário e a senha e a TV já abre com os canais.</p>
+      {macField}
+      {gens.length > 1 && <Field label="Servidor do teste" icon="server"><select value={gen.providerId} onChange={(e) => setTrialDns(e.target.value)}>{gens.map((g) => <option key={g.providerId} value={g.providerId}>{g.name} — {g.hours} h</option>)}</select></Field>}
+      <Field label="Nome do cliente (opcional)" hint="Preencha para o teste já entrar na sua lista de clientes." icon="user"><input autoComplete="off" maxLength={120} {...bind('name')} /></Field>
+      {f.name.trim() && <Field label="WhatsApp do cliente" icon="phone"><input type="tel" autoComplete="off" maxLength={30} {...bind('phone')} /></Field>}
+      {error && <p className="error" role="alert" style={{ marginTop: 12 }}>{error}</p>}
+      <div className="drawer-foot" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn ghost" type="button" onClick={close}>Cancelar</button>
+        <button className="btn primary" type="submit" disabled={busy || !f.mac.trim()}><Icon name="zap" />{busy ? 'Gerando teste…' : `Gerar teste de ${gen.hours} h`}</button>
+      </div>
+    </form>
+  );
   return (
     <form onSubmit={submit} autoComplete="off">
-      <Field label="MAC da TV" icon="tv"><input required placeholder="AA:BB:CC:DD:EE:FF" readOnly={!!fixedMac} spellCheck={false} {...bind('mac')} /></Field>
-      {!fixedMac && <button type="button" className="btn qr-btn" onClick={() => setScanning(true)}><Icon name="tv" className="icon--sm" />Ler QR Code da TV</button>}
-      {scanning && <QrScan onClose={() => setScanning(false)} onMac={(mac) => { setF((s) => ({ ...s, mac })); setScanning(false); toast(`MAC lido: ${mac}`); }} />}
+      {tabs}
+      {macField}
       <Field label="Servidor" icon="key-round"><select {...bind('code')}>{codes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
       <Field label="Nome do cliente" hint="Preencha para já cadastrar o cliente junto com a TV." icon="user"><input autoComplete="off" maxLength={120} {...bind('name')} /></Field>
       {f.name.trim() && <>

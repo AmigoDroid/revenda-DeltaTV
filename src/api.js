@@ -30,7 +30,7 @@ async function request(path, { method = 'GET', body, query, token } = {}) {
   }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw Object.assign(new Error(data?.message || 'Não foi possível concluir a operação.'), { status: res.status, code: data?.code });
+  if (!res.ok) throw Object.assign(new Error(data?.message || 'Não foi possível concluir a operação.'), { status: res.status, code: data?.code, details: data?.details });
   return data;
 }
 

@@ -1,15 +1,20 @@
+import { useRef } from 'react';
 import { rp } from '../api.js';
 import { day } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, CopyButton, Page, RowActions, Table, useLoad, useUi } from '../ui.jsx';
+import TrialGenerator from './TrialGenerator.jsx';
 
 /** No Revenda Pro cada DNS tem um código: tudo numa tabela só. */
 export default function Codes() {
-  const { form, run } = useUi();
+  const panelsRef = useRef(null);
+  const { form, run, openDrawer } = useUi();
   const list = useLoad(async () => {
-    const [providers, codes] = await Promise.all([rp('/providers'), rp('/codes')]);
+    const [providers, codes, trial] = await Promise.all([rp('/providers'), rp('/codes'), rp('/trial-generators').catch(() => null)]);
     const live = codes.data.filter((c) => c.status !== 'revoked' && !c.revokedAt);
-    const rows = providers.data.map((p) => ({ id: p.id, provider: p, code: live.find((c) => c.providerId === p.id) }));
+    const gens = new Map((trial?.generators || []).map((g) => [g.providerId, g]));
+    panelsRef.current = trial?.panels || null;
+    const rows = providers.data.map((p) => ({ id: p.id, provider: p, code: live.find((c) => c.providerId === p.id), trial: gens.get(p.id) || null }));
     // Códigos que ficaram sem DNS (servidor excluído sem substituto) continuam visíveis para exclusão.
     const orphans = live.filter((c) => !providers.data.some((p) => p.id === c.providerId)).map((c) => ({ id: c.id, provider: null, code: c }));
     return [...rows, ...orphans];
@@ -40,6 +45,11 @@ export default function Codes() {
       onSubmit: (v) => rp(`/providers/${p.id}`, { method: 'DELETE', body: { confirmation: v.confirmation.trim(), replacementProviderId: v.replacement || null, force: !v.replacement } }),
     })) list.reload();
   };
+
+  const trialSetup = (r) => openDrawer({
+    kicker: 'Gerador de teste', title: r.provider.name, meta: r.provider.baseUrl,
+    body: ({ close }) => <TrialGenerator provider={r.provider} current={r.trial} panels={panelsRef.current} close={close} onSaved={list.reload} />,
+  });
 
   const codeFields = (c) => [
     { name: 'label', label: 'Apelido (opcional)', value: c?.label || '', maxLength: 120 },
@@ -82,9 +92,13 @@ export default function Codes() {
           : <button type="button" className="btn small primary" onClick={() => createCode(r.provider)}>Criar código</button>],
         ['Ativações', (r) => r.code ? `${r.code.activationCount ?? 0}${r.code.maxActivations ? ` / ${r.code.maxActivations}` : ''}` : '—'],
         ['Validade', (r) => r.code?.expiresAt ? day(r.code.expiresAt) : '—'],
+        ['Teste grátis', (r) => !r.provider ? '—' : r.trial
+          ? <button type="button" className="btn small ghost" onClick={() => trialSetup(r)}>{r.trial.lastError ? <Badge tone="bad">Com erro</Badge> : r.trial.enabled ? <Badge tone="ok">{r.trial.hours} h · ligado</Badge> : <Badge>Desligado</Badge>}</button>
+          : <button type="button" className="btn small" onClick={() => trialSetup(r)}><Icon name="zap" />Configurar</button>],
         ['Ações', (r) => <RowActions items={[
           r.provider && { label: 'Editar DNS', onClick: () => editServer(r.provider) },
           r.code && { label: 'Editar código', onClick: () => editCode(r.code) },
+          r.provider && { label: 'Gerador de teste', onClick: () => trialSetup(r) },
           r.code && { label: 'Excluir código', danger: true, onClick: () => removeCode(r.code) },
           r.provider && { label: 'Excluir DNS', danger: true, onClick: () => removeServer(r.provider) },
         ]} />],
