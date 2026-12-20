@@ -1,3 +1,5 @@
+import { installSteps, STORE_LABEL } from './store-data.js';
+
 /** Guias de instalação do DeltaTV (mesmo conteúdo da central de aplicativos do painel do parceiro).
  *  Os links e códigos vêm do catálogo publicado pelo admin (/app-downloads). */
 export const MSX_HOST = 'x.deltatv.com.br';
@@ -30,7 +32,45 @@ export const DEVICES = [
   ] },
   { id: 'samsung', title: 'Samsung', subtitle: 'Smart TV Samsung', counts: ['tizen'], status: 'Via Media Station X', msx: true, steps: MSX_STEPS },
   { id: 'lg', title: 'LG', subtitle: 'Smart TV LG', counts: ['webos'], status: 'Via Media Station X', msx: true, steps: MSX_STEPS },
+  // Computadores: o app, a versão e o passo a passo vêm da Loja Delta TV (store: sistema do app na loja).
+  { id: 'windows', title: 'Windows', subtitle: 'Computadores com Windows 10 e 11', counts: ['windows'], store: 'windows' },
+  { id: 'linux', title: 'Linux', subtitle: 'Computadores com Ubuntu e derivados', counts: ['linux', 'linuxtv'], store: 'linux' },
 ];
+
+/** Sistemas da loja que já têm um aparelho fixo acima (não ganham outro card). */
+const COVERED = { android: 'android', androidtv: 'tvbox', firetv: 'tvbox', roku: 'roku', tizen: 'samsung', webos: 'lg' };
+
+/** App da loja que representa o sistema: o destacado, senão o "Delta TV", senão o primeiro. */
+export function storeApp(apps, platform) {
+  const list = apps.filter((a) => a.platform === platform);
+  return list.find((a) => a.featured) || list.find((a) => /delta\s*tv/i.test(a.name || '')) || list[0] || null;
+}
+
+/** Aparelho ligado a um app da loja: passo a passo do sistema e situação ("Versão 2.1.7" ou "Em breve"). */
+function withStore(device, apps) {
+  const app = storeApp(apps, device.store);
+  const name = device.title;
+  return {
+    ...device,
+    app,
+    status: app ? (app.version ? `Versão ${app.version}` : 'Disponível') : 'Em breve',
+    steps: app ? installSteps(app) : [`O app para ${name} ainda não foi publicado na Loja Delta TV.`, 'Assim que for publicado, o passo a passo e o link de download aparecem aqui automaticamente.'],
+  };
+}
+
+/** Aparelhos fixos + um card para cada sistema novo publicado na loja (ex.: macOS), já com o passo a passo. */
+export function devicesWith(apps = []) {
+  const list = DEVICES.map((d) => (d.store ? withStore(d, apps) : d));
+  const seen = new Set(list.map((d) => d.store).filter(Boolean));
+  for (const a of apps) {
+    const p = a.platform;
+    if (!p || COVERED[p] || seen.has(p)) continue;
+    seen.add(p);
+    const title = a.platformLabel || STORE_LABEL[p] || p;
+    list.push(withStore({ id: p, title, subtitle: 'Disponível na Loja Delta TV', counts: [p], store: p }, apps));
+  }
+  return list;
+}
 
 export const safeLink = (value) => {
   try {
@@ -57,7 +97,10 @@ export const rokuApp = (items) => items.find((x) => isRoku(x) && safeLink(x.down
 /** Texto pronto para mandar ao cliente. */
 export function instructions(device, app) {
   const lines = [`DeltaTV — como instalar (${device.title})`];
-  if (device.msx) lines.push(...device.steps.map((s, i) => `${i + 1}. ${s}`));
+  if (device.store) {
+    lines.push(...device.steps.map((s, i) => `${i + 1}. ${s}`));
+    if (safeLink(device.app?.downloadUrl)) lines.push(`Link de download: ${safeLink(device.app.downloadUrl)}`);
+  } else if (device.msx) lines.push(...device.steps.map((s, i) => `${i + 1}. ${s}`));
   else if (device.id === 'roku') lines.push(...device.steps.map((s, i) => `${i + 1}. ${s}`));
   else {
     if (app?.downloaderCode) lines.push(`No app Downloader, digite: ${app.downloaderCode}`);

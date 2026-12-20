@@ -61,6 +61,8 @@ export async function api(path, options = {}) {
 }
 export const rp = (path, options) => api(`/revenda-pro${path}`, options);
 export const publicApi = (path, body) => request(path, { method: 'POST', body });
+/** Leitura pública, sem login (ex.: apps da Loja Delta TV). */
+export const publicGet = (path) => request(path);
 
 export async function login(email, password) {
   const result = await publicApi('/auth/login', { email, password, audience: 'partner' });

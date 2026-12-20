@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { rp } from '../api.js';
-import { androidApp, DEVICES, instructions, isTvBrand, MSX_HOST, ROKU_STORE, rokuApp, safeLink } from '../apps-data.js';
+import { androidApp, devicesWith, instructions, isTvBrand, MSX_HOST, ROKU_STORE, rokuApp, safeLink } from '../apps-data.js';
+import { fmtSize, storePage, useStoreApps } from '../store-data.js';
 import arte from '../assets/deltatv.jpg';
 import icone from '../assets/deltatv-icone.jpg';
 import roku from '../assets/deltatv-arte.png';
@@ -15,7 +16,34 @@ const step = (text) => {
 
 const Open = ({ url, children, primary }) => <a className={`btn ${primary ? 'primary' : ''}`} href={url} target="_blank" rel="noopener noreferrer">{children}</a>;
 
+/** App publicado na Loja Delta TV (Windows, Linux e qualquer sistema novo): baixar, copiar link e abrir na loja. */
+function StoreDownload({ device }) {
+  const app = device.app;
+  if (!app) return <p className="muted">Ainda não há app para {device.title} na Loja Delta TV.</p>;
+  const url = safeLink(app.downloadUrl);
+  const web = app.platform === 'web' || !app.hosted;
+  const info = [app.version && `Versão ${app.version}`, fmtSize(app.fileSize), app.fileExt && `.${app.fileExt}`].filter(Boolean).join(' · ');
+  return (
+    <>
+      <div className="dv-store">
+        <img src={app.iconUrl || icone} alt="" onError={(e) => { e.currentTarget.src = icone; }} />
+        <span><b>{app.name}{app.platformLabel ? ` para ${app.platformLabel}` : ''}</b><small>{info || 'Loja Delta TV'}</small>
+          {app.requirements && <small>Requisitos: {app.requirements}</small>}</span>
+      </div>
+      {app.downloaderCode && <div className="dv-code"><div><small>Código do Downloader</small><strong>{app.downloaderCode}</strong></div><CopyButton text={app.downloaderCode} label="Copiar código" done="Código copiado." /></div>}
+      {url ? (
+        <div className="btn-row">
+          <Open url={url} primary><Icon name={web ? 'external-link' : 'download'} />{web ? 'Abrir' : 'Baixar'}</Open>
+          <CopyButton text={url} label="Copiar link" done="Link copiado." />
+          <Open url={storePage(app)}><Icon name="external-link" />Ver na loja</Open>
+        </div>
+      ) : <p className="muted">O link de download ainda não foi publicado. Peça ao suporte.</p>}
+    </>
+  );
+}
+
 function Download({ device, items }) {
+  if (device.store) return <StoreDownload device={device} />;
   if (device.msx) return (
     <>
       <div className="dv-code"><div><small>Endereço para digitar no Start Parameter</small><strong className="dv-host">{MSX_HOST}</strong></div>
@@ -46,7 +74,8 @@ function Download({ device, items }) {
 export default function Apps({ sub }) {
   const load = useLoad(() => rp('/app-downloads', { query: { pageSize: 100 } }), []);
   const items = load.data?.data || [];
-  const device = DEVICES.find((d) => d.id === sub) || DEVICES.find((d) => d.id === 'tvbox');
+  const devices = devicesWith(useStoreApps());
+  const device = devices.find((d) => d.id === sub) || devices.find((d) => d.id === 'tvbox');
   const guide = useRef(null);
   // Veio de um toque num aparelho: desce até o passo a passo.
   // O menu volta ao topo na troca de tela, por isso a rolagem espera um instante.
@@ -56,7 +85,7 @@ export default function Apps({ sub }) {
     return () => clearTimeout(timer);
   }, [sub]);
   const others = items.filter((x) => !isTvBrand(x));
-  const app = device.id === 'roku' ? rokuApp(items) : androidApp(items);
+  const app = device.store ? device.app : device.id === 'roku' ? rokuApp(items) : androidApp(items);
   return (
     <Page title="Aplicativos" sub="Todos os aparelhos em que o DeltaTV funciona. Toque em um para ver como instalar.">
       <LoadError load={load} />
@@ -66,7 +95,7 @@ export default function Apps({ sub }) {
       </header>
       <DeviceGrid selected={device.id} onPick={(id) => window.location.replace(`#/aplicativos/${id}`)} />
       <section className="card dv-guide" ref={guide} aria-labelledby="guide-t">
-        <div className="card-head"><h2 className="card-title" id="guide-t">Como instalar: {device.title}</h2><span className="dv-tag">{device.status}</span></div>
+        <div className="card-head"><h2 className="card-title" id="guide-t">Como instalar: {device.title}</h2><span className={`dv-tag ${device.store && !device.app ? 'is-soon' : ''}`}>{device.status}</span></div>
         <div className="dv-body">
           <ol className="dv-steps">{device.steps.map((s, i) => <li key={s}><b>{i + 1}</b><span>{step(s)}</span></li>)}</ol>
           <Download device={device} items={items} />
