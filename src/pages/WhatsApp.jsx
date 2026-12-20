@@ -139,7 +139,7 @@ function Settings({ d, onSaved }) {
   const { toast } = useUi();
   const s = d.bot?.settings || d.defaults;
   const [f, setF] = useState({ enabled: d.bot?.enabled ?? true, welcome: s.welcome, menu: s.menu, install: s.install, trial: s.trial, attendant: s.attendant,
-    close: s.close ?? d.defaults.close, thanks: s.thanks ?? d.defaults.thanks,
+    close: s.close ?? d.defaults.close, thanks: s.thanks ?? d.defaults.thanks, trialFail: s.trialFail ?? d.defaults.trialFail,
     pauseHours: s.pauseHours ?? 12, closedHours: s.closedHours ?? 24, trialProviderId: s.trialProviderId || '' });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
@@ -148,7 +148,7 @@ function Settings({ d, onSaved }) {
     e.preventDefault(); setBusy(true);
     try {
       const body = { ...f, pauseHours: Number(f.pauseHours) || 12, closedHours: Number(f.closedHours) || 24, trialProviderId: f.trialProviderId || null };
-      for (const k of ['welcome', 'menu', 'install', 'trial', 'attendant', 'close', 'thanks']) if (body[k] === d.defaults[k]) body[k] = null; // igual ao padrão: segue o padrão
+      for (const k of ['welcome', 'menu', 'install', 'trial', 'attendant', 'close', 'thanks', 'trialFail']) if (body[k] === d.defaults[k]) body[k] = null; // igual ao padrão: segue o padrão
       await rp('/whatsapp/settings', { method: 'PUT', body });
       toast('Bot salvo.'); onSaved();
     } catch (ex) { toast(ex.message, 'bad'); } finally { setBusy(false); }
@@ -177,6 +177,7 @@ function Settings({ d, onSaved }) {
               </Field>
             )}
             <Txt label="Mensagem do teste" hint="{codigo} {usuario} {senha} {horas} {fim}" value={f.trial} onChange={set('trial')} onReset={() => reset('trial')} rows={8} />
+            <Txt label="Quando o painel não libera o teste" hint="O cliente não vê o motivo técnico: o bot passa a conversa para você e avisa no sino." value={f.trialFail} onChange={set('trialFail')} onReset={() => reset('trialFail')} rows={2} />
             <Txt label="Opção 3 – Falar com atendente" value={f.attendant} onChange={set('attendant')} onReset={() => reset('attendant')} rows={3} />
             <Txt label="Opção 4 – Encerrar atendimento" value={f.close} onChange={set('close')} onReset={() => reset('close')} rows={3} />
             <Txt label="Quando o cliente agradece (obrigado, ok, 👍)" hint="O bot responde uma vez e encerra, sem mandar o menu de novo." value={f.thanks} onChange={set('thanks')} onReset={() => reset('thanks')} rows={2} />
