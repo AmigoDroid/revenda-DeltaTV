@@ -22,6 +22,12 @@ export default function WhatsApp() {
     <Page title="WhatsApp" sub="Conecte o seu número e o bot atende sozinho: oferece o menu, gera o teste grátis e chama você quando o cliente pede.">
       <LoadError load={load} />
       {d && !d.configured && <Callout tone="danger" icon="circle-alert">O WhatsApp ainda não foi ativado neste servidor. Fale com o suporte DeltaTV.</Callout>}
+      {d?.configured && d.bot && d.bot.enabled === false && (
+        <Callout tone="danger" icon="circle-alert"><b>O bot está desligado:</b> ele não responde nenhum cliente. Para ligar, marque <b>“Bot ligado”</b> em Mensagens do bot (vale na hora).</Callout>
+      )}
+      {d?.configured && d.bot && d.bot.enabled !== false && d.bot.status !== 'connected' && (
+        <Callout tone="danger" icon="circle-alert"><b>O WhatsApp está desconectado:</b> o bot só responde com o número conectado. Leia o QR code de novo em “Número do atendimento”.</Callout>
+      )}
       {d?.configured && (
         <div className="wa-grid">
           <Connection status={status} bot={d.bot} onChange={load.reload} />
@@ -350,7 +356,7 @@ function Settings({ d, onSaved }) {
   const area = useRef(null);
   const step = STEPS.find((x) => x.key === cur);
   const gens = d.generators.filter((g) => g.enabled);
-  const dirty = TEXT_KEYS.some((k) => f[k] !== (s[k] ?? d.defaults[k] ?? '')) || f.enabled !== (d.bot?.enabled ?? true)
+  const dirty = TEXT_KEYS.some((k) => f[k] !== (s[k] ?? d.defaults[k] ?? ''))
     || String(f.pauseHours) !== String(s.pauseHours ?? 12) || String(f.closedHours) !== String(s.closedHours ?? 24) || f.trialProviderId !== (s.trialProviderId || '');
   const setVal = (k, v) => setF((x) => ({ ...x, [k]: v }));
 
@@ -361,6 +367,13 @@ function Settings({ d, onSaved }) {
     const next = value.slice(0, a) + before + value.slice(a, b) + after + value.slice(b);
     setVal(cur, next.slice(0, MAX[cur] || 1500));
     requestAnimationFrame(() => { el.focus(); const pos = b + before.length + (a === b ? 0 : after.length); el.setSelectionRange(a === b ? a + before.length : pos, a === b ? a + before.length : pos); });
+  };
+  // Liga/desliga vale na hora (sem depender do "Salvar"): o bot para ou volta a responder imediatamente.
+  const toggle = async (on) => {
+    setVal('enabled', on); setBusy(true);
+    try { await rp('/whatsapp/settings', { method: 'PUT', body: { enabled: on } }); toast(on ? 'Bot ligado: ele já está respondendo.' : 'Bot desligado: ele não responde ninguém até você ligar de novo.'); onSaved(); }
+    catch (ex) { setVal('enabled', !on); toast(ex.message, 'bad'); }
+    finally { setBusy(false); }
   };
   const save = async (e) => {
     e?.preventDefault(); setBusy(true);
@@ -380,7 +393,7 @@ function Settings({ d, onSaved }) {
     <form className="card wa-settings" onSubmit={save}>
       <div className="card-head"><h2 className="card-title"><Icon name="message-circle" />Mensagens do bot</h2>
         <div className="btn-row">
-          <label className="wa-switch"><input type="checkbox" checked={f.enabled} onChange={(e) => setVal('enabled', e.target.checked)} /> Bot ligado</label>
+          <label className="wa-switch" title="Vale na hora, sem precisar salvar"><input type="checkbox" checked={f.enabled} disabled={busy} onChange={(e) => toggle(e.target.checked)} /> Bot ligado</label>
           <button className="btn primary small" type="submit" disabled={busy || !dirty}>{busy ? 'Salvando…' : dirty ? 'Salvar mudanças' : 'Salvo'}</button>
         </div></div>
       {!gens.length && <div style={{ padding: '0 20px' }}><Callout tone="danger" icon="circle-alert">Para a opção <b>1 – Teste grátis</b> funcionar, configure o gerador de teste em <a href="#/codigos">DNS e códigos</a>.</Callout></div>}
