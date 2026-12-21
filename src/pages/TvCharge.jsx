@@ -15,7 +15,9 @@ export default function TvCharge({ client, close }) {
   const { toast } = useUi();
   const base = `/clients/${client.clientId}/app-charge`;
   const info = useLoad(() => rp(base), [base]);
-  const [option, setOption] = useState(0);
+  const [option, setOption] = useState(0); // índice do plano, ou 'custom' para o valor digitado
+  const [customValue, setCustomValue] = useState('');
+  const [customMonths, setCustomMonths] = useState(1);
   const [charge, setCharge] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -34,10 +36,20 @@ export default function TvCharge({ client, close }) {
     return () => clearInterval(t);
   }, [base, current?.id, current?.status]);
 
+  // "35", "35,5", "1.234,56" → centavos
+  const customCents = (() => {
+    const t = customValue.trim().replace(/\s|R\$/g, '');
+    if (!t) return null;
+    const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t);
+    return Number.isFinite(n) ? Math.round(n * 100) : null;
+  })();
+  const customOk = customCents != null && customCents >= 100 && customCents <= 500000;
   const send = async () => {
+    if (option === 'custom' && !customOk) { setError('Digite um valor entre R$ 1,00 e R$ 5.000,00.'); return; }
     setBusy(true); setError('');
     try {
-      const c = await rp(base, { method: 'POST', body: { option } });
+      const body = option === 'custom' ? { custom: { months: Number(customMonths), amountCents: customCents } } : { option };
+      const c = await rp(base, { method: 'POST', body });
       setCharge(c);
       toast(c.online ? 'Cobrança enviada: a TV já está mostrando o QR.' : 'Cobrança criada. A TV está desligada: o QR aparece quando o cliente abrir o app.');
     } catch (e) { setError(e.message); }
@@ -115,6 +127,22 @@ export default function TvCharge({ client, close }) {
             <b>{o.amount}</b>
           </label>
         ))}
+        <label className="card" style={{ display: 'grid', gap: 10, padding: '12px 16px', cursor: 'pointer',
+          outline: option === 'custom' ? '2px solid var(--accent, #7c6cff)' : 'none' }}>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <input type="radio" name="tv-charge-plan" checked={option === 'custom'} onChange={() => setOption('custom')} style={{ width: 16, height: 16, margin: 0 }} />
+            <span style={{ flex: 1 }}>Outro valor</span>
+          </span>
+          {option === 'custom' && (
+            <span style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <input inputMode="decimal" autoFocus placeholder="Valor (R$)" aria-label="Valor da cobrança em reais" value={customValue}
+                onChange={(e) => setCustomValue(e.target.value)} style={{ flex: '1 1 140px' }} />
+              <select aria-label="Meses de renovação" value={customMonths} onChange={(e) => setCustomMonths(e.target.value)} style={{ flex: '1 1 140px' }}>
+                {[1, 2, 3, 4, 5, 6, 12].map((m) => <option key={m} value={m}>{m === 1 ? 'Renova 1 mês' : `Renova ${m} meses`}</option>)}
+              </select>
+            </span>
+          )}
+        </label>
       </div>
       <p className="muted" style={{ fontSize: 13 }}>{d.online ? <><span className="badge online"><i />Online</span> A TV está ligada agora.</> : 'A TV está desligada: a cobrança fica esperando o cliente abrir o app.'}</p>
       {error && <p className="error" role="alert">{error}</p>}
