@@ -34,7 +34,7 @@ export default function WhatsApp() {
           <Activity d={d} onChange={load.reload} />
         </div>
       )}
-      {d?.configured && d.bot && <Renew d={d} onChange={load.reload} />}
+      {d?.configured && <Renew d={d} onChange={load.reload} />}
       {d?.configured && <Settings d={d} onSaved={load.reload} />}
     </Page>
   );
@@ -178,6 +178,7 @@ function Renew({ d, onChange }) {
       <div className="card-head"><h2 className="card-title"><Icon name="refresh-cw" />Renovação pelo WhatsApp</h2>
         <label className="wa-switch"><input type="checkbox" checked={f.enabled} onChange={set('enabled')} /> Ligada</label></div>
       <div className="wa-renew-body">
+        {d.bot?.status !== 'connected' && <Callout icon="info">Você já pode deixar preços e pagamento prontos. A renovação começa a funcionar quando o número do WhatsApp estiver conectado.</Callout>}
         <p className="muted wa-note">O cliente manda <b>5</b> (ou “renovar”), escolhe o período e recebe o pagamento <b>na sua conta</b>: Pix copia e cola do <b>Mercado Pago</b> ou link de pagamento da <b>InfinitePay</b> (Pix ou cartão). Quando o Pix cai, o DeltaTV renova o vencimento sozinho e avisa o cliente.
           A linha no painel IPTV renova sozinha se o gerador do DNS tiver <b>link de renovação</b> (em <a href="#/codigos">DNS e códigos</a>); se não tiver, você recebe o aviso no sino para renovar no painel.</p>
         <div className="wa-renew-grid">
