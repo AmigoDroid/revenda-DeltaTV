@@ -382,3 +382,25 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 @media (max-width: 980px) { .wa-grid, .wa-two { grid-template-columns: 1fr; } .wa-bubble { max-width: 90%; } }
 .wa-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
 .wa-note { margin: -4px 0 0; font-size: 12.5px; }
+
+/* Renovação pelo WhatsApp */
+.wa-renew { margin-bottom: 18px; }
+.wa-renew-body { padding: 0 20px 20px; display: grid; gap: 14px; }
+.wa-renew-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.wa-renew-label, .wa-renew-h { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-3); font-weight: 700; margin: 0; }
+.wa-prices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.wa-mp { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.wa-mp > div { flex: 1; display: grid; gap: 2px; }
+.wa-mp small { font-size: 12px; }
+.wa-mp.ok { border-color: var(--accent-line); background: var(--accent-soft); }
+.wa-renew-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.wa-renew-stats > div { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); display: grid; gap: 2px; }
+.wa-renew-stats b { font-size: 17px; }
+.wa-renew-stats small { font-size: 11.5px; }
+.wa-renew-stats .warn b { color: var(--warn, #f5b942); }
+.wa-line-todo { color: var(--warn, #f5b942); font-weight: 600; }
+@media (max-width: 980px) { .wa-renew-grid { grid-template-columns: 1fr; } .wa-prices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tg-renew { border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; display: grid; gap: 10px; }
+.tg-renew summary { cursor: pointer; font-weight: 600; }
+.tg-renew[open] summary { margin-bottom: 4px; }
+.wa-col .wa-switch input { width: 16px; flex: none; }

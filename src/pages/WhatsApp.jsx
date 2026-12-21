@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { rp } from '../api.js';
-import { ago, dateTime } from '../format.js';
+import { ago, dateTime, day, money } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, Callout, Field, LoadError, Page, useLoad, useUi } from '../ui.jsx';
 
@@ -28,6 +28,7 @@ export default function WhatsApp() {
           <Activity d={d} onChange={load.reload} />
         </div>
       )}
+      {d?.configured && d.bot && <Renew d={d} onChange={load.reload} />}
       {d?.configured && <Settings d={d} onSaved={load.reload} />}
     </Page>
   );
@@ -135,6 +136,104 @@ function Activity({ d, onChange }) {
   );
 }
 
+const PERIODS = [1, 3, 6, 12];
+const toCents = (v) => { const n = Number(String(v || '').replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0; };
+const fromCents = (c) => (c ? (c / 100).toFixed(2).replace('.', ',') : '');
+const RSTATUS = { pending: ['Aguardando Pix', 'warn'], paid: ['Pago', 'ok'], expired: ['Pix vencido', 'muted'], failed: ['Pix não saiu', 'bad'], manual: ['Pediu ao atendente', 'info'] };
+
+/** Renovação pelo WhatsApp: preços, Mercado Pago da revenda, lembrete e as renovações recentes. */
+function Renew({ d, onChange }) {
+  const { toast, run } = useUi();
+  const r = d.renew || { settings: {}, renewals: [], month: {} };
+  const st = r.settings || {};
+  const [f, setF] = useState(() => ({ enabled: !!st.enabled, reminder: !!st.reminder, reminderDays: st.reminderDays || 2,
+    prices: Object.fromEntries(PERIODS.map((m) => [m, fromCents(st.prices?.[m])])), token: '' }));
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+  const setPrice = (m) => (e) => setF((x) => ({ ...x, prices: { ...x.prices, [m]: e.target.value.replace(/[^0-9,.]/g, '') } }));
+  const save = async (e, extra = {}) => {
+    e?.preventDefault?.(); setBusy(true);
+    try {
+      const body = { enabled: f.enabled, reminder: f.reminder, reminderDays: Number(f.reminderDays) || 2,
+        prices: Object.fromEntries(PERIODS.map((m) => [m, toCents(f.prices[m])])), ...extra };
+      if (f.token.trim() && extra.mpToken === undefined) body.mpToken = f.token.trim();
+      if (body.enabled && !PERIODS.some((m) => body.prices[m] > 0)) { toast('Coloque o preço de pelo menos um período.', 'bad'); return; }
+      const out = await rp('/whatsapp/renew', { method: 'PUT', body });
+      toast(out.mpAccount ? `Mercado Pago conectado (${out.mpAccount}). Renovação salva.` : 'Renovação salva.');
+      setF((x) => ({ ...x, token: '' })); onChange();
+    } catch (ex) { toast(ex.message, 'bad'); } finally { setBusy(false); }
+  };
+  const lineDone = async (x) => { if (await run(() => rp(`/whatsapp/renewals/${x.id}/line-done`, { method: 'POST', body: {} }), 'Marcado como renovado no painel.')) onChange(); };
+
+  return (
+    <form className="card wa-renew" onSubmit={save}>
+      <div className="card-head"><h2 className="card-title"><Icon name="refresh-cw" />Renovação pelo WhatsApp</h2>
+        <label className="wa-switch"><input type="checkbox" checked={f.enabled} onChange={set('enabled')} /> Ligada</label></div>
+      <div className="wa-renew-body">
+        <p className="muted wa-note">O cliente manda <b>5</b> (ou “renovar”), escolhe o período e recebe um <b>Pix copia e cola na sua conta Mercado Pago</b>. Quando o Pix cai, o DeltaTV renova o vencimento sozinho e avisa o cliente.
+          A linha no painel IPTV renova sozinha se o gerador do DNS tiver <b>link de renovação</b> (em <a href="#/codigos">DNS e códigos</a>); se não tiver, você recebe o aviso no sino para renovar no painel.</p>
+        <div className="wa-renew-grid">
+          <div className="wa-col">
+            <span className="wa-renew-label">Preços</span>
+            <div className="wa-prices">
+              {PERIODS.map((m) => (
+                <Field key={m} label={m === 1 ? '1 mês' : `${m} meses`}>
+                  <input inputMode="decimal" placeholder="sem" value={f.prices[m]} onChange={setPrice(m)} aria-label={`Preço de ${m} mês(es) em reais`} />
+                </Field>
+              ))}
+            </div>
+            <small className="muted">Em reais. Período em branco não aparece para o cliente. Sem nenhum preço, vale o valor mensal da ficha do cliente.</small>
+            <label className="wa-switch"><input type="checkbox" checked={f.reminder} onChange={set('reminder')} /> Lembrar o cliente antes de vencer</label>
+            {f.reminder && (
+              <Field label="Quantos dias antes" hint="1 mensagem por vencimento, das 9h às 20h, só para clientes com telefone na ficha.">
+                <select value={f.reminderDays} onChange={set('reminderDays')}>{[1, 2, 3, 5, 7].map((n) => <option key={n} value={n}>{n} dia{n > 1 ? 's' : ''} antes</option>)}</select>
+              </Field>
+            )}
+          </div>
+          <div className="wa-col">
+            <span className="wa-renew-label">Mercado Pago (onde o Pix cai)</span>
+            {r.hasMpToken
+              ? <div className="wa-mp ok"><Icon name="circle-check" /><div><b>Conectado</b><small className="muted">Os Pix das renovações caem na sua conta.</small></div>
+                  <button type="button" className="btn small ghost" disabled={busy} onClick={() => save(null, { mpToken: '' })}>Desconectar</button></div>
+              : <div className="wa-mp"><Icon name="circle-alert" /><div><b>Não conectado</b><small className="muted">Sem Mercado Pago o bot anota o pedido e chama você para passar o Pix.</small></div></div>}
+            <Field label={r.hasMpToken ? 'Trocar Access Token' : 'Access Token de produção'} hint="Mercado Pago → Seu negócio → Configurações → Credenciais de produção. Começa com APP_USR-. Fica guardado criptografado.">
+              <input type="password" autoComplete="off" placeholder="APP_USR-…" value={f.token} onChange={set('token')} />
+            </Field>
+            <div className="wa-renew-stats">
+              <div><b>{r.month?.paid || 0}</b><small className="muted">renovações pagas no mês</small></div>
+              <div><b>{money(r.month?.cents || 0)}</b><small className="muted">recebido pelo bot</small></div>
+              <div className={r.month?.lineTodo ? 'warn' : ''}><b>{r.month?.lineTodo || 0}</b><small className="muted">linhas para renovar no painel</small></div>
+            </div>
+          </div>
+        </div>
+        <h3 className="wa-renew-h">Últimas renovações</h3>
+        {!r.renewals.length ? <p className="muted">Nenhuma renovação pelo WhatsApp ainda.</p> : (
+          <ul className="wa-list">
+            {r.renewals.map((x) => {
+              const [label, tone] = RSTATUS[x.status] || [x.status, 'muted'];
+              return (
+                <li key={x.id}>
+                  <div><b>{x.clientName || phoneLabel(x.phone)}</b>
+                    <small className="muted">{x.months === 1 ? '1 mês' : `${x.months} meses`} · {money(x.amountCents)} · {dateTime(x.createdAt)}{x.renewedUntil ? ` · até ${day(x.renewedUntil)}` : ''}</small>
+                    {x.status === 'paid' && x.lineStatus !== 'renewed' && <small className="wa-line-todo">Renove a linha no painel IPTV{x.lineError ? ` (${x.lineError})` : ''}</small>}</div>
+                  <div className="btn-row">
+                    <Badge tone={tone}>{label}</Badge>
+                    {x.status === 'paid' && (x.lineStatus === 'renewed' ? <Badge tone="ok">Linha renovada</Badge>
+                      : <button type="button" className="btn small" onClick={() => lineDone(x)}>Já renovei no painel</button>)}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+      <div className="drawer-foot" style={{ justifyContent: 'flex-end', padding: '0 20px 20px' }}>
+        <button className="btn primary" type="submit" disabled={busy}>{busy ? 'Salvando…' : 'Salvar renovação'}</button>
+      </div>
+    </form>
+  );
+}
+
 function Settings({ d, onSaved }) {
   const { toast } = useUi();
   const s = d.bot?.settings || d.defaults;
@@ -164,7 +263,7 @@ function Settings({ d, onSaved }) {
         <div className="wa-two">
           <div className="wa-col">
             <Txt label="Boas-vindas" hint="{nome} = primeiro nome do cliente · {revenda} = nome da sua revenda" value={f.welcome} onChange={set('welcome')} onReset={() => reset('welcome')} rows={2} />
-            <Txt label="Menu" hint="Mantenha as opções 1 a 4: são elas que o bot entende." value={f.menu} onChange={set('menu')} onReset={() => reset('menu')} rows={6} />
+            <Txt label="Menu" hint="Mantenha as opções 1 a 4 (e a 5, se a renovação estiver ligada): são elas que o bot entende. No menu padrão a opção 5 aparece sozinha." value={f.menu} onChange={set('menu')} onReset={() => reset('menu')} rows={6} />
             <Txt label="Opção 2 – Como instalar" value={f.install} onChange={set('install')} onReset={() => reset('install')} rows={6} />
           </div>
           <div className="wa-col">
