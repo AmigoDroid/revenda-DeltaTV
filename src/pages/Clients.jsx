@@ -6,6 +6,7 @@ import { PLATFORM } from '../config.js';
 import { Badge, OnlineBadge, Page, Pager, RowActions, Table, useLoad, useUi } from '../ui.jsx';
 import { useActivate } from './activate.jsx';
 import { STATUS, useDeviceActions } from './Devices.jsx';
+import TvCharge from './TvCharge.jsx';
 
 /** Mesmo dia no mês seguinte (31/jan → 28/fev), a partir do vencimento ou de hoje. */
 export function nextMonth(dueDate) {
@@ -52,7 +53,11 @@ const SUB_FILTER = { 'em-teste': 'trial', 'teste-acabou': 'trial_ended', vencido
 const hourMin = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const trialMessage = (c) => `Oi${c.name && !c.name.startsWith('Teste ') ? ` ${c.name.split(' ')[0]}` : ''}! Seu teste grátis acabou. Gostou? Posso liberar o acesso completo agora mesmo.`;
 
-export default function Clients({ reload, sub }) {
+export default function Clients({ me, reload, sub }) {
+  const appRenew = !!me?.appRenew?.enabled;
+  const { openDrawer } = useUi();
+  const chargeOnTv = (c) => openDrawer({ kicker: 'Cobrar na TV', title: c.name || c.mac, meta: c.mac,
+    body: ({ close }) => <TvCharge client={c} close={close} /> });
   const [filter, setFilter] = useState({ q: '', filter: SUB_FILTER[sub] || 'all', online: '', showRemoved: '', page: 1 });
   useEffect(() => { if (SUB_FILTER[sub]) setFilter((f) => ({ ...f, filter: SUB_FILTER[sub], page: 1 })); }, [sub]);
   const list = useLoad(() => rp('/clients', { query: { ...filter, pageSize: 25 } }), [filter]);
@@ -145,6 +150,8 @@ export default function Clients({ reload, sub }) {
     return [
       c.isTrial && c.clientId && { label: 'Virou cliente', onClick: () => convert(c) },
       c.isTrial && wa && { label: 'Chamar no WhatsApp', onClick: () => window.open(`${wa}?text=${encodeURIComponent(trialMessage(c))}`, '_blank', 'noopener') },
+      // Renovação pelo app ligada na rede: a revenda manda a cobrança e a TV abre o QR na hora.
+      appRenew && c.clientId && tv && { label: 'Cobrar na TV', onClick: () => chargeOnTv(c) },
       c.clientId ? { label: 'Editar cliente', onClick: () => edit(c) } : { label: 'Cadastrar cliente', onClick: () => edit(c) },
       !tv && { label: 'Ativar TV', onClick: () => activate(c.mac, c) },
       ...(tv ? deviceActions(tv).filter((i) => i && !hide.has(i.label)).map((i) => (i.label === 'Trocar acesso' || i.label === 'Ativar' ? { ...i, onClick: () => activate(c.mac, c) } : i)) : []),
