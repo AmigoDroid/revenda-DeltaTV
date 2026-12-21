@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { rp } from '../api.js';
 import { Icon } from '../icons.jsx';
 import { ago } from '../format.js';
-import { Callout, CopyButton, Field, notifyChanged, useUi } from '../ui.jsx';
+import { Callout, Field, notifyChanged, useUi } from '../ui.jsx';
 
 /**
  * Gerador de teste de um DNS: a API do painel IPTV (a mesma dos bots de WhatsApp) cria o teste
  * e o Revenda Pro já ativa a TV lida pelo QR code. URL e token ficam cifrados no servidor e nunca voltam para cá.
  */
-export default function TrialGenerator({ provider, current, panels, serverIp = '', close, onSaved }) {
+export default function TrialGenerator({ provider, current, panels, close, onSaved }) {
   const { toast } = useUi();
   const [f, setF] = useState({
     panelType: current?.panelType || 'chatbot', url: '', apiKey: '', packageId: current?.packageId || '', bouquets: current?.bouquets || '',
@@ -68,13 +68,6 @@ export default function TrialGenerator({ provider, current, panels, serverIp = '
         </select>
       </Field>
       {panel.help && <Callout>{panel.help}</Callout>}
-      {serverIp && (
-        <div className="tg-ip">
-          <div><span className="muted">IP do servidor DeltaTV</span><b className="mono">{serverIp}</b></div>
-          <CopyButton text={serverIp} label="Copiar IP" />
-          <p>Os testes saem deste IP. Se o seu painel IPTV limita testes por rede/IP (ou tem lista de IPs liberados), <b>libere este IP lá</b>.</p>
-        </div>
-      )}
 
       <Field label={f.panelType === 'chatbot' ? 'Link de teste do painel (com o token)' : f.panelType === 'xui' ? 'Endereço da API do XUI' : 'Endereço (URL)'}
         hint={saved && sameType ? `Salvo: ${saved.host}. Deixe em branco para manter.` : undefined}>
