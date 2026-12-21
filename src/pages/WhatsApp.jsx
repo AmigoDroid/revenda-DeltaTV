@@ -259,88 +259,214 @@ function Renew({ d, onChange }) {
   );
 }
 
+/* ------------------------------------------------------------------ mensagens do bot */
+
+const VARS = {
+  nome: ['primeiro nome', ', Marcos'], revenda: ['nome da revenda', 'Neey Imports'],
+  codigo: ['código de parceiro', '123456'], usuario: ['usuário do teste', '84512937'], senha: ['senha do teste', 'x7k2p9'],
+  horas: ['duração do teste', '4'], fim: ['quando o teste acaba', '20/12 às 22:00'],
+  assinatura: ['nome do cliente', 'Ivo Silva'], tv: ['final do MAC da TV', '34:01'], situacao: ['vence/venceu em…', 'vence em *23/12/2026*'],
+  planos: ['lista de períodos e preços', '1️⃣ 1 mês — *R$ 35,00*\n2️⃣ 3 meses — *R$ 99,00*'],
+  periodo: ['período escolhido', '3 meses'], valor: ['valor a pagar', 'R$ 99,00'], vencimento: ['data de vencimento', '23/03/2027'],
+};
+const STEPS = [
+  { group: 'Início', key: 'welcome', label: 'Boas-vindas', when: 'Primeira mensagem do dia de cada cliente, antes do menu.', vars: ['nome', 'revenda'], rows: 3,
+    chat: [['in', 'oi, boa noite'], ['out', '@welcome\n\n@menu']] },
+  { group: 'Início', key: 'menu', label: 'Menu', when: 'Mostrado depois das boas-vindas e quando o cliente manda “menu”. O bot entende os números 1 a 5.', vars: [], rows: 7, needNums: ['1', '2', '3', '4'],
+    chat: [['in', 'menu'], ['out', '@menu']] },
+  { group: 'Teste grátis', key: 'trial', label: 'Teste pronto', when: 'Opção 1: quando o painel IPTV libera o teste.', vars: ['codigo', 'usuario', 'senha', 'horas', 'fim'], required: ['codigo', 'usuario', 'senha'], rows: 9,
+    chat: [['in', '1'], ['out', '⏳ Gerando seu teste, só um instante…'], ['out', '@trial']] },
+  { group: 'Teste grátis', key: 'trialFail', label: 'Teste não saiu', when: 'Quando o painel IPTV recusa o teste. O bot passa a conversa para você e avisa no sino.', vars: [], rows: 3,
+    chat: [['in', '1'], ['out', '⏳ Gerando seu teste, só um instante…'], ['out', '@trialFail']] },
+  { group: 'Instalar', key: 'install', label: 'Como instalar', when: 'Opção 2 ou quando o cliente fala em instalar, baixar ou aplicativo.', vars: [], rows: 8,
+    chat: [['in', '2'], ['out', '@install']] },
+  { group: 'Atendimento', key: 'attendant', label: 'Chamou atendente', when: 'Opção 3: o bot fica quieto na conversa e chama você no sino.', vars: [], rows: 3,
+    chat: [['in', '3'], ['out', '@attendant']] },
+  { group: 'Atendimento', key: 'close', label: 'Encerrar', when: 'Opção 4 ou quando você clica em Encerrar no painel.', vars: [], rows: 3,
+    chat: [['in', '4'], ['out', '@close']] },
+  { group: 'Atendimento', key: 'thanks', label: 'Agradecimento', when: 'Quando o cliente agradece (obrigado, ok, 👍). O bot responde uma vez e encerra.', vars: [], rows: 2,
+    chat: [['in', 'obrigado!'], ['out', '@thanks']] },
+  { group: 'Renovação', key: 'renewPlans', label: 'Escolher o período', when: 'Opção 5: o bot achou a assinatura e mostra os períodos com preço.', vars: ['assinatura', 'tv', 'situacao', 'planos'], required: ['planos'], rows: 6,
+    chat: [['in', '5'], ['out', '@renewPlans']] },
+  { group: 'Renovação', key: 'renewPix', label: 'Pix (Mercado Pago)', when: 'Depois de escolher o período. Em seguida vai o código Pix copia e cola.', vars: ['periodo', 'valor'], rows: 6,
+    chat: [['in', '2'], ['out', '@renewPix'], ['out', '00020126580014br.gov.bcb.pix0136…', 'mono']] },
+  { group: 'Renovação', key: 'renewLink', label: 'Link (InfinitePay)', when: 'Depois de escolher o período. Em seguida vai o link de pagamento.', vars: ['periodo', 'valor'], rows: 6,
+    chat: [['in', '2'], ['out', '@renewLink'], ['out', 'https://checkout.infinitepay.io/sualoja/…', 'link']] },
+  { group: 'Renovação', key: 'renewPaid', label: 'Pagamento recebido', when: 'Quando o pagamento cai e a assinatura é renovada.', vars: ['periodo', 'vencimento', 'valor'], rows: 4,
+    chat: [['out', '@renewPaid']] },
+  { group: 'Renovação', key: 'renewReminder', label: 'Lembrete de vencimento', when: 'Enviado antes de vencer, se o lembrete estiver ligado na Renovação.', vars: ['nome', 'revenda', 'vencimento'], rows: 4,
+    chat: [['out', '@renewReminder']] },
+  { group: 'Ajustes', key: '_behavior', label: 'Comportamento', when: 'Qual DNS gera o teste e por quanto tempo o bot fica quieto.' },
+];
+const TEXT_KEYS = STEPS.filter((x) => !x.key.startsWith('_')).map((x) => x.key);
+const EMOJIS = ['😊', '😉', '👋', '👍', '🙏', '✅', '❌', '⚠️', '⏳', '⏰', '📺', '📲', '📱', '🔑', '👤', '🔒', '💳', '💰', '🎁', '🚀', '🔥', '⭐', '❤️', '🎉', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '👉'];
+const MAX = { menu: 800, install: 1500, trial: 1200, welcome: 600, attendant: 600, close: 600, thanks: 400, trialFail: 400, renewPlans: 800, renewPix: 800, renewLink: 800, renewPaid: 600, renewReminder: 600 };
+
+/** Formatação do WhatsApp: *negrito* _itálico_ ~riscado~ ```mono``` (e links). */
+function WaText({ text }) {
+  const out = [];
+  const re = /(```[\s\S]+?```|\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~|https?:\/\/\S+)/g;
+  let last = 0; let m; let i = 0;
+  const str = String(text ?? '');
+  while ((m = re.exec(str))) {
+    if (m.index > last) out.push(str.slice(last, m.index));
+    const t = m[0];
+    if (t.startsWith('```')) out.push(<code key={i++}>{t.slice(3, -3)}</code>);
+    else if (t.startsWith('*')) out.push(<b key={i++}>{t.slice(1, -1)}</b>);
+    else if (t.startsWith('_')) out.push(<i key={i++}>{t.slice(1, -1)}</i>);
+    else if (t.startsWith('~')) out.push(<s key={i++}>{t.slice(1, -1)}</s>);
+    else out.push(<span key={i++} className="wa-link">{t}</span>);
+    last = m.index + t.length;
+  }
+  if (last < str.length) out.push(str.slice(last));
+  return out;
+}
+
+const sample = (t) => String(t ?? '').replace(/\{(\w+)\}/g, (all, k) => (VARS[k] ? VARS[k][1] : all));
+
+function problemsOf(step, value) {
+  const list = [];
+  const v = String(value ?? '');
+  if (!v.trim()) list.push('A mensagem está vazia: o bot vai usar o texto padrão.');
+  for (const k of step.required || []) if (!v.includes(`{${k}}`)) list.push(k === 'planos'
+    ? 'Falta {planos}: sem a lista o cliente não tem o que escolher (o bot põe a lista no fim).'
+    : `Falta {${k}}: o cliente precisa disso para entrar (o bot acrescenta no fim).`);
+  for (const n of step.needNums || []) if (!new RegExp(`(^|\\D)${n}(\\D|$)|${n}\uFE0F?\u20E3`).test(v)) list.push(`O menu não mostra a opção ${n}.`);
+  const unknown = [...new Set([...v.matchAll(/\{(\w+)\}/g)].map((x) => x[1]).filter((k) => !(step.vars || []).includes(k)))];
+  if (unknown.length) list.push(`Esta mensagem não conhece ${unknown.map((k) => `{${k}}`).join(', ')}: vai aparecer assim para o cliente.`);
+  return list;
+}
+
 function Settings({ d, onSaved }) {
   const { toast } = useUi();
   const s = d.bot?.settings || d.defaults;
-  const [f, setF] = useState({ enabled: d.bot?.enabled ?? true, welcome: s.welcome, menu: s.menu, install: s.install, trial: s.trial, attendant: s.attendant,
-    close: s.close ?? d.defaults.close, thanks: s.thanks ?? d.defaults.thanks, trialFail: s.trialFail ?? d.defaults.trialFail,
-    pauseHours: s.pauseHours ?? 12, closedHours: s.closedHours ?? 24, trialProviderId: s.trialProviderId || '' });
+  const [f, setF] = useState(() => ({
+    enabled: d.bot?.enabled ?? true, pauseHours: s.pauseHours ?? 12, closedHours: s.closedHours ?? 24, trialProviderId: s.trialProviderId || '',
+    ...Object.fromEntries(TEXT_KEYS.map((k) => [k, s[k] ?? d.defaults[k] ?? ''])),
+  }));
+  const [cur, setCur] = useState('welcome');
   const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+  const [emoji, setEmoji] = useState(false);
+  const area = useRef(null);
+  const step = STEPS.find((x) => x.key === cur);
   const gens = d.generators.filter((g) => g.enabled);
+  const dirty = TEXT_KEYS.some((k) => f[k] !== (s[k] ?? d.defaults[k] ?? '')) || f.enabled !== (d.bot?.enabled ?? true)
+    || String(f.pauseHours) !== String(s.pauseHours ?? 12) || String(f.closedHours) !== String(s.closedHours ?? 24) || f.trialProviderId !== (s.trialProviderId || '');
+  const setVal = (k, v) => setF((x) => ({ ...x, [k]: v }));
+
+  // Insere no cursor (ou envolve a seleção) mantendo o foco no texto.
+  const insert = (before, after = '') => {
+    const el = area.current; if (!el) return;
+    const { selectionStart: a, selectionEnd: b, value } = el;
+    const next = value.slice(0, a) + before + value.slice(a, b) + after + value.slice(b);
+    setVal(cur, next.slice(0, MAX[cur] || 1500));
+    requestAnimationFrame(() => { el.focus(); const pos = b + before.length + (a === b ? 0 : after.length); el.setSelectionRange(a === b ? a + before.length : pos, a === b ? a + before.length : pos); });
+  };
   const save = async (e) => {
-    e.preventDefault(); setBusy(true);
+    e?.preventDefault(); setBusy(true);
     try {
-      const body = { ...f, pauseHours: Number(f.pauseHours) || 12, closedHours: Number(f.closedHours) || 24, trialProviderId: f.trialProviderId || null };
-      for (const k of ['welcome', 'menu', 'install', 'trial', 'attendant', 'close', 'thanks', 'trialFail']) if (body[k] === d.defaults[k]) body[k] = null; // igual ao padrão: segue o padrão
+      const body = { enabled: f.enabled, pauseHours: Number(f.pauseHours) || 12, closedHours: Number(f.closedHours) || 24, trialProviderId: f.trialProviderId || null };
+      for (const k of TEXT_KEYS) body[k] = !f[k]?.trim() || f[k] === d.defaults[k] ? null : f[k]; // igual ao padrão (ou vazio): segue o padrão
       await rp('/whatsapp/settings', { method: 'PUT', body });
-      toast('Bot salvo.'); onSaved();
+      toast('Mensagens salvas.'); onSaved();
     } catch (ex) { toast(ex.message, 'bad'); } finally { setBusy(false); }
   };
-  const reset = (k) => setF((x) => ({ ...x, [k]: d.defaults[k] }));
+  const groups = [...new Set(STEPS.map((x) => x.group))];
+  const custom = (k) => f[k] !== d.defaults[k];
+  const issues = step.key.startsWith('_') ? [] : problemsOf(step, f[cur]);
+  const resolve = (t) => (t.startsWith('@') ? t.slice(1).split('\n\n@').map((k) => sample(f[k])).join('\n\n') : t);
 
   return (
     <form className="card wa-settings" onSubmit={save}>
-      <div className="card-head"><h2 className="card-title"><Icon name="sliders-horizontal" />O que o bot responde</h2>
-        <label className="wa-switch"><input type="checkbox" checked={f.enabled} onChange={set('enabled')} /> Bot ligado</label></div>
-      <div className="wa-settings-body">
-        {!gens.length && <Callout tone="danger" icon="circle-alert">Para a opção <b>1 – Teste grátis</b> funcionar, configure o gerador de teste em <a href="#/codigos">DNS e códigos</a>.</Callout>}
-        <div className="wa-two">
-          <div className="wa-col">
-            <Txt label="Boas-vindas" hint="{nome} = primeiro nome do cliente · {revenda} = nome da sua revenda" value={f.welcome} onChange={set('welcome')} onReset={() => reset('welcome')} rows={2} />
-            <Txt label="Menu" hint="Mantenha as opções 1 a 4 (e a 5, se a renovação estiver ligada): são elas que o bot entende. No menu padrão a opção 5 aparece sozinha." value={f.menu} onChange={set('menu')} onReset={() => reset('menu')} rows={6} />
-            <Txt label="Opção 2 – Como instalar" value={f.install} onChange={set('install')} onReset={() => reset('install')} rows={6} />
-          </div>
-          <div className="wa-col">
-            {gens.length > 0 && (
-              <Field label="Opção 1 – Teste grátis: de qual DNS?">
-                <select value={f.trialProviderId} onChange={set('trialProviderId')}>
-                  <option value="">Automático ({gens[0].name})</option>
-                  {gens.map((g) => <option key={g.providerId} value={g.providerId}>{g.name} — {g.hours} h</option>)}
-                </select>
-              </Field>
-            )}
-            <Txt label="Mensagem do teste" hint="{codigo} {usuario} {senha} {horas} {fim}" value={f.trial} onChange={set('trial')} onReset={() => reset('trial')} rows={8} />
-            <Txt label="Quando o painel não libera o teste" hint="O cliente não vê o motivo técnico: o bot passa a conversa para você e avisa no sino." value={f.trialFail} onChange={set('trialFail')} onReset={() => reset('trialFail')} rows={2} />
-            <Txt label="Opção 3 – Falar com atendente" value={f.attendant} onChange={set('attendant')} onReset={() => reset('attendant')} rows={3} />
-            <Txt label="Opção 4 – Encerrar atendimento" value={f.close} onChange={set('close')} onReset={() => reset('close')} rows={3} />
-            <Txt label="Quando o cliente agradece (obrigado, ok, 👍)" hint="O bot responde uma vez e encerra, sem mandar o menu de novo." value={f.thanks} onChange={set('thanks')} onReset={() => reset('thanks')} rows={2} />
-            <div className="wa-nums">
-              <Field label="Depois de encerrar, o bot fica quieto por (horas)"><input type="number" min="1" max="168" value={f.closedHours} onChange={set('closedHours')} /></Field>
-              <Field label="Quando você ou o atendente responde, o bot fica quieto por (horas)"><input type="number" min="1" max="72" value={f.pauseHours} onChange={set('pauseHours')} /></Field>
+      <div className="card-head"><h2 className="card-title"><Icon name="message-circle" />Mensagens do bot</h2>
+        <div className="btn-row">
+          <label className="wa-switch"><input type="checkbox" checked={f.enabled} onChange={(e) => setVal('enabled', e.target.checked)} /> Bot ligado</label>
+          <button className="btn primary small" type="submit" disabled={busy || !dirty}>{busy ? 'Salvando…' : dirty ? 'Salvar mudanças' : 'Salvo'}</button>
+        </div></div>
+      {!gens.length && <div style={{ padding: '0 20px' }}><Callout tone="danger" icon="circle-alert">Para a opção <b>1 – Teste grátis</b> funcionar, configure o gerador de teste em <a href="#/codigos">DNS e códigos</a>.</Callout></div>}
+      <div className="wa-ed">
+        <nav className="wa-steps" aria-label="Mensagens">
+          {groups.map((g) => (
+            <div key={g} className="wa-steps-group">
+              <span className="wa-steps-title">{g}</span>
+              {STEPS.filter((x) => x.group === g).map((x) => {
+                const warn = !x.key.startsWith('_') && problemsOf(x, f[x.key]).length > 0;
+                return (
+                  <button type="button" key={x.key} className={`wa-step ${cur === x.key ? 'on' : ''}`} aria-current={cur === x.key ? 'true' : undefined} onClick={() => { setCur(x.key); setEmoji(false); }}>
+                    <span>{x.label}</span>
+                    {warn ? <i className="wa-dot warn" title="Precisa de atenção" /> : !x.key.startsWith('_') && custom(x.key) ? <i className="wa-dot" title="Personalizada" /> : null}
+                  </button>
+                );
+              })}
             </div>
-            <p className="muted wa-note">Nos dois casos o cliente volta ao bot mandando <b>menu</b>. Mensagens que o bot não entende recebem o menu no máximo 1 vez a cada 10 minutos.</p>
+          ))}
+        </nav>
+
+        <div className="wa-editor">
+          <div className="wa-editor-head">
+            <div><h3>{step.label}</h3><p className="muted">{step.when}</p></div>
+            {!step.key.startsWith('_') && (custom(cur)
+              ? <button type="button" className="btn small ghost" onClick={() => setVal(cur, d.defaults[cur])}><Icon name="history" />Voltar ao padrão</button>
+              : <Badge tone="muted">Texto padrão</Badge>)}
           </div>
+
+          {step.key === '_behavior' ? (
+            <div className="wa-behavior">
+              {gens.length > 0 && (
+                <Field label="Opção 1 – Teste grátis: de qual DNS?">
+                  <select value={f.trialProviderId} onChange={(e) => setVal('trialProviderId', e.target.value)}>
+                    <option value="">Automático ({gens[0].name})</option>
+                    {gens.map((g) => <option key={g.providerId} value={g.providerId}>{g.name} — {g.hours} h</option>)}
+                  </select>
+                </Field>
+              )}
+              <div className="wa-nums">
+                <Field label="Depois de encerrar, o bot fica quieto por (horas)"><input type="number" min="1" max="168" value={f.closedHours} onChange={(e) => setVal('closedHours', e.target.value)} /></Field>
+                <Field label="Quando você responde pelo celular, o bot fica quieto por (horas)"><input type="number" min="1" max="72" value={f.pauseHours} onChange={(e) => setVal('pauseHours', e.target.value)} /></Field>
+              </div>
+              <p className="muted wa-note">Nos dois casos o cliente volta ao bot mandando <b>menu</b>. Mensagens que o bot não entende recebem o menu no máximo 1 vez a cada 10 minutos.</p>
+            </div>
+          ) : (<>
+            <div className="wa-toolbar" role="toolbar" aria-label="Formatação">
+              <button type="button" className="wa-tool" onClick={() => insert('*', '*')} title="Negrito: *texto*"><b>B</b></button>
+              <button type="button" className="wa-tool" onClick={() => insert('_', '_')} title="Itálico: _texto_"><i>I</i></button>
+              <button type="button" className="wa-tool" onClick={() => insert('~', '~')} title="Riscado: ~texto~"><s>S</s></button>
+              <button type="button" className="wa-tool mono" onClick={() => insert('```', '```')} title="Monoespaçado: ```texto```">{'</>'}</button>
+              <span className="wa-tool-sep" />
+              <div className="wa-emoji-wrap">
+                <button type="button" className={`wa-tool ${emoji ? 'on' : ''}`} onClick={() => setEmoji((v) => !v)} aria-expanded={emoji} title="Emojis">😊</button>
+                {emoji && <div className="wa-emoji">{EMOJIS.map((e) => <button type="button" key={e} onClick={() => { insert(e); setEmoji(false); }}>{e}</button>)}</div>}
+              </div>
+              <span className="wa-count muted">{String(f[cur] || '').length}/{MAX[cur] || 1500}</span>
+            </div>
+            <textarea ref={area} className="wa-area" rows={step.rows || 5} value={f[cur]} maxLength={MAX[cur] || 1500}
+              onChange={(e) => setVal(cur, e.target.value)} spellCheck aria-label={`Texto: ${step.label}`} />
+            {step.vars?.length > 0 && (
+              <div className="wa-vars">
+                <span className="muted">Inserir:</span>
+                {step.vars.map((k) => (
+                  <button type="button" key={k} className={`wa-var ${(step.required || []).includes(k) ? 'req' : ''}`} onClick={() => insert(`{${k}}`)} title={VARS[k][0]}>
+                    {`{${k}}`}<small>{VARS[k][0]}</small>
+                  </button>
+                ))}
+              </div>
+            )}
+            {issues.length > 0 && <ul className="wa-issues">{issues.map((x) => <li key={x}><Icon name="circle-alert" />{x}</li>)}</ul>}
+            <p className="muted wa-note">Dica: <b>*negrito*</b>, <i>_itálico_</i>, <s>~riscado~</s>. Linha em branco separa os blocos. As variáveis viram os dados de cada cliente.</p>
+          </>)}
         </div>
-        <Preview f={f} />
-      </div>
-      <div className="drawer-foot" style={{ justifyContent: 'flex-end', padding: '0 20px 20px' }}>
-        <button className="btn primary" type="submit" disabled={busy}>{busy ? 'Salvando…' : 'Salvar'}</button>
+
+        <div className="wa-phone" aria-label="Prévia no WhatsApp do cliente">
+          <div className="wa-phone-head"><span className="wa-phone-avatar">{(d.bot?.profileName || 'R').slice(0, 1)}</span>
+            <div><b>{d.bot?.profileName || 'Sua revenda'}</b><small>online</small></div></div>
+          <div className="wa-phone-chat">
+            {(step.chat || [['in', 'oi'], ['out', '@welcome\n\n@menu']]).map(([dir, t, kind], i) => (
+              <div key={i} className={`wa-bubble ${dir} ${kind || ''}`}><WaText text={resolve(t)} /><span className="wa-time">{dir === 'in' ? '21:40 ✓✓' : '21:40'}</span></div>
+            ))}
+          </div>
+          <small className="wa-phone-foot muted">Prévia com dados de exemplo</small>
+        </div>
       </div>
     </form>
-  );
-}
-
-const Txt = ({ label, hint, value, onChange, onReset, rows }) => (
-  <label className="field wa-txt">
-    <span className="wa-txt-head">{label}<button type="button" className="link-btn" onClick={onReset}>Padrão</button></span>
-    <textarea rows={rows} value={value} onChange={onChange} maxLength={1500} />
-    {hint && <small>{hint}</small>}
-  </label>
-);
-
-/** Prévia da conversa como o cliente vê no WhatsApp (negrito com *texto*). */
-function Preview({ f }) {
-  const bold = (t) => String(t).split(/(\*[^*\n]+\*)/g).map((p, i) => (p.startsWith('*') && p.endsWith('*') && p.length > 2 ? <b key={i}>{p.slice(1, -1)}</b> : p));
-  const welcome = f.welcome.replace('{nome}', ', Marcos').replace('{revenda}', 'sua revenda');
-  const trial = f.trial.replace('{codigo}', '123456').replace('{usuario}', '84512').replace('{senha}', 'x7k2p9').replace('{horas}', '4').replace('{fim}', '20/12 às 22:00');
-  return (
-    <div className="wa-preview" aria-label="Prévia da conversa">
-      <span className="wa-preview-title">Prévia</span>
-      <div className="wa-bubble in">oi, quero testar</div>
-      <div className="wa-bubble out">{bold(`${welcome}\n\n${f.menu}`)}</div>
-      <div className="wa-bubble in">1</div>
-      <div className="wa-bubble out">{bold(trial)}</div>
-    </div>
   );
 }
