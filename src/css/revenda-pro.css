@@ -404,3 +404,8 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .tg-renew summary { cursor: pointer; font-weight: 600; }
 .tg-renew[open] summary { margin-bottom: 4px; }
 .wa-col .wa-switch input { width: 16px; flex: none; }
+.wa-prov { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wa-prov-opt { display: grid !important; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 0; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer; }
+.wa-prov-opt input { width: 16px !important; height: 16px; grid-row: span 2; accent-color: var(--accent); }
+.wa-prov-opt small { font-size: 12px; font-weight: 500; }
+.wa-prov-opt.on { border-color: var(--accent-line); background: var(--accent-soft); }

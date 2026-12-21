@@ -139,7 +139,7 @@ function Activity({ d, onChange }) {
 const PERIODS = [1, 3, 6, 12];
 const toCents = (v) => { const n = Number(String(v || '').replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : 0; };
 const fromCents = (c) => (c ? (c / 100).toFixed(2).replace('.', ',') : '');
-const RSTATUS = { pending: ['Aguardando Pix', 'warn'], paid: ['Pago', 'ok'], expired: ['Pix vencido', 'muted'], failed: ['Pix não saiu', 'bad'], manual: ['Pediu ao atendente', 'info'] };
+const RSTATUS = { pending: ['Aguardando pagamento', 'warn'], paid: ['Pago', 'ok'], expired: ['Pagamento vencido', 'muted'], failed: ['Cobrança não saiu', 'bad'], manual: ['Pediu ao atendente', 'info'] };
 
 /** Renovação pelo WhatsApp: preços, Mercado Pago da revenda, lembrete e as renovações recentes. */
 function Renew({ d, onChange }) {
@@ -147,7 +147,8 @@ function Renew({ d, onChange }) {
   const r = d.renew || { settings: {}, renewals: [], month: {} };
   const st = r.settings || {};
   const [f, setF] = useState(() => ({ enabled: !!st.enabled, reminder: !!st.reminder, reminderDays: st.reminderDays || 2,
-    prices: Object.fromEntries(PERIODS.map((m) => [m, fromCents(st.prices?.[m])])), token: '' }));
+    prices: Object.fromEntries(PERIODS.map((m) => [m, fromCents(st.prices?.[m])])), token: '',
+    provider: st.provider || 'mercadopago', ipHandle: st.ipHandle || '', ipKey: '' }));
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
   const setPrice = (m) => (e) => setF((x) => ({ ...x, prices: { ...x.prices, [m]: e.target.value.replace(/[^0-9,.]/g, '') } }));
@@ -155,12 +156,13 @@ function Renew({ d, onChange }) {
     e?.preventDefault?.(); setBusy(true);
     try {
       const body = { enabled: f.enabled, reminder: f.reminder, reminderDays: Number(f.reminderDays) || 2,
-        prices: Object.fromEntries(PERIODS.map((m) => [m, toCents(f.prices[m])])), ...extra };
+        prices: Object.fromEntries(PERIODS.map((m) => [m, toCents(f.prices[m])])), provider: f.provider, ipHandle: f.ipHandle.trim(), ...extra };
       if (f.token.trim() && extra.mpToken === undefined) body.mpToken = f.token.trim();
+      if (f.ipKey.trim() && extra.ipKey === undefined) body.ipKey = f.ipKey.trim();
       if (body.enabled && !PERIODS.some((m) => body.prices[m] > 0)) { toast('Coloque o preço de pelo menos um período.', 'bad'); return; }
       const out = await rp('/whatsapp/renew', { method: 'PUT', body });
       toast(out.mpAccount ? `Mercado Pago conectado (${out.mpAccount}). Renovação salva.` : 'Renovação salva.');
-      setF((x) => ({ ...x, token: '' })); onChange();
+      setF((x) => ({ ...x, token: '', ipKey: '' })); onChange();
     } catch (ex) { toast(ex.message, 'bad'); } finally { setBusy(false); }
   };
   const lineDone = async (x) => { if (await run(() => rp(`/whatsapp/renewals/${x.id}/line-done`, { method: 'POST', body: {} }), 'Marcado como renovado no painel.')) onChange(); };
@@ -170,7 +172,7 @@ function Renew({ d, onChange }) {
       <div className="card-head"><h2 className="card-title"><Icon name="refresh-cw" />Renovação pelo WhatsApp</h2>
         <label className="wa-switch"><input type="checkbox" checked={f.enabled} onChange={set('enabled')} /> Ligada</label></div>
       <div className="wa-renew-body">
-        <p className="muted wa-note">O cliente manda <b>5</b> (ou “renovar”), escolhe o período e recebe um <b>Pix copia e cola na sua conta Mercado Pago</b>. Quando o Pix cai, o DeltaTV renova o vencimento sozinho e avisa o cliente.
+        <p className="muted wa-note">O cliente manda <b>5</b> (ou “renovar”), escolhe o período e recebe o pagamento <b>na sua conta</b>: Pix copia e cola do <b>Mercado Pago</b> ou link de pagamento da <b>InfinitePay</b> (Pix ou cartão). Quando o Pix cai, o DeltaTV renova o vencimento sozinho e avisa o cliente.
           A linha no painel IPTV renova sozinha se o gerador do DNS tiver <b>link de renovação</b> (em <a href="#/codigos">DNS e códigos</a>); se não tiver, você recebe o aviso no sino para renovar no painel.</p>
         <div className="wa-renew-grid">
           <div className="wa-col">
@@ -191,14 +193,36 @@ function Renew({ d, onChange }) {
             )}
           </div>
           <div className="wa-col">
-            <span className="wa-renew-label">Mercado Pago (onde o Pix cai)</span>
-            {r.hasMpToken
-              ? <div className="wa-mp ok"><Icon name="circle-check" /><div><b>Conectado</b><small className="muted">Os Pix das renovações caem na sua conta.</small></div>
-                  <button type="button" className="btn small ghost" disabled={busy} onClick={() => save(null, { mpToken: '' })}>Desconectar</button></div>
-              : <div className="wa-mp"><Icon name="circle-alert" /><div><b>Não conectado</b><small className="muted">Sem Mercado Pago o bot anota o pedido e chama você para passar o Pix.</small></div></div>}
-            <Field label={r.hasMpToken ? 'Trocar Access Token' : 'Access Token de produção'} hint="Mercado Pago → Seu negócio → Configurações → Credenciais de produção. Começa com APP_USR-. Fica guardado criptografado.">
-              <input type="password" autoComplete="off" placeholder="APP_USR-…" value={f.token} onChange={set('token')} />
-            </Field>
+            <span className="wa-renew-label">Onde o pagamento cai</span>
+            <div className="wa-prov" role="radiogroup" aria-label="Onde o pagamento cai">
+              {[['mercadopago', 'Mercado Pago', 'Pix copia e cola no chat'], ['infinitepay', 'InfinitePay', 'Link com Pix ou cartão']].map(([v, name, sub]) => (
+                <label key={v} className={`wa-prov-opt ${f.provider === v ? 'on' : ''}`}>
+                  <input type="radio" name="provider" value={v} checked={f.provider === v} onChange={set('provider')} />
+                  <b>{name}</b><small className="muted">{sub}</small>
+                </label>
+              ))}
+            </div>
+            {f.provider === 'mercadopago' ? (<>
+              {r.hasMpToken
+                ? <div className="wa-mp ok"><Icon name="circle-check" /><div><b>Conectado</b><small className="muted">Os Pix das renovações caem na sua conta Mercado Pago.</small></div>
+                    <button type="button" className="btn small ghost" disabled={busy} onClick={() => save(null, { mpToken: '' })}>Desconectar</button></div>
+                : <div className="wa-mp"><Icon name="circle-alert" /><div><b>Não conectado</b><small className="muted">Sem conta conectada o bot anota o pedido e chama você para passar o Pix.</small></div></div>}
+              <Field label={r.hasMpToken ? 'Trocar Access Token' : 'Access Token de produção'} hint="Mercado Pago → Seu negócio → Configurações → Credenciais de produção. Começa com APP_USR-. Fica guardado criptografado.">
+                <input type="password" autoComplete="off" placeholder="APP_USR-…" value={f.token} onChange={set('token')} />
+              </Field>
+            </>) : (<>
+              <div className={`wa-mp ${st.provider === 'infinitepay' && st.ipHandle ? 'ok' : ''}`}><Icon name={st.provider === 'infinitepay' && st.ipHandle ? 'circle-check' : 'circle-alert'} />
+                <div><b>{st.provider === 'infinitepay' && st.ipHandle ? `Recebendo em $${st.ipHandle}` : 'Ainda não salvo'}</b>
+                  <small className="muted">O cliente recebe um link da InfinitePay e paga com Pix ou cartão. Quando o pagamento cai, o DeltaTV confere na InfinitePay e renova.</small></div></div>
+              <Field label="Sua InfiniteTag" hint="O seu nome de usuário no app InfinitePay (sem o $).">
+                <input autoComplete="off" placeholder="minhaloja" value={f.ipHandle} onChange={set('ipHandle')} />
+              </Field>
+              <Field label={r.hasIpKey ? 'Trocar API Key (opcional)' : 'API Key do Checkout (opcional)'} hint="Com a API Key o link aceita um pagamento só e vence em 24 h. Começa com inchk_. Fica guardada criptografada.">
+                <input type="password" autoComplete="off" placeholder="inchk_…" value={f.ipKey} onChange={set('ipKey')} />
+              </Field>
+              {r.hasIpKey && <button type="button" className="link-btn" disabled={busy} onClick={() => save(null, { ipKey: '' })}>Remover a API Key</button>}
+              <Callout icon="info">No app da InfinitePay, em <b>Checkout → Configurações</b>, ligue <b>“Habilitar checkout integrado”</b>. Sem isso a InfinitePay recusa o link.</Callout>
+            </>)}
             <div className="wa-renew-stats">
               <div><b>{r.month?.paid || 0}</b><small className="muted">renovações pagas no mês</small></div>
               <div><b>{money(r.month?.cents || 0)}</b><small className="muted">recebido pelo bot</small></div>
@@ -217,6 +241,7 @@ function Renew({ d, onChange }) {
                     <small className="muted">{x.months === 1 ? '1 mês' : `${x.months} meses`} · {money(x.amountCents)} · {dateTime(x.createdAt)}{x.renewedUntil ? ` · até ${day(x.renewedUntil)}` : ''}</small>
                     {x.status === 'paid' && x.lineStatus !== 'renewed' && <small className="wa-line-todo">Renove a linha no painel IPTV{x.lineError ? ` (${x.lineError})` : ''}</small>}</div>
                   <div className="btn-row">
+                    {x.provider === 'infinitepay' && <Badge tone="muted">InfinitePay</Badge>}
                     <Badge tone={tone}>{label}</Badge>
                     {x.status === 'paid' && (x.lineStatus === 'renewed' ? <Badge tone="ok">Linha renovada</Badge>
                       : <button type="button" className="btn small" onClick={() => lineDone(x)}>Já renovei no painel</button>)}
