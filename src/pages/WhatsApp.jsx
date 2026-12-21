@@ -125,7 +125,7 @@ function Activity({ d, onChange }) {
           <ul className="wa-list">
             {d.tests.map((t, i) => (
               <li key={i}>
-                <div><b>{phoneLabel(t.phone)}</b><small className="muted">{dateTime(t.createdAt)}{t.username ? ` · usuário ${t.username}` : ''}</small></div>
+                <div><b>{t.name || phoneLabel(t.phone)}</b><small className="muted">{t.name ? `${phoneLabel(t.phone)} · ` : ''}{dateTime(t.createdAt)}{t.username ? ` · usuário ${t.username}` : ''}</small></div>
                 {t.status === 'ok' ? <Badge tone="ok">Enviado</Badge> : <span title={t.error || ''}><Badge tone="bad">Falhou</Badge></span>}
               </li>
             ))}
