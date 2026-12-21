@@ -44,7 +44,16 @@ function ActivateForm({ close, mac: fixedMac = '', client = null }) {
       const r = await rp('/mac/trial', { method: 'POST', body });
       if (r?.clientError) toast(`TV ativada, mas o cliente não foi salvo: ${r.clientError}`, 'bad');
       setDone(r); notifyChanged();
-    } catch (ex) { setError(ex.message); } finally { setBusy(false); }
+    } catch (ex) { setError(ex.message); setUsed(ex.code === 'TRIAL_ALREADY_USED'); } finally { setBusy(false); }
+  };
+  // "Esta TV já ganhou teste": apaga o teste anterior desta TV e gera de novo.
+  const [used, setUsed] = useState(false);
+  const clearAndRetry = async (e) => {
+    setBusy(true); setError('');
+    try { await rp('/trials/delete', { method: 'POST', body: { mac: f.mac.trim() } }); setUsed(false); }
+    catch (ex) { setError(ex.message); setBusy(false); return; }
+    setBusy(false);
+    await trial(e);
   };
 
   const submit = async (e) => {
@@ -90,6 +99,7 @@ function ActivateForm({ close, mac: fixedMac = '', client = null }) {
       <Field label="Nome do cliente (opcional)" hint="Preencha para o teste já entrar na sua lista de clientes." icon="user"><input autoComplete="off" maxLength={120} {...bind('name')} /></Field>
       {f.name.trim() && <Field label="WhatsApp do cliente" icon="phone"><input type="tel" autoComplete="off" maxLength={30} {...bind('phone')} /></Field>}
       {error && <p className="error" role="alert" style={{ marginTop: 12 }}>{error}</p>}
+      {used && <button type="button" className="btn" style={{ marginTop: 8 }} disabled={busy} onClick={clearAndRetry}><Icon name="trash-2" />Apagar o teste anterior desta TV e gerar de novo</button>}
       <div className="drawer-foot" style={{ justifyContent: 'flex-end' }}>
         <button className="btn ghost" type="button" onClick={close}>Cancelar</button>
         <button className="btn primary" type="submit" disabled={busy || !f.mac.trim()}><Icon name="zap" />{busy ? 'Gerando teste…' : `Gerar teste de ${gen.hours} h`}</button>

@@ -4,6 +4,7 @@ import { day } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, CopyButton, Page, RowActions, Table, useLoad, useUi } from '../ui.jsx';
 import TrialGenerator from './TrialGenerator.jsx';
+import TrialHistory from './TrialHistory.jsx';
 
 /** No Revenda Pro cada DNS tem um código: tudo numa tabela só. */
 export default function Codes() {
@@ -83,7 +84,10 @@ export default function Codes() {
 
   return (
     <Page title="DNS e códigos" sub="Cadastre o DNS do seu servidor e crie o código dele. O cliente digita o código, o usuário e a senha no aplicativo."
-      actions={<button type="button" className="btn primary" onClick={() => editServer()}><Icon name="plus" />Novo DNS</button>}>
+      actions={<>
+        <button type="button" className="btn" onClick={() => openDrawer({ kicker: 'Testes', title: 'Histórico de testes', body: () => <TrialHistory /> })}><Icon name="history" />Histórico de testes</button>
+        <button type="button" className="btn primary" onClick={() => editServer()}><Icon name="plus" />Novo DNS</button>
+      </>}>
       <Table load={list} rows={list.data || []} emptyIcon="server" emptyTitle="Nenhum DNS cadastrado" emptyText="Comece pelo botão Novo DNS." columns={[
         ['Servidor', (r) => r.provider ? <div className="cell-person"><b>{r.provider.name}</b>{r.provider.status === 'disabled' && <Badge tone="bad">Desativado</Badge>}</div> : <span className="muted">Sem DNS</span>],
         ['Endereço', (r) => <span className="mono">{r.provider?.baseUrl || '—'}</span>],
