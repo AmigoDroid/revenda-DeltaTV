@@ -152,7 +152,8 @@ export default function Credits({ me, reload }) {
       <LoadError load={load} />
       <div className="stats stats--compact">
         <Stat label="Painel vence em" value={date(me.endsAt)} hint={due} />
-        <Stat label="Mensalidade do painel" value={info ? money(info.monthlyFeeCents) : null} hint={payTo ? `você paga para ${payTo.name}` : ''} />
+        <Stat label="Mensalidade do painel" value={info ? money(info.monthlyFeeCents) : null}
+          hint={info?.appRenew?.addonCents ? `${money(info.appRenew.baseFeeCents)} do painel + ${money(info.appRenew.addonCents)} da renovação pelo app (${info.appRenew.accounts} × ${money(info.appRenew.feeCents)})` : payTo ? `você paga para ${payTo.name}` : ''} />
         {master && <Stat label="Saldo de créditos" value={info?.balance ?? me.credits} hint="disponíveis" />}
         {master && <Stat label="Valor de 1 crédito" value={info ? money(info.priceCents) : null} hint={payTo ? `você paga para ${payTo.name}` : ''} />}
       </div>
