@@ -585,6 +585,9 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 }
 .cl-actions { align-items: center; }
 .cl-actions-k { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); margin-right: 4px; }
-/* "Controle da TV" logo abaixo dos botões do topo do cartão */
-.cl-tvbar { border-top: 0; padding-top: 0; margin-top: -6px; justify-content: flex-end; }
-@media (max-width: 760px) { .cl-tvbar { justify-content: flex-start; margin-top: 0; } }
+/* "Controle da TV": separador com o nome e os botões embaixo */
+.cl-tvbar { display: grid; gap: 10px; }
+.cl-tvbar .cl-actions { border-top: 0; padding-top: 0; }
+.cl-sep { display: flex; align-items: center; gap: 10px; }
+.cl-sep::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.cl-sep span { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); }

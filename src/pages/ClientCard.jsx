@@ -75,12 +75,14 @@ export default function ClientCard({ c, latest, selected, onSelect, actions, tvB
         </div>
       </header>
       {tvButtons.length > 0 && (
-        <div className="cl-actions cl-tvbar" aria-label="Controle da TV">
-          <span className="cl-actions-k"><Icon name="tv" className="icon--xs" />Controle da TV</span>
-          {tvButtons.map((a) => (
-            <button key={a.label} type="button" className="cl-act" onClick={a.onClick} title={a.title || a.label}><Icon name={a.icon} className="icon--sm" /><span>{a.label}</span></button>
-          ))}
-        </div>
+        <section className="cl-tvbar" aria-label="Controle da TV">
+          <div className="cl-sep"><span><Icon name="tv" className="icon--xs" />Controle da TV</span></div>
+          <div className="cl-actions">
+            {tvButtons.map((a) => (
+              <button key={a.label} type="button" className="cl-act" onClick={a.onClick} title={a.title || a.label}><Icon name={a.icon} className="icon--sm" /><span>{a.label}</span></button>
+            ))}
+          </div>
+        </section>
       )}
 
       <div className="cl-grid">
