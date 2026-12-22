@@ -4,6 +4,7 @@ import { rp } from '../api.js';
 import { ago, date, STATE, whatsapp } from '../format.js';
 import { CHANNELS } from '../config.js';
 import arte from '../assets/deltatv.jpg';
+import { logoSrc, useBrand } from '../brand.jsx';
 import DeviceGrid from './DeviceGrid.jsx';
 import { EmptyOk, ListItem, LoadError, Stat, Tabs, useLoad } from '../ui.jsx';
 import { useActivate } from './activate.jsx';
@@ -69,12 +70,13 @@ export default function Home({ me }) {
   const notices = useLoad(() => rp('/notifications', { query: { limit: 8 } }));
   const d = dash.data;
   const read = async (id) => { await rp(`/notifications/${id}/read`, { method: 'PATCH' }).catch(() => {}); notices.reload(); };
+  const brand = useBrand(me.brand);
   const days = me.daysLeft > 0 ? ` (${me.daysLeft} ${me.daysLeft === 1 ? 'dia' : 'dias'})` : '';
   return (
     <section className="page">
       <LoadError load={dash} />
       <header className="card hero">
-        <img className="hero-art" src={arte} alt="DeltaTV" />
+        <img className="hero-art" src={logoSrc(brand) || arte} alt={brand?.name || 'DeltaTV'} />
         <div className="hero-text">
           <h1>Olá, {me.name.split(' ')[0]}</h1>
           <p className={me.state === 'grace' ? 'is-warn' : ''}>

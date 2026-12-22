@@ -1,4 +1,5 @@
 import { Avatar } from './avatar.jsx';
+import { logoSrc, useBrand } from './brand.jsx';
 import Bell from './bell.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
@@ -134,12 +135,13 @@ export default function Shell({ me, nav, route, children, badges = {} }) {
   const dueToday = Boolean(me.endsAt) && new Date(me.endsAt).toDateString() === new Date().toDateString();
   const dueTone = dueToday ? 'is-late is-today' : me.daysLeft <= 3 ? 'is-late' : me.daysLeft <= 7 ? 'is-near' : 'is-ok';
   const dueLabel = dueToday ? 'Vence hoje' : me.daysLeft < 0 || me.state === 'grace' || disabled ? 'Venceu' : 'Vence';
+  const brand = useBrand(me.brand);
 
   return (
     <div className="shell">
       <aside className="side" id="sidebar" aria-label="Menu principal">
         <div className="side-brand">
-          <a className="side-logo" href="#/painel" aria-label="Painel"><img src="/brand.svg?v=2" alt="" /><span>DeltaTV<small>Revenda Pro</small></span></a>
+          <a className="side-logo" href="#/painel" aria-label="Painel"><img src={logoSrc(brand) || '/brand.svg?v=2'} alt="" className={logoSrc(brand) ? 'is-custom' : undefined} /><span>{brand?.name || 'DeltaTV'}<small>Revenda Pro</small></span></a>
         </div>
         <nav className="side-nav">
           {nav.filter((p) => !p.hidden).map((p) => (

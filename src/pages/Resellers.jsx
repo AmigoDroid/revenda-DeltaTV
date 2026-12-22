@@ -53,6 +53,14 @@ export function useResellerActions(me, done) {
     getUrl: async () => (await run(() => rp(`/resellers/${c.id}/chat`, { method: 'POST', body: {} })))?.url,
   });
   const details = (c) => openDrawer({ kicker: 'Revenda', title: c.name, meta: c.email, body: () => <Details id={c.id} /> });
+  // Revenda EM TESTE (link de convite): apaga a conta e os clientes/TVs dela, para o painel e o servidor ficarem limpos.
+  const remove = async (c) => {
+    const what = [c.clients && `${c.clients} cliente(s)`, c.devices && `${c.devices} aparelho(s)`].filter(Boolean).join(' e ');
+    if (await form({ title: `Apagar ${c.name}`, submit: 'Apagar revenda', danger: true,
+      text: `A conta em teste sai da sua rede e não consegue mais entrar.${what ? ` ${what} dela também serão apagados.` : ''} Não dá para desfazer.`,
+      fields: [{ name: 'confirmation', label: `Para confirmar, digite o nome: ${c.name}`, required: true, maxLength: 160, autoComplete: 'off' }],
+      onSubmit: (v) => rp(`/resellers/${c.id}/delete`, { method: 'POST', body: { confirmation: v.confirmation.trim() } }) })) done();
+  };
   const hello = (c) => { const w = whatsapp(c.phone); return w && `${w}?text=${encodeURIComponent(`Olá, ${c.name}! Aqui é ${me.name}, da rede DeltaTV.`)}`; };
   return (c) => [
     { label: 'Ver detalhes', onClick: () => details(c) },
@@ -63,6 +71,7 @@ export function useResellerActions(me, done) {
     c.role === 'master' && c.plan === 'paid' && { label: 'Repassar créditos', onClick: () => transfer(c) },
     { label: 'Redefinir senha', onClick: () => password(c) },
     c.suspended ? { label: 'Reativar', onClick: () => reactivate(c) } : { label: 'Suspender', danger: true, onClick: () => suspend(c) },
+    c.plan === 'trial' && !c.resellers && { label: 'Apagar revenda em teste', danger: true, onClick: () => remove(c) },
   ];
 }
 
@@ -91,7 +100,7 @@ export default function Resellers({ me, reload }) {
 }
 
 function Network({ me, reload }) {
-  const { form } = useUi();
+  const { form, toast } = useUi();
   const [page, setPage] = useState(1);
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
@@ -101,6 +110,17 @@ function Network({ me, reload }) {
   const invite = useLoad(() => rp('/invite'));
   const done = () => { list.reload(); reload(); };
 
+  // Apaga de uma vez as revendas em teste que já venceram (sem revendas abaixo delas).
+  const cleanTrials = async () => {
+    let out = null;
+    if (await form({ title: 'Limpar testes vencidos', submit: 'Apagar testes vencidos', danger: true,
+      text: 'Apaga todas as revendas em teste da sua rede que já venceram, junto com os clientes e aparelhos delas. Revendas pagas ou ainda no teste não são tocadas. Não dá para desfazer.',
+      fields: [{ name: 'confirm', label: 'Para confirmar, digite APAGAR', required: true, pattern: 'APAGAR', maxLength: 10, autoComplete: 'off' }],
+      onSubmit: async (v) => { out = await rp('/resellers/delete-expired-trials', { method: 'POST', body: { confirm: v.confirm.trim() } }); } })) {
+      toast(out?.deleted ? `${out.deleted} revenda(s) em teste apagada(s).${out.more ? ' Ainda há mais: clique de novo.' : ''}` : 'Nenhuma revenda em teste vencida.');
+      done();
+    }
+  };
   const rotate = async () => {
     if (await form({ title: 'Gerar novo link', submit: 'Gerar novo', danger: true, text: 'O link atual para de funcionar. Quem já criou conta continua na sua rede.',
       onSubmit: () => rp('/invite/rotate', { method: 'POST' }) })) invite.reload();
@@ -151,6 +171,7 @@ function Network({ me, reload }) {
             <option value="grace">Vencidas (carência)</option><option value="disabled">Desativadas</option><option value="suspended">Suspensas</option>
           </select>
         </div>
+        <button type="button" className="btn small ghost" onClick={cleanTrials}><Icon name="trash-2" className="icon--sm" />Limpar testes vencidos</button>
         <b className="filters-total">{list.data?.meta?.total != null ? `${list.data.meta.total} no total` : ''}</b>
       </div>
       <Table load={list} rows={list.data?.data} emptyIcon="briefcase" emptyTitle={q || state ? 'Nenhuma revenda encontrada' : 'Nenhuma revenda na sua rede'} emptyText={q || state ? 'Tente outro nome ou limpe o filtro.' : 'Cadastre uma revenda ou envie o seu link de convite.'} columns={[
