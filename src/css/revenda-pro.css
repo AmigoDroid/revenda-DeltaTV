@@ -563,3 +563,25 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 /* DNS e códigos: abas Servidores e códigos | Saúde da DNS */
 .dns-tabs { margin: -4px 0 18px; }
 .cl-links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; }
+
+/* barra de botões do cartão do cliente */
+.cl-head { grid-template-columns: auto auto minmax(0, 1fr); }
+.cl-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.cl-act { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px 0 11px; border-radius: var(--r-pill, 999px);
+  font: 600 13px/1 var(--font-sans); color: var(--text); background: var(--surface-2); border: 1px solid var(--line-2); cursor: pointer;
+  text-decoration: none; white-space: nowrap; transition: background .12s, border-color .12s, color .12s, transform .12s; }
+.cl-act svg { color: var(--accent-text); }
+.cl-act:hover, .cl-act:focus-visible { background: var(--accent-soft); border-color: var(--accent-line); outline: none; transform: translateY(-1px); }
+.cl-act.is-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.cl-act.is-primary svg { color: var(--on-accent); }
+.cl-act.is-primary:hover { background: var(--accent-hover); }
+.cl-act.is-wa svg { color: #25d366; }
+.cl-act.is-wa:hover { background: color-mix(in srgb, #25d366 14%, var(--surface-2)); border-color: color-mix(in srgb, #25d366 45%, transparent); }
+.cl-act.is-danger { color: var(--danger); }
+.cl-act.is-danger svg { color: var(--danger); }
+.cl-act.is-danger:hover { background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+.cl-act.is-danger:first-of-type, .cl-act:not(.is-danger) + .cl-act.is-danger { margin-left: auto; }
+@media (max-width: 760px) {
+  .cl-act { height: 32px; padding: 0 11px 0 9px; font-size: 12.5px; }
+  .cl-act:not(.is-danger) + .cl-act.is-danger { margin-left: 0; }
+}

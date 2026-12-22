@@ -198,21 +198,27 @@ export default function Clients({ me, reload, sub }) {
     })) { toast(result?.message || 'TV migrada.'); done(); }
   };
 
+  // Botões do cartão (com ícone). Atualizar catálogo, limpar cache e mensagem saíram daqui (ficam na ficha da TV).
   const items = (c) => {
     const tv = c.device ? { id: c.device.id, mac: c.mac, status: c.device.status, clientName: c.name, platform: c.device.platform } : null;
-    const hide = new Set(['Desvincular', 'Excluir aparelho']);
     const wa = whatsapp(c.phone);
+    const dev = tv ? Object.fromEntries(deviceActions(tv).filter(Boolean).map((i) => [i.label, i])) : {};
+    const active = tv && c.device.status === 'active';
     return [
-      c.isTrial && c.clientId && { label: 'Virou cliente', onClick: () => convert(c) },
-      c.isTrial && wa && { label: 'Chamar no WhatsApp', onClick: () => window.open(`${wa}?text=${encodeURIComponent(trialMessage(c))}`, '_blank', 'noopener') },
-      // Renovação pelo app ligada na rede: a revenda manda a cobrança e a TV abre o QR na hora.
-      appRenew && c.clientId && tv && { label: 'Cobrar na TV', onClick: () => chargeOnTv(c) },
-      tv && c.device.status === 'active' && { label: 'Trocar usuário e senha da TV', onClick: () => changeAccess(c) },
-      tv && c.device.status === 'active' && { label: 'Migrar de DNS', onClick: () => migrateDns(c) },
-      c.clientId ? { label: 'Editar cliente', onClick: () => edit(c) } : { label: 'Cadastrar cliente', onClick: () => edit(c) },
-      !tv && { label: 'Ativar TV', onClick: () => activate(c.mac, c) },
-      ...(tv ? deviceActions(tv).filter((i) => i && !hide.has(i.label)).map((i) => (i.label === 'Trocar acesso' || i.label === 'Ativar' ? { ...i, onClick: () => activate(c.mac, c) } : i)) : []),
-      (c.clientId || tv) && { label: 'Excluir', danger: true, onClick: () => removeBoth(c) },
+      c.isTrial && c.clientId && { label: 'Virou cliente', icon: 'user-plus', primary: true, onClick: () => convert(c) },
+      !c.isTrial && c.clientId && { label: '+1 mês', icon: 'history', title: 'Soma 1 mês ao vencimento', onClick: () => renew(c) },
+      appRenew && c.clientId && tv && { label: 'Cobrar na TV', icon: 'qr-code', title: 'A TV do cliente abre o QR do Pix', onClick: () => chargeOnTv(c) },
+      wa && { label: 'WhatsApp', icon: 'message-circle', href: c.isTrial ? `${wa}?text=${encodeURIComponent(trialMessage(c))}` : wa },
+      { label: c.clientId ? 'Editar' : 'Cadastrar', icon: 'pencil', title: c.clientId ? 'Editar o cadastro do cliente' : 'Cadastrar o cliente desta TV', onClick: () => edit(c) },
+      active && c.device.username && { label: 'Usuário e senha', icon: 'key-round', title: 'Trocar o usuário e a senha da lista na TV', onClick: () => changeAccess(c) },
+      active && c.device.provider && { label: 'Migrar DNS', icon: 'server', title: 'Mover esta TV para outro DNS', onClick: () => migrateDns(c) },
+      !tv && { label: 'Ativar TV', icon: 'tv', primary: true, onClick: () => activate(c.mac, c) },
+      tv && { label: c.device.status === 'revoked' ? 'Ativar' : 'Trocar acesso', icon: 'refresh-cw', title: 'Ativar a TV com outro código, usuário ou senha', onClick: () => activate(c.mac, c) },
+      dev.Bloquear && { label: 'Bloquear', icon: 'lock', onClick: dev.Bloquear.onClick },
+      dev.Desbloquear && { label: 'Desbloquear', icon: 'lock-open', onClick: dev.Desbloquear.onClick },
+      dev['Resetar app da TV'] && { label: 'Resetar app', icon: 'zap', danger: true, title: 'Apaga os dados do app na TV (não apaga a lista do servidor)', onClick: dev['Resetar app da TV'].onClick },
+      dev['Apagar lista da TV'] && { label: 'Apagar lista', icon: 'x', danger: true, onClick: dev['Apagar lista da TV'].onClick },
+      (c.clientId || tv) && { label: 'Excluir', icon: 'trash-2', danger: true, title: 'Apaga o cliente, a lista e a TV', onClick: () => removeBoth(c) },
     ].filter(Boolean);
   };
   return (
@@ -266,9 +272,7 @@ export default function Clients({ me, reload, sub }) {
                 {rows.map((c) => (
                   <ClientCard key={c.mac} c={c} latest={list.data?.latestVersions} selected={sel.has(c.mac)} onSelect={() => toggleSel(c)}
                     actions={items(c)} onOpen={() => details.record({ mac: c.mac, deviceId: c.device?.id, title: c.name || c.mac, kicker: 'Cliente e TV' })}
-                    onRenew={() => renew(c)} onCharge={appRenew && c.clientId && c.device ? () => chargeOnTv(c) : null}
-                    onConvert={c.isTrial && c.clientId ? () => convert(c) : null} onEdit={() => edit(c)} onActivate={() => activate(c.mac, c)}
-                    onAccess={c.device?.status === 'active' ? () => changeAccess(c) : null} onMigrate={c.device?.status === 'active' ? () => migrateDns(c) : null} />
+                    onEdit={() => edit(c)} onActivate={() => activate(c.mac, c)} />
                 ))}
               </div>
             </>
