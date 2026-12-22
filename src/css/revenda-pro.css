@@ -562,3 +562,4 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 
 /* DNS e códigos: abas Servidores e códigos | Saúde da DNS */
 .dns-tabs { margin: -4px 0 18px; }
+.cl-links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; }

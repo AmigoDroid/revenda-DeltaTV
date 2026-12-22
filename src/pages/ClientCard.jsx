@@ -37,7 +37,7 @@ function Copyable({ text, label }) {
 }
 
 /** Um cliente e a TV dele: quem é, vencimento, plano, aparelho (online, app, visto por último) e a lista (servidor, usuário). */
-export default function ClientCard({ c, latest, selected, onSelect, actions, onOpen, onRenew, onCharge, onConvert, onEdit, onActivate }) {
+export default function ClientCard({ c, latest, selected, onSelect, actions, onOpen, onRenew, onCharge, onConvert, onEdit, onActivate, onAccess, onMigrate }) {
   const tv = c.device;
   const due = dueInfo(c);
   const wa = whatsapp(c.phone);
@@ -112,6 +112,12 @@ export default function ClientCard({ c, latest, selected, onSelect, actions, onO
               {tv.username && <span className="cl-s">Usuário <Copyable text={tv.username} label="Usuário" /></span>}
               {tv.code && <span className="cl-s">Código {tv.code}</span>}
               {tv.activatedAt && <span className="cl-s muted">Ativada em {new Date(tv.activatedAt).toLocaleDateString('pt-BR')}</span>}
+              {(onAccess || onMigrate) && tv.username && (
+                <span className="cl-links">
+                  {onAccess && <button type="button" className="cl-link" onClick={onAccess}>Trocar usuário/senha</button>}
+                  {onMigrate && tv.provider && <button type="button" className="cl-link" onClick={onMigrate}>Migrar DNS</button>}
+                </span>
+              )}
             </>
           ) : <b className="cl-v muted">{tv ? 'Sem detalhes da lista' : '—'}</b>}
         </section>

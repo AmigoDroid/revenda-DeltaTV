@@ -150,6 +150,54 @@ export default function Clients({ me, reload, sub }) {
     }
   };
 
+  // Lista da TV: trocar usuário/senha no painel IPTV e migrar para outro DNS (a TV aplica na hora).
+  const changeAccess = async (c) => {
+    let info;
+    try { info = await rp(`/devices/${c.device.id}/access`); } catch (e) { toast(e.message, 'bad'); return; }
+    let force = '', result = null;
+    if (await form({
+      title: 'Usuário e senha da TV', submit: 'Salvar e aplicar na TV',
+      text: `${c.name || c.mac} · servidor ${info.providers.find((p) => p.current)?.name || ''}. O app da TV troca o acesso sozinho, sem precisar mexer nela.`,
+      fields: [
+        { name: 'username', label: 'Usuário do painel IPTV', value: info.username, required: true, maxLength: 128, autoComplete: 'off' },
+        { name: 'password', label: 'Senha', type: 'text', value: '', maxLength: 128, placeholder: 'Deixe em branco para manter a senha atual', autoComplete: 'off' },
+      ],
+      onSubmit: async (v) => {
+        // "salvar mesmo assim" só vale para o MESMO usuário/senha que o servidor recusou
+        const key = `${v.username}\n${v.password}`;
+        try { result = await rp(`/devices/${c.device.id}/credentials`, { method: 'POST', body: { username: v.username, password: v.password || '', ...(force === key ? { force: true } : {}) } }); }
+        catch (e) {
+          if (e.code === 'CREDENTIALS_REJECTED' && force !== key) { force = key; throw new Error(`${e.message} Se tem certeza (ex.: a linha acabou de ser criada), clique em Salvar de novo para gravar mesmo assim.`); }
+          throw e;
+        }
+      },
+    })) { toast(result?.message || 'Acesso atualizado.'); done(); }
+  };
+  const migrateDns = async (c) => {
+    let info;
+    try { info = await rp(`/devices/${c.device.id}/access`); } catch (e) { toast(e.message, 'bad'); return; }
+    const others = info.providers.filter((p) => !p.current && p.active);
+    if (!others.length) { toast('Você só tem um DNS ativo. Cadastre outro em DNS e códigos.', 'bad'); return; }
+    const STATE_LABEL = { healthy: 'online', slow: 'lento', down: 'fora do ar', unknown: 'sem medição' };
+    let addToCode = false, force = false, result = null;
+    if (await form({
+      title: 'Migrar a TV de DNS', submit: 'Migrar agora',
+      text: `${c.name || c.mac} está em “${info.providers.find((p) => p.current)?.name || '—'}”. A conta (usuário e senha) continua a mesma: o DNS de destino precisa ser do mesmo painel. Antes de mover, a conta é testada no destino.`,
+      fields: [{ name: 'toId', label: 'Mover para', value: others[0].id, options: others.map((p) => [p.id, `${p.name} — ${STATE_LABEL[p.state] || p.state}${p.latencyMs ? ` (${p.latencyMs} ms)` : ''}`]) }],
+      onSubmit: async (v) => {
+        try { result = await rp(`/devices/${c.device.id}/migrate-dns`, { method: 'POST', body: { toId: v.toId, ...(addToCode ? { addToCode: true } : {}), ...(force ? { force: true } : {}) } }); }
+        catch (e) {
+          if (e.code === 'CODE_BLOCKS_DNS' && e.details?.canAddToCode && !addToCode) {
+            addToCode = true;
+            throw new Error(`${e.message} Clique em Migrar de novo para liberar “${e.details.dns}” para esta TV (o DNS entra no código ${e.details.code}, ou a TV ganha um código só desse DNS se o seu plano não permitir dois DNS por código).`);
+          }
+          if (/^DNS_(CREDENTIALS_REJECTED|UNREACHABLE)$/.test(e.code || '') && !force) { force = true; throw new Error(`${e.message} Para mover mesmo assim, clique em Migrar de novo.`); }
+          throw e;
+        }
+      },
+    })) { toast(result?.message || 'TV migrada.'); done(); }
+  };
+
   const items = (c) => {
     const tv = c.device ? { id: c.device.id, mac: c.mac, status: c.device.status, clientName: c.name, platform: c.device.platform } : null;
     const hide = new Set(['Desvincular', 'Excluir aparelho']);
@@ -159,6 +207,8 @@ export default function Clients({ me, reload, sub }) {
       c.isTrial && wa && { label: 'Chamar no WhatsApp', onClick: () => window.open(`${wa}?text=${encodeURIComponent(trialMessage(c))}`, '_blank', 'noopener') },
       // Renovação pelo app ligada na rede: a revenda manda a cobrança e a TV abre o QR na hora.
       appRenew && c.clientId && tv && { label: 'Cobrar na TV', onClick: () => chargeOnTv(c) },
+      tv && c.device.status === 'active' && { label: 'Trocar usuário e senha da TV', onClick: () => changeAccess(c) },
+      tv && c.device.status === 'active' && { label: 'Migrar de DNS', onClick: () => migrateDns(c) },
       c.clientId ? { label: 'Editar cliente', onClick: () => edit(c) } : { label: 'Cadastrar cliente', onClick: () => edit(c) },
       !tv && { label: 'Ativar TV', onClick: () => activate(c.mac, c) },
       ...(tv ? deviceActions(tv).filter((i) => i && !hide.has(i.label)).map((i) => (i.label === 'Trocar acesso' || i.label === 'Ativar' ? { ...i, onClick: () => activate(c.mac, c) } : i)) : []),
@@ -217,7 +267,8 @@ export default function Clients({ me, reload, sub }) {
                   <ClientCard key={c.mac} c={c} latest={list.data?.latestVersions} selected={sel.has(c.mac)} onSelect={() => toggleSel(c)}
                     actions={items(c)} onOpen={() => details.record({ mac: c.mac, deviceId: c.device?.id, title: c.name || c.mac, kicker: 'Cliente e TV' })}
                     onRenew={() => renew(c)} onCharge={appRenew && c.clientId && c.device ? () => chargeOnTv(c) : null}
-                    onConvert={c.isTrial && c.clientId ? () => convert(c) : null} onEdit={() => edit(c)} onActivate={() => activate(c.mac, c)} />
+                    onConvert={c.isTrial && c.clientId ? () => convert(c) : null} onEdit={() => edit(c)} onActivate={() => activate(c.mac, c)}
+                    onAccess={c.device?.status === 'active' ? () => changeAccess(c) : null} onMigrate={c.device?.status === 'active' ? () => migrateDns(c) : null} />
                 ))}
               </div>
             </>
