@@ -1,4 +1,5 @@
 import { Avatar } from './avatar.jsx';
+import { realtimeConnected } from './realtime.js';
 import { logoSrc, useBrand } from './brand.jsx';
 import Bell from './bell.jsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -73,14 +74,18 @@ function StatusButton() {
     catch (ex) { setSt({ up: ex.status > 0 && ex.status < 500, ms: null }); }
   }, []);
   useEffect(() => { check(); const t = setInterval(() => { if (!document.hidden) check(); }, 60000); return () => clearInterval(t); }, [check]);
+  // canal em tempo real (WebSocket): TVs online e mudanças chegam na hora
+  const [live, setLive] = useState(realtimeConnected);
+  useEffect(() => { const on = (e) => setLive(!!e.detail?.connected); window.addEventListener('rt-status', on); return () => window.removeEventListener('rt-status', on); }, []);
   return (
     <div className="pop-wrap top-hide-xs" ref={ref}>
-      <button type="button" className={`btn ghost icon-only status-dot ${st.up == null ? '' : st.up ? 'is-up' : 'is-down'}`} aria-label="Status do servidor" onClick={() => { setOpen(!open); if (!open) check(); }}>
+      <button type="button" className={`btn ghost icon-only status-dot ${st.up == null ? '' : st.up ? 'is-up' : 'is-down'} ${live ? 'is-live' : ''}`} aria-label="Status do servidor" title={live ? 'Tempo real conectado' : 'Tempo real desconectado'} onClick={() => { setOpen(!open); if (!open) check(); }}>
         <Icon name={st.up === false ? 'wifi-off' : 'wifi'} />
       </button>
       {open && (
         <div className="pop">
           <div className="pop-head"><div><b>{st.up == null ? 'Verificando…' : st.up ? 'Servidor online' : 'Servidor sem resposta'}</b><small>{st.ms != null ? `Resposta em ${st.ms} ms` : 'Tente de novo em instantes.'}</small></div></div>
+          <div className={`rt-line ${live ? 'on' : ''}`}><i />{live ? 'Tempo real conectado: TVs online e mudanças aparecem na hora' : 'Tempo real reconectando… (a tela atualiza a cada minuto)'}</div>
           <button type="button" className="pop-link" onClick={check}><Icon name="refresh-cw" className="icon--sm" /><b>Verificar agora</b></button>
         </div>
       )}

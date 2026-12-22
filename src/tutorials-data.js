@@ -54,8 +54,8 @@ export const PANEL_GUIDES = [
     s('Confirme o envio', 'Toque em "Enviar comunicado" e confirme. Você tem até 6 envios a cada 10 minutos.'),
     s('Acompanhe', 'Em "Envios recentes" veja quantas TVs já exibiram e quantas aguardam. "Cancelar pendentes" impede que chegue às TVs que ainda não receberam.'),
   ] },
-  { slug: 'saude-da-dns', category: 'TVs', title: 'Ver a saúde do seu DNS', summary: 'Saiba se o servidor está online, lento ou fora do ar.', go: 'saude-dns', goLabel: 'Abrir Saúde da DNS', steps: [
-    s('Abra Saúde da DNS', 'Cada servidor seu aparece com a situação: Online, Lento ou Fora do ar. A tela se atualiza sozinha a cada 30 segundos.'),
+  { slug: 'saude-da-dns', category: 'TVs', title: 'Ver a saúde do seu DNS', summary: 'Saiba se o servidor está online, lento ou fora do ar.', go: 'codigos/saude', goLabel: 'Abrir Saúde da DNS', steps: [
+    s('Abra DNS e códigos › Saúde da DNS', 'Cada servidor seu aparece com a situação: Online, Lento ou Fora do ar. A tela se atualiza sozinha a cada 30 segundos.'),
     s('Leia a latência e a disponibilidade', 'A latência é o tempo de resposta. A disponibilidade mostra a porcentagem de tempo online nas últimas 24 horas, 7 e 30 dias.'),
     s('Veja o último erro', 'Mostra o motivo da falha mais recente (por exemplo, tempo esgotado). Ajuda a explicar o problema ao dono do servidor.'),
     s('Histórico', 'Em "Ações > Histórico" veja quando o servidor caiu e voltou.', 'Se vários clientes reclamarem ao mesmo tempo, confira aqui antes de mexer nas TVs.'),

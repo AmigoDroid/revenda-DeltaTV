@@ -66,6 +66,12 @@ export default function Clients({ me, reload, sub }) {
   const list = useLoad(() => rp('/clients', { query: { ...filter, pageSize: 25 } }), [filter]);
   const summary = useLoad(() => rp('/clients/summary').catch(() => null), [filter]);
   const trials = summary.data?.trials;
+  // TV ligou/desligou (tempo real): atualiza a bolinha "online" e o resumo sem recarregar a tela toda
+  useEffect(() => {
+    const live = () => { list.reload(); summary.reload(); };
+    window.addEventListener('tv-presence', live);
+    return () => window.removeEventListener('tv-presence', live);
+  }, [list.reload, summary.reload]); // eslint-disable-line react-hooks/exhaustive-deps
   const done = () => { list.reload(); summary.reload(); reload(); };
   const { edit, renew } = useClientActions(done);
   const details = useDetails();

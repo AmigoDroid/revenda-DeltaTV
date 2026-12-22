@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
+import { startRealtime } from './realtime.js';
 import { getSession, logout, rp } from './api.js';
 import { date } from './format.js';
 import { Login, ResetPassword, Signup } from './pages/Auth.jsx';
 import Home from './pages/Home.jsx';
 import Clients from './pages/Clients.jsx';
-import Codes from './pages/Codes.jsx';
-import DnsHealth from './pages/DnsHealth.jsx';
+import Dns from './pages/Dns.jsx';
 import WhatsApp from './pages/WhatsApp.jsx';
 import Broadcast from './pages/Broadcast.jsx';
 import Resellers from './pages/Resellers.jsx';
@@ -26,10 +26,9 @@ const PAGES = [
   { id: 'painel', icon: 'layout-dashboard', label: 'Painel', page: Home },
   { id: 'clientes', icon: 'users', label: 'Clientes e TVs', page: Clients },
   { id: 'revendas', icon: 'briefcase', label: 'Minhas revendas', page: Resellers, network: true },
-  { id: 'codigos', icon: 'server', label: 'DNS e códigos', page: Codes },
+  { id: 'codigos', icon: 'server', label: 'DNS e códigos', page: Dns },
   { id: 'whatsapp', icon: 'phone', label: 'WhatsApp', page: WhatsApp },
   { id: 'comunicado', icon: 'megaphone', label: 'Comunicado', page: Broadcast },
-  { id: 'saude-dns', icon: 'activity', label: 'Saúde da DNS', page: DnsHealth },
   { id: 'creditos', icon: 'shopping-cart', label: 'Créditos', resellerLabel: 'Renovar painel', page: Credits, whenDisabled: true },
   { id: 'recebimentos', icon: 'wallet', label: 'Recebimentos', page: Receiving, network: true },
   { id: 'aplicativos', icon: 'link', label: 'Aplicativos', page: Apps },
@@ -63,7 +62,7 @@ export default function App() {
   // Link de convite: #cadastro?convite=rv_...
   if (hash.startsWith('#cadastro')) return <Signup token={new URLSearchParams(hash.split('?')[1]).get('convite') || ''} />;
   if (!session) return <Login />;
-  return <Panel key={session.user.id} route={hash.replace(/^#\/?/, '').replace(/^dispositivos/, 'clientes')} />;
+  return <Panel key={session.user.id} route={hash.replace(/^#\/?/, '').replace(/^dispositivos/, 'clientes').replace(/^saude-dns/, 'codigos/saude')} />;
 }
 
 function Panel({ route }) {
@@ -75,6 +74,8 @@ function Panel({ route }) {
   }, []);
   // Atualiza ao trocar de tela, ao voltar para a aba e a cada minuto (renovação feita por quem está acima).
   useEffect(() => { reload(); }, [reload, route]);
+  // tempo real (WebSocket): TVs ligando/desligando e mudanças feitas em outro lugar aparecem na hora
+  useEffect(() => startRealtime(), []);
   useEffect(() => {
     const timer = setInterval(() => { if (!document.hidden) reload(); }, 60000);
     window.addEventListener('focus', reload);

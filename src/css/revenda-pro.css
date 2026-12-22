@@ -552,3 +552,13 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 }
 @media (max-width: 430px) { .cl-grid { grid-template-columns: 1fr 1fr; } .cl-box { padding: 9px 10px; } }
 @media (max-width: 340px) { .cl-grid { grid-template-columns: 1fr; } }
+
+/* tempo real (WebSocket): bolinha do status pulsa quando conectado */
+.status-dot.is-up.is-live::after { animation: rtpulse 2.4s ease-in-out infinite; }
+@keyframes rtpulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 0%, transparent); } }
+.rt-line { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; color: var(--text-2); padding: 8px 14px; }
+.rt-line i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); margin-top: 5px; }
+.rt-line.on i { background: var(--ok); }
+
+/* DNS e códigos: abas Servidores e códigos | Saúde da DNS */
+.dns-tabs { margin: -4px 0 18px; }
