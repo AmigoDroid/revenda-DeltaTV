@@ -79,7 +79,7 @@ export default function ClientCard({ c, latest, selected, onSelect, actions, tvB
           <div className="cl-sep"><span><Icon name="tv" className="icon--xs" />Controle da TV</span></div>
           <div className="cl-actions">
             {tvButtons.map((a) => (
-              <button key={a.label} type="button" className="cl-act" onClick={a.onClick} title={a.title || a.label}><Icon name={a.icon} className="icon--sm" /><span>{a.label}</span></button>
+              <button key={a.label} type="button" className={`cl-act${a.danger ? ' is-danger' : ''}`} onClick={a.onClick} title={a.title || a.label}><Icon name={a.icon} className="icon--sm" /><span>{a.label}</span></button>
             ))}
           </div>
         </section>

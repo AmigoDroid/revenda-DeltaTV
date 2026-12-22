@@ -179,7 +179,7 @@ export default function Clients({ me, reload, sub }) {
   const items = (c) => {
     const tv = c.device ? { id: c.device.id, mac: c.mac, status: c.device.status, clientName: c.name, platform: c.device.platform } : null;
     // o menu Ações fica mais limpo: atualizar catálogo, limpar cache e mensagem viraram botões com ícone no cartão
-    const hide = new Set(['Desvincular', 'Excluir aparelho', 'Atualizar catálogo da TV', 'Limpar cache da TV', 'Enviar mensagem à TV']);
+    const hide = new Set(['Desvincular', 'Excluir aparelho', 'Atualizar catálogo da TV', 'Limpar cache da TV', 'Enviar mensagem à TV', 'Resetar app da TV', 'Apagar lista da TV']);
     // Virou cliente, WhatsApp, +1 mês e Cobrar na TV já são botões no cartão: não repetem no menu
     return [
       tv && c.device.status === 'active' && { label: 'Migrar de DNS', onClick: () => migrateDns(c) },
@@ -198,6 +198,8 @@ export default function Clients({ me, reload, sub }) {
       dev['Atualizar catálogo da TV'] && { label: 'Atualizar catálogo', icon: 'refresh-cw', title: 'A TV baixa de novo canais, filmes e séries', onClick: dev['Atualizar catálogo da TV'].onClick },
       dev['Enviar mensagem à TV'] && { label: 'Enviar mensagem', icon: 'megaphone', title: 'Aparece um aviso na tela da TV', onClick: dev['Enviar mensagem à TV'].onClick },
       dev['Limpar cache da TV'] && { label: 'Limpar cache', icon: 'layers', title: 'A TV apaga imagens e dados guardados e carrega de novo', onClick: dev['Limpar cache da TV'].onClick },
+      dev['Resetar app da TV'] && { label: 'Resetar app', icon: 'zap', danger: true, title: 'Apaga os dados do app na TV (listas, sessões, favoritos e cache). Não apaga a lista do servidor.', onClick: dev['Resetar app da TV'].onClick },
+      dev['Apagar lista da TV'] && { label: 'Apagar lista', icon: 'trash-2', danger: true, title: 'Apaga a lista desta revenda da TV (a TV é avisada na hora)', onClick: dev['Apagar lista da TV'].onClick },
     ].filter(Boolean);
   };
   return (
