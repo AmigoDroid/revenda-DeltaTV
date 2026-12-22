@@ -77,7 +77,15 @@ export function useDeviceActions(done) {
       onSubmit: () => rp(`/devices/${device.id}/remote`, { method: 'POST', body: { type: 'reset-app' } }),
     })) toast('TV avisada para resetar o aplicativo.');
   };
+  const rename = async (device) => {
+    if (await form({
+      title: 'Editar nome', text: device.mac, submit: 'Salvar',
+      fields: [{ name: 'name', label: 'Nome do cliente', value: device.clientName || '', required: true, maxLength: 120, placeholder: 'Ex.: João da Silva' }],
+      onSubmit: (v) => rp(`/devices/${device.id}/name`, { method: 'POST', body: { name: v.name.trim() } }),
+    })) done();
+  };
   return (a) => [
+    a.mac && { label: 'Editar nome', onClick: () => rename(a) },
     a.mac && { label: a.status === 'revoked' ? 'Ativar' : 'Trocar acesso', onClick: () => open(a.mac) },
     { label: 'Resetar app da TV', danger: true, onClick: () => resetApp(a) },
     a.status !== 'revoked' && { label: 'Atualizar catálogo da TV', onClick: () => remote(a, 'refresh-catalog', 'TV avisada para atualizar o catálogo.') },

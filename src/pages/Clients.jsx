@@ -39,6 +39,16 @@ export function useClientActions(done) {
       },
     })) done();
   };
+  /** Só o nome: cadastro existente (PATCH) ou TV sem cadastro (cria o cadastro do MAC com o nome). */
+  const rename = async (c) => {
+    if (!c.clientId && !c.device?.id) return edit(c);
+    if (await form({
+      title: 'Editar nome', text: c.mac, submit: 'Salvar',
+      fields: [{ name: 'name', label: 'Nome do cliente', value: c.clientId ? c.name || '' : '', required: true, maxLength: 120, placeholder: 'Ex.: João da Silva' }],
+      onSubmit: (v) => c.clientId ? rp(`/clients/${c.clientId}`, { method: 'PATCH', body: { name: v.name.trim() } })
+        : rp(`/devices/${c.device.id}/name`, { method: 'POST', body: { name: v.name.trim() } }),
+    })) done();
+  };
   const renew = async (c) => {
     const dueDate = nextMonth(c.dueDate);
     if (await run(() => rp(`/clients/${c.clientId}`, { method: 'PATCH', body: { dueDate } }), `Novo vencimento: ${day(dueDate)}.`)) done();
@@ -49,7 +59,7 @@ export function useClientActions(done) {
       onSubmit: () => rp(`/clients/${c.clientId}`, { method: 'DELETE' }),
     })) done();
   };
-  return { edit, renew, remove };
+  return { edit, rename, renew, remove };
 }
 
 /** Clientes e TVs numa lista só: o cadastro do cliente e o aparelho (online, assistindo, ações) na mesma linha. */
@@ -73,7 +83,7 @@ export default function Clients({ me, reload, sub }) {
     return () => window.removeEventListener('tv-presence', live);
   }, [list.reload, summary.reload]); // eslint-disable-line react-hooks/exhaustive-deps
   const done = () => { list.reload(); summary.reload(); reload(); };
-  const { edit, renew } = useClientActions(done);
+  const { edit, rename, renew } = useClientActions(done);
   const details = useDetails();
   const deviceActions = useDeviceActions(done);
   const activate = useActivate();
@@ -179,10 +189,11 @@ export default function Clients({ me, reload, sub }) {
   const items = (c) => {
     const tv = c.device ? { id: c.device.id, mac: c.mac, status: c.device.status, clientName: c.name, platform: c.device.platform } : null;
     // o menu Ações fica mais limpo: atualizar catálogo, limpar cache e mensagem viraram botões com ícone no cartão
-    const hide = new Set(['Desvincular', 'Excluir aparelho', 'Atualizar catálogo da TV', 'Limpar cache da TV', 'Enviar mensagem à TV', 'Resetar app da TV', 'Apagar lista da TV']);
+    const hide = new Set(['Editar nome', 'Desvincular', 'Excluir aparelho', 'Atualizar catálogo da TV', 'Limpar cache da TV', 'Enviar mensagem à TV', 'Resetar app da TV', 'Apagar lista da TV']);
     // Virou cliente, WhatsApp, +1 mês e Cobrar na TV já são botões no cartão: não repetem no menu
     return [
       tv && c.device.status === 'active' && { label: 'Migrar de DNS', onClick: () => migrateDns(c) },
+      (c.clientId || tv) && { label: 'Editar nome', onClick: () => rename(c) },
       c.clientId ? { label: 'Editar cliente', onClick: () => edit(c) } : { label: 'Cadastrar cliente', onClick: () => edit(c) },
       !tv && { label: 'Ativar TV', onClick: () => activate(c.mac, c) },
       ...(tv ? deviceActions(tv).filter((i) => i && !hide.has(i.label)).map((i) => (i.label === 'Trocar acesso' || i.label === 'Ativar' ? { ...i, onClick: () => activate(c.mac, c) } : i)) : []),
@@ -254,7 +265,7 @@ export default function Clients({ me, reload, sub }) {
                   <ClientCard key={c.mac} c={c} latest={list.data?.latestVersions} selected={sel.has(c.mac)} onSelect={() => toggleSel(c)}
                     actions={items(c)} tvButtons={tvButtons(c)} onOpen={() => details.record({ mac: c.mac, deviceId: c.device?.id, title: c.name || c.mac, kicker: 'Cliente e TV' })}
                     onRenew={() => renew(c)} onCharge={appRenew && c.clientId && c.device ? () => chargeOnTv(c) : null}
-                    onConvert={c.isTrial && c.clientId ? () => convert(c) : null} waText={c.isTrial ? trialMessage(c) : ''} onEdit={() => edit(c)} onActivate={() => activate(c.mac, c)}
+                    onConvert={c.isTrial && c.clientId ? () => convert(c) : null} waText={c.isTrial ? trialMessage(c) : ''} onEdit={() => edit(c)} onRename={(c.clientId || c.device?.id) ? () => rename(c) : null} onActivate={() => activate(c.mac, c)}
                     onMigrate={c.device?.status === 'active' ? () => migrateDns(c) : null} />
                 ))}
               </div>

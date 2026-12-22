@@ -37,7 +37,7 @@ function Copyable({ text, label }) {
 }
 
 /** Um cliente e a TV dele: quem é, vencimento, plano, aparelho (online, app, visto por último) e a lista (servidor, usuário). */
-export default function ClientCard({ c, latest, selected, onSelect, actions, tvButtons = [], waText = '', onOpen, onRenew, onCharge, onConvert, onEdit, onActivate, onMigrate }) {
+export default function ClientCard({ c, latest, selected, onSelect, actions, tvButtons = [], waText = '', onOpen, onRenew, onCharge, onConvert, onEdit, onRename, onActivate, onMigrate }) {
   const tv = c.device;
   const due = dueInfo(c);
   const wa = whatsapp(c.phone);
@@ -53,7 +53,10 @@ export default function ClientCard({ c, latest, selected, onSelect, actions, tvB
           {(tv || c.tv) && <i className={`cl-dot ${(tv || c.tv).online ? 'on' : ''}`} title={(tv || c.tv).online ? 'TV ligada agora' : 'TV desligada'} />}
         </button>
         <div className="cl-who">
-          <button type="button" className="cl-name" onClick={onOpen}>{name}</button>
+          <div className="cl-namerow">
+            <button type="button" className="cl-name" onClick={onOpen}>{name}</button>
+            {onRename && <button type="button" className="cl-rename" onClick={onRename} title="Editar nome" aria-label={`Editar nome de ${name}`}><Icon name="pencil" className="icon--xs" /></button>}
+          </div>
           <div className="cl-tags">
             {c.isTrial && <Badge tone="info">Teste grátis</Badge>}
             {!c.isTrial && c.trialConvertedAt && <Badge tone="ok">Veio do teste</Badge>}
