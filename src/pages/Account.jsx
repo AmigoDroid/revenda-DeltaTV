@@ -116,7 +116,7 @@ function BrandCard() {
   );
 }
 
-export default function Account({ me }) {
+export default function Account({ me, reload }) {
   const { form, toast } = useUi();
   const changePassword = async () => {
     if (await form({
@@ -127,6 +127,24 @@ export default function Account({ me }) {
       ],
       onSubmit: (v) => api('/auth/change-password', { method: 'POST', body: v }),
     })) toast('Senha alterada.');
+  };
+  const editProfile = async () => {
+    if (await form({
+      title: 'Editar meus dados', submit: 'Salvar',
+      text: 'O nome aparece no topo do painel e para quem está acima de você. Para trocar o e-mail de acesso, confirme a sua senha atual.',
+      fields: [
+        { name: 'name', label: 'Nome', value: me.name || '', required: true, minLength: 2, maxLength: 160, autoComplete: 'name' },
+        { name: 'phone', label: 'Telefone / WhatsApp', type: 'tel', value: me.phone || '', maxLength: 40, autoComplete: 'tel' },
+        { name: 'email', label: 'E-mail de acesso (login)', type: 'email', value: me.loginEmail || me.email || '', required: true, maxLength: 200, autoComplete: 'email' },
+        { name: 'currentPassword', label: 'Senha atual (só se trocar o e-mail)', type: 'password', maxLength: 128, autoComplete: 'current-password' },
+      ],
+      onSubmit: (v) => {
+        const email = v.email.trim();
+        const changedEmail = email.toLowerCase() !== (me.loginEmail || me.email || '').toLowerCase();
+        if (changedEmail && !v.currentPassword) throw new Error('Digite a sua senha atual para trocar o e-mail.');
+        return rp('/me', { method: 'PATCH', body: { name: v.name.trim(), phone: v.phone.trim(), ...(changedEmail ? { email, currentPassword: v.currentPassword } : {}) } });
+      },
+    })) { toast('Dados salvos.'); reload?.(); }
   };
   const contacts = useLoad(() => (me.canCreateResellers ? rp('/support/contacts') : Promise.resolve(null)));
   const editContacts = async () => {
@@ -141,13 +159,13 @@ export default function Account({ me }) {
       onSubmit: (v) => rp('/support/contacts', { method: 'PUT', body: { whatsapp: v.whatsapp.trim(), telegram: v.telegram.trim() } }),
     })) { contacts.reload(); toast('Contatos salvos.'); }
   };
-  const kv = [['Nome', me.name], ['E-mail', me.email], ['Tipo', levelName(me.level)],
+  const kv = [['Nome', me.name], ['E-mail', me.loginEmail || me.email], ['Telefone', me.phone], ['Tipo', levelName(me.level)],
     ['Situação', STATE[me.state]?.[0]], ['Vigência até', me.houseAccount ? 'Sem vencimento' : date(me.endsAt)], ['Mensalidade do painel', me.houseAccount ? 'Isenta (conta própria)' : `${money(me.monthlyFeeCents)} por mês`]];
   return (
     <Page title="Configurações">
       <PhotoCard name={me.name} />
       <BrandCard />
-      <Card icon="user" title="Minha conta" extra={<button type="button" className="btn small" onClick={changePassword}><Icon name="lock" className="icon--sm" />Trocar senha</button>}>
+      <Card icon="user" title="Minha conta" extra={<div className="btn-row"><button type="button" className="btn small primary" onClick={editProfile}><Icon name="pencil" className="icon--sm" />Editar meus dados</button><button type="button" className="btn small" onClick={changePassword}><Icon name="lock" className="icon--sm" />Trocar senha</button></div>}>
         <dl className="kv">{kv.map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd>{v ?? '—'}</dd></div>)}</dl>
       </Card>
       {me.canCreateResellers && (
