@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { rp } from '../api.js';
-import { ago, day, money, whatsapp } from '../format.js';
+import { day, money, whatsapp } from '../format.js';
 import { Icon } from '../icons.jsx';
-import { PLATFORM } from '../config.js';
-import { Badge, OnlineBadge, Page, Pager, RowActions, Table, useLoad, useUi } from '../ui.jsx';
+import { Empty, LoadError, Page, Pager, RowActions, Stat, useLoad, useUi } from '../ui.jsx';
+import { useDetails } from './details.jsx';
 import { useActivate } from './activate.jsx';
-import { AppVersion, STATUS, useDeviceActions } from './Devices.jsx';
+import { useDeviceActions } from './Devices.jsx';
 import TvCharge from './TvCharge.jsx';
+import ClientCard from './ClientCard.jsx';
 
 /** Mesmo dia no mês seguinte (31/jan → 28/fev), a partir do vencimento ou de hoje. */
 export function nextMonth(dueDate) {
@@ -28,9 +29,12 @@ export function useClientActions(done) {
         { name: 'phone', label: 'WhatsApp', type: 'tel', value: c.phone || '', maxLength: 30 },
         { name: 'dueDate', label: 'Vencimento', type: 'date', value: c.dueDate?.slice(0, 10) || '' },
         { name: 'price', label: 'Valor mensal (R$)', type: 'number', min: 0, step: '0.01', value: c.priceCents != null ? (c.priceCents / 100).toFixed(2) : '' },
+        { name: 'address', label: 'Endereço ou bairro (opcional)', value: c.address || '', maxLength: 300 },
+        { name: 'notes', label: 'Observações (opcional)', value: c.notes || '', maxLength: 500, placeholder: 'Ex.: paga todo dia 10, TV da sala, indicado pelo João' },
       ],
       onSubmit: (v) => {
-        const body = { name: v.name, phone: v.phone || null, dueDate: v.dueDate || null, priceCents: v.price === '' ? null : Math.round(Number(v.price) * 100) };
+        const body = { name: v.name, phone: v.phone || null, dueDate: v.dueDate || null, priceCents: v.price === '' ? null : Math.round(Number(v.price) * 100),
+          address: v.address || null, notes: v.notes || null };
         return c.clientId ? rp(`/clients/${c.clientId}`, { method: 'PATCH', body }) : rp('/clients', { method: 'POST', body: { ...body, mac: v.mac } });
       },
     })) done();
@@ -50,7 +54,6 @@ export function useClientActions(done) {
 
 /** Clientes e TVs numa lista só: o cadastro do cliente e o aparelho (online, assistindo, ações) na mesma linha. */
 const SUB_FILTER = { 'em-teste': 'trial', 'teste-acabou': 'trial_ended', vencidos: 'overdue' };
-const hourMin = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const trialMessage = (c) => `Oi${c.name && !c.name.startsWith('Teste ') ? ` ${c.name.split(' ')[0]}` : ''}! Seu teste grátis acabou. Gostou? Posso liberar o acesso completo agora mesmo.`;
 
 export default function Clients({ me, reload, sub }) {
@@ -64,7 +67,8 @@ export default function Clients({ me, reload, sub }) {
   const summary = useLoad(() => rp('/clients/summary').catch(() => null), [filter]);
   const trials = summary.data?.trials;
   const done = () => { list.reload(); summary.reload(); reload(); };
-  const { edit } = useClientActions(done);
+  const { edit, renew } = useClientActions(done);
+  const details = useDetails();
   const deviceActions = useDeviceActions(done);
   const activate = useActivate();
   const set = (patch) => setFilter({ ...filter, ...patch, page: 1 });
@@ -155,17 +159,18 @@ export default function Clients({ me, reload, sub }) {
       (c.clientId || tv) && { label: 'Excluir', danger: true, onClick: () => removeBoth(c) },
     ].filter(Boolean);
   };
-  const tvState = (c) => {
-    if (!c.device) return <span className="muted">Não ativada</span>;
-    const [text, tone] = STATUS[c.device.status] || [c.device.status, 'muted'];
-    return <div className="cell-person"><span><OnlineBadge online={c.device.online} /> <Badge tone={tone}>{text}</Badge></span>
-      <small className="muted">{[PLATFORM[c.device.platform] || c.device.platform, c.device.playing && `assistindo: ${c.device.playing}`].filter(Boolean).join(' · ')}</small>
-      {c.device.appVersion && <small className="muted">App <AppVersion device={c.device} latest={list.data?.latestVersions} /></small>}</div>;
-  };
-
   return (
     <Page title="Clientes e TVs" sub="Cadastro do cliente, vencimento e a TV dele no mesmo lugar."
       actions={<button type="button" className="btn primary" onClick={() => activate()}><Icon name="plus" />Ativar TV e cadastrar cliente</button>}>
+      {summary.data && (
+        <div className="stats cl-stats">
+          <Stat label="TVs ativas" value={summary.data.tvs ?? '—'} hint={summary.data.online != null ? `${summary.data.online} ligada(s) agora` : ''} />
+          <Stat label="Clientes" value={summary.data.clients} hint={`${trials?.active || 0} em teste`} />
+          <Stat label="Vencidos" value={summary.data.overdue} tone={summary.data.overdue ? 'danger' : 'neutral'} hint="Cobrar hoje" />
+          <Stat label={`Vencem em ${summary.data.dueSoonDays || 7} dias`} value={summary.data.dueSoon} tone={summary.data.dueSoon ? 'warn' : 'neutral'} hint="Lembrar o cliente" />
+          <Stat label="Receita mensal" value={money(summary.data.monthlyCents)} hint="Soma dos valores dos clientes" />
+        </div>
+      )}
       {trials && (trials.active > 0 || trials.ended > 0 || trials.month > 0) && (
         <div className="trial-strip" role="group" aria-label="Testes grátis">
           <button type="button" className={`trial-chip ${filter.filter === 'trial' ? 'on' : ''}`} onClick={() => set({ filter: 'trial' })}><b>{trials.active}</b> em teste agora</button>
@@ -191,22 +196,26 @@ export default function Clients({ me, reload, sub }) {
         <RowActions label="Renovar +1 mês" icon="history" items={bulkItems} />
         <b className="filters-total">{list.data?.meta?.total != null ? `${list.data.meta.total} no total` : ''}</b>
       </div>
-      <Table load={list} rows={list.data?.data} head={{ Marcar: <input type="checkbox" aria-label="Marcar todos da página" checked={allOnPage} onChange={togglePage} /> }} emptyIcon="users" emptyTitle="Nenhum cliente por aqui" emptyText='Use "Ativar TV e cadastrar cliente" para começar.' columns={[
-        ['Marcar', (c) => c.clientId ? <input type="checkbox" aria-label={`Marcar ${c.name}`} checked={sel.has(c.mac)} onChange={() => toggleSel(c)} /> : null],
-        ['Cliente', (c) => <div className="cell-person">{c.clientId ? <b>{c.name}{c.isTrial && <> <Badge tone="info">Teste</Badge></>}</b> : <span className="muted">Sem cadastro</span>}
-          {c.phone && <small>{whatsapp(c.phone) ? <a href={whatsapp(c.phone)} target="_blank" rel="noopener noreferrer">{c.phone}</a> : c.phone}</small>}</div>],
-        ['MAC', (c) => <span className="mono">{c.mac}</span>],
-        ['Vencimento', (c) => c.isTrial && c.trialEndsAt
-          ? (new Date(c.trialEndsAt) > new Date()
-            ? <>{new Date(c.trialEndsAt).toLocaleDateString('pt-BR') === new Date().toLocaleDateString('pt-BR') ? 'Hoje' : new Date(c.trialEndsAt).toLocaleDateString('pt-BR')}<div><Badge tone="info">Teste até {hourMin(c.trialEndsAt)}</Badge></div></>
-            : <>{day(c.dueDate)}<div><Badge tone="warn">Teste acabou {ago(c.trialEndsAt)}</Badge></div></>)
-          : c.dueDate
-          ? <>{day(c.dueDate)}<div>{c.daysLeft < 0 ? <Badge tone="alert">Vencido</Badge> : c.daysLeft <= 7 ? <Badge tone="warn">{c.daysLeft === 0 ? 'Vence hoje' : `${c.daysLeft} dia(s)`}</Badge> : <Badge tone="ok">Em {c.daysLeft} dias</Badge>}</div></>
-          : <span className="muted">—</span>],
-        ['Valor', (c) => money(c.priceCents)],
-        ['TV', tvState],
-        ['Ações', (c) => <RowActions items={items(c)} />],
-      ]} />
+      <LoadError load={list} />
+      {list.loading && !rows.length
+        ? <div className="cl-list">{[0, 1, 2].map((i) => <div key={i} className="cl-card cl-skel"><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>)}</div>
+        : !rows.length
+          ? !list.error && <Empty icon="users" title="Nenhum cliente por aqui" text='Use "Ativar TV e cadastrar cliente" para começar.' />
+          : (
+            <>
+              {pageSelectable.length > 0 && (
+                <label className="cl-selall"><input type="checkbox" checked={allOnPage} onChange={togglePage} /> Marcar todos desta página{sel.size ? ` · ${sel.size} marcado(s)` : ''}</label>
+              )}
+              <div className="cl-list">
+                {rows.map((c) => (
+                  <ClientCard key={c.mac} c={c} latest={list.data?.latestVersions} selected={sel.has(c.mac)} onSelect={() => toggleSel(c)}
+                    actions={items(c)} onOpen={() => details.record({ mac: c.mac, deviceId: c.device?.id, title: c.name || c.mac, kicker: 'Cliente e TV' })}
+                    onRenew={() => renew(c)} onCharge={appRenew && c.clientId && c.device ? () => chargeOnTv(c) : null}
+                    onConvert={c.isTrial && c.clientId ? () => convert(c) : null} onEdit={() => edit(c)} onActivate={() => activate(c.mac, c)} />
+                ))}
+              </div>
+            </>
+          )}
       <Pager meta={list.data?.meta} onPage={(page) => setFilter({ ...filter, page })} />
     </Page>
   );

@@ -1,0 +1,122 @@
+import { ago, day, money, whatsapp } from '../format.js';
+import { Icon } from '../icons.jsx';
+import { PLATFORM } from '../config.js';
+import { Badge, copyText, RowActions, useUi } from '../ui.jsx';
+import { AppVersion, STATUS } from './Devices.jsx';
+
+const HUES = [262, 200, 160, 24, 330, 45, 190, 290];
+const hueOf = (text) => HUES[[...String(text || '')].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7) % HUES.length];
+const initials = (name) => String(name || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+const PLATFORM_ICON = { roku: 'tv', rokutv: 'tv', tizen: 'tv', webos: 'tv', androidtv: 'tv', fire: 'tv', firetv: 'tv', android: 'smartphone', ios: 'smartphone', windows: 'monitor', linux: 'monitor', linuxtv: 'monitor', macos: 'monitor', web: 'monitor', webtv: 'monitor' };
+const hourMin = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const sameDay = (a, b) => a.toLocaleDateString('pt-BR') === b.toLocaleDateString('pt-BR');
+
+/** Situação do vencimento: texto, tom e quanto do mês ainda resta (barra). */
+function dueInfo(c) {
+  if (c.isTrial && c.trialEndsAt) {
+    const end = new Date(c.trialEndsAt);
+    const left = end - Date.now();
+    return left > 0
+      ? { title: sameDay(end, new Date()) ? `Hoje, ${hourMin(c.trialEndsAt)}` : day(c.trialEndsAt.slice(0, 10)), badge: ['info', `Teste até ${hourMin(c.trialEndsAt)}`], pct: Math.min(100, (left / (6 * 3600_000)) * 100), tone: 'info' }
+      : { title: 'Teste acabou', badge: ['warn', `Acabou ${ago(c.trialEndsAt)}`], pct: 0, tone: 'warn', hint: 'Chame o cliente para fechar' };
+  }
+  if (!c.dueDate) return { title: 'Sem vencimento', badge: null, pct: 0, tone: 'muted', hint: 'Defina em Editar' };
+  const d = c.daysLeft;
+  const badge = d < 0 ? ['alert', `Vencido há ${-d} dia${d === -1 ? '' : 's'}`] : d === 0 ? ['warn', 'Vence hoje'] : d <= 7 ? ['warn', `Faltam ${d} dia${d === 1 ? '' : 's'}`] : ['ok', `Faltam ${d} dias`];
+  return { title: day(c.dueDate), badge, pct: Math.max(0, Math.min(100, (d / 30) * 100)), tone: d < 0 ? 'alert' : d <= 7 ? 'warn' : 'ok' };
+}
+
+function Copyable({ text, label }) {
+  const { toast } = useUi();
+  if (!text) return <span className="muted">—</span>;
+  return (
+    <button type="button" className="cl-copy mono" title={`Copiar ${label}`} onClick={async (e) => { e.stopPropagation(); toast(await copyText(text) ? `${label} copiado.` : 'Não foi possível copiar.'); }}>
+      {text}<Icon name="copy" className="icon--xs" />
+    </button>
+  );
+}
+
+/** Um cliente e a TV dele: quem é, vencimento, plano, aparelho (online, app, visto por último) e a lista (servidor, usuário). */
+export default function ClientCard({ c, latest, selected, onSelect, actions, onOpen, onRenew, onCharge, onConvert, onEdit, onActivate }) {
+  const tv = c.device;
+  const due = dueInfo(c);
+  const wa = whatsapp(c.phone);
+  const [stText, stTone] = tv ? STATUS[tv.status] || [tv.status, 'muted'] : [];
+  const name = c.clientId ? c.name : 'TV sem cadastro';
+  const hue = hueOf(c.name || c.mac);
+  return (
+    <article className={`cl-card tone-${due.tone} ${selected ? 'is-sel' : ''}`} aria-label={name}>
+      <header className="cl-head">
+        {c.clientId ? <input type="checkbox" className="cl-check" aria-label={`Marcar ${name}`} checked={selected} onChange={onSelect} /> : <span className="cl-check" />}
+        <button type="button" className="cl-avatar" style={{ '--h': hue }} onClick={onOpen} aria-label={`Abrir ${name}`}>
+          {c.clientId ? initials(c.name) : <Icon name="tv" />}
+          {tv && <i className={`cl-dot ${tv.online ? 'on' : ''}`} title={tv.online ? 'TV ligada agora' : 'TV desligada'} />}
+        </button>
+        <div className="cl-who">
+          <button type="button" className="cl-name" onClick={onOpen}>{name}</button>
+          <div className="cl-tags">
+            {c.isTrial && <Badge tone="info">Teste grátis</Badge>}
+            {!c.isTrial && c.trialConvertedAt && <Badge tone="ok">Veio do teste</Badge>}
+            {due.badge && <Badge tone={due.badge[0]}>{due.badge[1]}</Badge>}
+            {tv && tv.status !== 'active' && <Badge tone={stTone}>{stText}</Badge>}
+          </div>
+          <div className="cl-contact">
+            {c.phone && (wa ? <a href={wa} target="_blank" rel="noopener noreferrer"><Icon name="phone" className="icon--xs" />{c.phone}</a> : <span><Icon name="phone" className="icon--xs" />{c.phone}</span>)}
+            {c.address && <span><Icon name="info" className="icon--xs" />{c.address}</span>}
+            {c.clientSince && <span className="muted">Cliente desde {new Date(c.clientSince).toLocaleDateString('pt-BR')}</span>}
+          </div>
+        </div>
+        <div className="cl-quick">
+          {onConvert && <button type="button" className="btn small primary" onClick={onConvert}><Icon name="user-plus" className="icon--sm" />Virou cliente</button>}
+          {!c.isTrial && c.clientId && <button type="button" className="btn small" onClick={onRenew} title="Soma 1 mês ao vencimento"><Icon name="history" className="icon--sm" />+1 mês</button>}
+          {onCharge && <button type="button" className="btn small" onClick={onCharge} title="A TV do cliente abre o QR do Pix"><Icon name="qr-code" className="icon--sm" />Cobrar na TV</button>}
+          {wa && <a className="btn small" href={wa} target="_blank" rel="noopener noreferrer"><Icon name="message-circle" className="icon--sm" />WhatsApp</a>}
+          <RowActions items={actions} />
+        </div>
+      </header>
+
+      <div className="cl-grid">
+        <section className="cl-box">
+          <span className="cl-k"><Icon name="calendar" className="icon--xs" />{c.isTrial ? 'Teste' : 'Vencimento'}</span>
+          <b className="cl-v">{due.title}</b>
+          <span className="cl-bar"><i style={{ width: `${due.pct}%` }} /></span>
+          {due.hint && <span className="cl-s">{due.hint}</span>}
+        </section>
+        <section className="cl-box">
+          <span className="cl-k"><Icon name="wallet" className="icon--xs" />Plano</span>
+          <b className="cl-v">{c.priceCents != null ? <>{money(c.priceCents)}<small>/mês</small></> : <span className="muted">Sem valor</span>}</b>
+          {c.clientId ? <button type="button" className="cl-link" onClick={onEdit}>Editar cadastro</button> : <button type="button" className="cl-link" onClick={onEdit}>Cadastrar cliente</button>}
+        </section>
+        <section className="cl-box">
+          <span className="cl-k"><Icon name={PLATFORM_ICON[tv?.platform] || 'tv'} className="icon--xs" />Aparelho</span>
+          {tv ? (
+            <>
+              <b className="cl-v">{PLATFORM[tv.platform] || tv.platform || 'TV'} <span className={`cl-live ${tv.online ? 'on' : ''}`}>{tv.online ? 'Ligada agora' : tv.lastSeenAt ? `Visto ${ago(tv.lastSeenAt)}` : 'Nunca conectou'}</span></b>
+              <Copyable text={c.mac} label="MAC" />
+              {tv.appVersion ? <span className="cl-s">App <AppVersion device={tv} latest={latest} /></span> : <span className="cl-s muted">Versão do app ainda não informada</span>}
+              {tv.playing && <span className="cl-s">Assistindo: <b>{tv.playing}</b></span>}
+            </>
+          ) : (
+            <>
+              <b className="cl-v muted">TV não ativada</b>
+              <Copyable text={c.mac} label="MAC" />
+              <button type="button" className="cl-link" onClick={onActivate}>Ativar TV</button>
+            </>
+          )}
+        </section>
+        <section className="cl-box">
+          <span className="cl-k"><Icon name="server" className="icon--xs" />Lista</span>
+          {tv && (tv.provider || tv.username || tv.playlistName) ? (
+            <>
+              <b className="cl-v">{tv.provider || tv.playlistName || 'Lista própria'}</b>
+              {tv.username && <span className="cl-s">Usuário <Copyable text={tv.username} label="Usuário" /></span>}
+              {tv.code && <span className="cl-s">Código {tv.code}</span>}
+              {tv.activatedAt && <span className="cl-s muted">Ativada em {new Date(tv.activatedAt).toLocaleDateString('pt-BR')}</span>}
+            </>
+          ) : <b className="cl-v muted">{tv ? 'Sem detalhes da lista' : '—'}</b>}
+        </section>
+      </div>
+      {c.notes && <p className="cl-notes"><Icon name="pencil" className="icon--xs" />{c.notes}</p>}
+    </article>
+  );
+}
