@@ -5,7 +5,7 @@ import { Icon } from '../icons.jsx';
 import { PLATFORM } from '../config.js';
 import { Badge, OnlineBadge, Page, Pager, RowActions, Table, useLoad, useUi } from '../ui.jsx';
 import { useActivate } from './activate.jsx';
-import { STATUS, useDeviceActions } from './Devices.jsx';
+import { AppVersion, STATUS, useDeviceActions } from './Devices.jsx';
 import TvCharge from './TvCharge.jsx';
 
 /** Mesmo dia no mês seguinte (31/jan → 28/fev), a partir do vencimento ou de hoje. */
@@ -159,7 +159,8 @@ export default function Clients({ me, reload, sub }) {
     if (!c.device) return <span className="muted">Não ativada</span>;
     const [text, tone] = STATUS[c.device.status] || [c.device.status, 'muted'];
     return <div className="cell-person"><span><OnlineBadge online={c.device.online} /> <Badge tone={tone}>{text}</Badge></span>
-      <small className="muted">{[PLATFORM[c.device.platform] || c.device.platform, c.device.playing && `assistindo: ${c.device.playing}`].filter(Boolean).join(' · ')}</small></div>;
+      <small className="muted">{[PLATFORM[c.device.platform] || c.device.platform, c.device.playing && `assistindo: ${c.device.playing}`].filter(Boolean).join(' · ')}</small>
+      {c.device.appVersion && <small className="muted">App <AppVersion device={c.device} latest={list.data?.latestVersions} /></small>}</div>;
   };
 
   return (

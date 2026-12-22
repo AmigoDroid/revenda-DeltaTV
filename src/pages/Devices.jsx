@@ -7,6 +7,31 @@ import { useActivate } from './activate.jsx';
 
 export const STATUS = { active: ['Ativo', 'ok'], blocked: ['Bloqueado', 'bad'], revoked: ['Removido', 'muted'] };
 
+/** Sistema da Loja de cada tipo de aparelho (para saber a versão mais nova publicada). */
+const STORE_OF = { android: 'android', androidtv: 'androidtv', fire: 'firetv', firetv: 'firetv' };
+/** App de TV ("0.51-tv") usa o app "Android TV" da Loja (ou o de Fire TV); o de celular, o "Android". */
+const storeKey = (d, latest) => (/-tv$/i.test(d.appVersion || '') ? (latest.androidtv ? 'androidtv' : 'firetv') : STORE_OF[d.platform]);
+const parts = (v) => String(v || '').replace(/^v/i, '').split(/[-+\s]/)[0].split('.').map((n) => parseInt(n, 10)).filter(Number.isFinite);
+export function isOlder(v, latest) {
+  const a = parts(v), b = parts(latest);
+  if (!a.length || !b.length) return false;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] ?? 0) - (b[i] ?? 0); if (d) return d < 0; }
+  return false;
+}
+/** Versão do app na TV; "Desatualizado" quando a Loja já tem uma versão mais nova para aquele tipo de aparelho. */
+export function AppVersion({ device, latest = {} }) {
+  if (!device.appVersion) return <span className="muted">—</span>;
+  const newest = latest[storeKey(device, latest)];
+  const old = newest && isOlder(device.appVersion, newest);
+  return (
+    <span className="app-ver">
+      <span className="mono">{device.appVersion}</span>
+      {old ? <span title={`A Loja já tem a versão ${newest}. A TV avisa o cliente ao abrir o app.`}><Badge tone="warn">Desatualizado · {newest}</Badge></span>
+        : newest ? <Badge tone="ok">Atual</Badge> : null}
+    </span>
+  );
+}
+
 /** Ações de um aparelho: usado pela lista e pela tela do aparelho. */
 export function useDeviceActions(done) {
   const { form } = useUi();
@@ -92,6 +117,7 @@ export default function Devices({ reload }) {
         ['Cliente', (a) => a.clientName ? <b>{a.clientName}</b> : <span className="muted">—</span>],
         ['MAC', (a) => <span className="mono">{a.mac || '—'}</span>],
         ['Tipo', (a) => PLATFORM[a.platform] || a.platform || '—'],
+        ['Versão do app', (a) => <AppVersion device={a} latest={list.data?.latestVersions} />],
         ['Conexão', (a) => <OnlineBadge online={a.online} />],
         ['Assistindo', (a) => a.live?.playback?.title || '—'],
         ['Situação', (a) => <Badge tone={STATUS[a.status]?.[1]}>{STATUS[a.status]?.[0] || a.status}</Badge>],

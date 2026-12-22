@@ -484,3 +484,6 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .brand-swatch { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
 .brand-swatch.is-on { box-shadow: 0 0 0 3px var(--text); }
 @media (max-width: 720px) { .brand-grid { grid-template-columns: 1fr; } }
+
+/* versão do app na lista de TVs */
+.app-ver{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}

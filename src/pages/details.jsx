@@ -4,7 +4,7 @@ import { date, day, money, STATE, whatsapp } from '../format.js';
 import { Badge, Callout, LoadError, notifyChanged, OnlineBadge, RowActions, useLoad, useUi } from '../ui.jsx';
 import { useActivate } from './activate.jsx';
 import { useClientActions } from './Clients.jsx';
-import { STATUS, useDeviceActions } from './Devices.jsx';
+import { AppVersion, STATUS, useDeviceActions } from './Devices.jsx';
 import { useResellerActions } from './Resellers.jsx';
 
 const Rows = ({ items }) => <dl className="detail-list">{items.filter(Boolean).map(([k, v]) => [<dt key={`t${k}`}>{k}</dt>, <dd key={k}>{v}</dd>])}</dl>;
@@ -21,6 +21,7 @@ function RecordDetail({ mac, deviceId }) {
     return {
       client: clients.data.find((c) => c.mac === mac) || null,
       device: mine.find((d) => d.id === deviceId) || mine.find((d) => d.status !== 'revoked') || mine[0] || null,
+      latest: devices.latestVersions || {},
     };
   }, [mac, deviceId]);
   const client = useClientActions(notifyChanged);
@@ -53,6 +54,7 @@ function RecordDetail({ mac, deviceId }) {
             <Rows items={[
               ['MAC', <span className="mono">{d.mac}</span>],
               ['Tipo', PLATFORM[d.platform] || d.platform || '—'],
+              ['Versão do app', <AppVersion device={d} latest={load.data.latest} />],
               ['Conexão', <OnlineBadge online={d.online} />],
               ['Assistindo', d.live?.playback?.title || '—'],
               ['Situação', <Badge tone={STATUS[d.status]?.[1]}>{STATUS[d.status]?.[0] || d.status}</Badge>],
