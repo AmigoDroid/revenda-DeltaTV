@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from '../icons.jsx';
 import { rp } from '../api.js';
 import { Callout, Field, LoadError, Tabs, notifyChanged, useLoad, useUi } from '../ui.jsx';
@@ -8,7 +8,7 @@ import QrScan from './QrScan.jsx';
  * Ativar dispositivo (gaveta lateral): o cliente entra com o código do seu DNS + usuário e senha dele.
  * `mac` preenchido (botão da linha do aparelho) trava o campo do MAC. Não gasta crédito.
  */
-function ActivateForm({ close, mac: fixedMac = '', client = null }) {
+function ActivateForm({ close, mac: fixedMac = '', client = null, linkTo = null }) {
   const { toast } = useUi();
   const load = useLoad(async () => {
     const [providers, codes, trial] = await Promise.all([rp('/providers'), rp('/codes'), rp('/trial-generators').catch(() => null)]);
@@ -26,12 +26,18 @@ function ActivateForm({ close, mac: fixedMac = '', client = null }) {
   });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Cliente: novo (nome etc.) ou um que já existe (a TV entra como mais um aparelho dele).
+  const [owner, setOwner] = useState(linkTo ? 'existing' : 'new');
+  const [picked, setPicked] = useState(linkTo);
+  const [same, setSame] = useState(''); // id da ativação de outra TV do cliente cujo acesso será copiado
+  const tvsOf = (c) => (c?.devices?.length ? c.devices : c ? [{ clientId: c.clientId, mac: c.mac, device: c.device }] : []);
+  const accesses = tvsOf(picked).filter((t) => t.device?.status === 'active' && t.device?.username);
   const [scanning, setScanning] = useState(false);
   const bind = (k) => ({ value: f[k], onChange: (e) => setF((s) => ({ ...s, [k]: e.target.value })) });
   const codes = load.data?.codes || [];
   const gens = load.data?.gens || [];
   const [tab, setTab] = useState(null);
-  const mode = tab || (gens.length && !fixedMac ? 'trial' : 'manual');
+  const mode = tab || (gens.length && !fixedMac && !linkTo ? 'trial' : 'manual');
   const [trialDns, setTrialDns] = useState('');
   const [done, setDone] = useState(null);
   const gen = gens.find((g) => g.providerId === trialDns) || gens[0];
@@ -59,15 +65,29 @@ function ActivateForm({ close, mac: fixedMac = '', client = null }) {
   const submit = async (e) => {
     e.preventDefault(); setError(''); setBusy(true);
     try {
-      const body = { mac: f.mac.trim(), configuration: { mode: 'partner', confirm: true, code: f.code || codes[0][0], username: f.username.trim(), password: f.password } };
+      const body = { mac: f.mac.trim() };
+      if (owner === 'existing' && same) body.sameAs = same;
+      else body.configuration = { mode: 'partner', confirm: true, code: f.code || codes[0][0], username: f.username.trim(), password: f.password };
+      if (owner === 'existing') {
+        if (!picked) throw new Error('Escolha o cliente.');
+        body.linkClientId = picked.clientId;
       // Cadastra o cliente no mesmo passo (se o nome foi preenchido).
-      if (f.name.trim()) body.client = { name: f.name.trim(), phone: f.phone.trim() || null, dueDate: f.dueDate || null, priceCents: f.price === '' ? null : Math.round(Number(f.price) * 100) };
+      } else if (f.name.trim()) body.client = { name: f.name.trim(), phone: f.phone.trim() || null, dueDate: f.dueDate || null, priceCents: f.price === '' ? null : Math.round(Number(f.price) * 100) };
       const r = await rp('/mac/configure', { method: 'POST', body });
-      if (r?.clientError) toast(`TV ativada, mas o cliente não foi salvo: ${r.clientError}`, 'bad'); else toast(body.client ? 'TV ativada e cliente cadastrado.' : 'Aparelho ativado.');
+      if (r?.clientError) toast(`TV ativada, mas o cliente não foi salvo: ${r.clientError}`, 'bad');
+      else toast(body.linkClientId ? `TV ativada e vinculada a ${picked.name}.` : body.client ? 'TV ativada e cliente cadastrado.' : 'Aparelho ativado.');
       close(); notifyChanged();
     } catch (ex) { setError(ex.message); setBusy(false); }
   };
 
+  // Cliente existente: só liga o MAC ao cliente (a lista pode ser mandada depois)
+  const linkOnly = async () => {
+    setError(''); setBusy(true);
+    try {
+      await rp(`/clients/${picked.clientId}/devices`, { method: 'POST', body: { mac: f.mac.trim() } });
+      toast(`TV ${f.mac.trim().toUpperCase()} vinculada a ${picked.name}.`); close(); notifyChanged();
+    } catch (ex) { setError(ex.message); setBusy(false); }
+  };
   if (load.error) return <LoadError load={load} />;
   if (done) return (
     <div className="trial-done">
@@ -110,29 +130,94 @@ function ActivateForm({ close, mac: fixedMac = '', client = null }) {
     <form onSubmit={submit} autoComplete="off">
       {tabs}
       {macField}
-      <Field label="Servidor" icon="key-round"><select {...bind('code')}>{codes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
-      <Field label="Nome do cliente" hint="Preencha para já cadastrar o cliente junto com a TV." icon="user"><input autoComplete="off" maxLength={120} {...bind('name')} /></Field>
-      {f.name.trim() && <>
-        <Field label="WhatsApp do cliente" icon="phone"><input type="tel" autoComplete="off" maxLength={30} {...bind('phone')} /></Field>
-        <Field label="Vencimento"><input type="date" {...bind('dueDate')} /></Field>
-        <Field label="Valor mensal (R$)"><input type="number" min="0" step="0.01" {...bind('price')} /></Field>
+      {!fixedMac && <div className="act-owner" role="radiogroup" aria-label="Cliente">
+        <button type="button" role="radio" aria-checked={owner === 'new'} className={owner === 'new' ? 'is-on' : ''} onClick={() => { setOwner('new'); setSame(''); }}><Icon name="user" className="icon--sm" />Cliente novo</button>
+        <button type="button" role="radio" aria-checked={owner === 'existing'} className={owner === 'existing' ? 'is-on' : ''} onClick={() => setOwner('existing')}><Icon name="users" className="icon--sm" />Já é cliente (mais uma TV)</button>
+      </div>}
+      {owner === 'existing' ? <>
+        <ClientPicker value={picked} onPick={(c) => { setPicked(c); setSame(''); }} />
+        {picked && <div className="act-access">
+          <span className="act-access-title">Acesso desta TV</span>
+          {accesses.map((t) => (
+            <label key={t.device.id} className={`act-radio${same === t.device.id ? ' is-on' : ''}`}>
+              <input type="radio" name="same" checked={same === t.device.id} onChange={() => setSame(t.device.id)} />
+              <span>Mesmo usuário da TV <b className="mono">{t.mac}</b><small>{t.device.provider || 'Servidor'} · usuário <span className="mono">{t.device.username}</span></small></span>
+            </label>
+          ))}
+          <label className={`act-radio${!same ? ' is-on' : ''}`}>
+            <input type="radio" name="same" checked={!same} onChange={() => setSame('')} />
+            <span>Outro usuário e senha<small>Um acesso só para esta TV</small></span>
+          </label>
+        </div>}
+      </> : <>
+        <Field label="Nome do cliente" hint="Preencha para já cadastrar o cliente junto com a TV." icon="user"><input autoComplete="off" maxLength={120} {...bind('name')} /></Field>
+        {f.name.trim() && <>
+          <Field label="WhatsApp do cliente" icon="phone"><input type="tel" autoComplete="off" maxLength={30} {...bind('phone')} /></Field>
+          <Field label="Vencimento"><input type="date" {...bind('dueDate')} /></Field>
+          <Field label="Valor mensal (R$)"><input type="number" min="0" step="0.01" {...bind('price')} /></Field>
+        </>}
       </>}
-      <Field label="Usuário do cliente (login do servidor)" icon="user"><input required autoComplete="off" spellCheck={false} {...bind('username')} /></Field>
-      <Field label="Senha do cliente" icon="lock"><input type="password" required autoComplete="new-password" {...bind('password')} /></Field>
+      {!(owner === 'existing' && same) && <>
+        <Field label="Servidor" icon="key-round"><select {...bind('code')}>{codes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+        <Field label="Usuário do cliente (login do servidor)" icon="user"><input required autoComplete="off" spellCheck={false} {...bind('username')} /></Field>
+        <Field label="Senha do cliente" icon="lock"><input type="password" required autoComplete="new-password" {...bind('password')} /></Field>
+      </>}
       {error && <p className="error" role="alert" style={{ marginTop: 12 }}>{error}</p>}
       <div className="drawer-foot" style={{ justifyContent: 'flex-end' }}>
         <button className="btn ghost" type="button" onClick={close}>Cancelar</button>
-        <button className="btn primary" type="submit" disabled={busy || !codes.length}><Icon name="upload" />Ativar</button>
+        {owner === 'existing' && picked && <button className="btn" type="button" disabled={busy || f.mac.trim().length < 12} onClick={linkOnly} title="Liga o MAC ao cliente sem mandar a lista agora">Só vincular</button>}
+        <button className="btn primary" type="submit" disabled={busy || !codes.length || (owner === 'existing' && !picked)}><Icon name="upload" />{busy ? 'Ativando…' : 'Ativar'}</button>
       </div>
     </form>
   );
 }
 
+/** Busca um cliente já cadastrado (nome, telefone ou MAC). */
+function ClientPicker({ value, onPick }) {
+  const [q, setQ] = useState('');
+  const [found, setFound] = useState([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (value || q.trim().length < 2) { setFound([]); return undefined; }
+    let alive = true;
+    setBusy(true);
+    const t = setTimeout(async () => {
+      try {
+        const r = await rp(`/clients?q=${encodeURIComponent(q.trim())}&pageSize=8`);
+        if (alive) setFound(r.data.filter((c) => c.clientId));
+      } catch { if (alive) setFound([]); } finally { if (alive) setBusy(false); }
+    }, 300);
+    return () => { alive = false; clearTimeout(t); };
+  }, [q, value]);
+  const count = (c) => (c.devices?.length || 1);
+  if (value) return (
+    <div className="act-picked">
+      <span className="avatar">{(value.name || '?').trim().slice(0, 1).toUpperCase()}</span>
+      <div><b>{value.name}</b><small>{value.phone || 'Sem telefone'} · {count(value)} {count(value) > 1 ? 'aparelhos' : 'aparelho'}{value.dueDate ? ` · vence ${value.dueDate.split('-').reverse().join('/')}` : ''}</small></div>
+      <button type="button" className="btn small ghost" onClick={() => { onPick(null); setQ(''); }}>Trocar</button>
+    </div>
+  );
+  return (
+    <div className="act-search">
+      <Field label="Cliente" icon="search"><input autoFocus autoComplete="off" placeholder="Nome, WhatsApp ou MAC" value={q} onChange={(e) => setQ(e.target.value)} /></Field>
+      {busy && <p className="muted">Procurando…</p>}
+      {!busy && q.trim().length >= 2 && !found.length && <p className="muted">Nenhum cliente encontrado.</p>}
+      {found.map((c) => (
+        <button key={c.clientId} type="button" className="act-hit" onClick={() => onPick(c)}>
+          <span className="avatar">{(c.name || '?').trim().slice(0, 1).toUpperCase()}</span>
+          <span><b>{c.name}</b><small>{c.phone || 'Sem telefone'} · {count(c)} {count(c) > 1 ? 'aparelhos' : 'aparelho'}</small></span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function useActivate() {
   const { openDrawer } = useUi();
-  return (mac = '', client = null) => openDrawer({
-    kicker: 'Ativar dispositivo', title: mac ? 'Trocar o acesso' : 'Ativar na TV',
+  // linkTo: abre já com "Já é cliente" e o cliente escolhido (botão "+ Aparelho" do cartão)
+  return (mac = '', client = null, linkTo = null) => openDrawer({
+    kicker: linkTo ? `Mais uma TV para ${linkTo.name}` : 'Ativar dispositivo', title: mac ? 'Trocar o acesso' : 'Ativar na TV',
     meta: mac || 'O aplicativo precisa estar instalado e aberto. O MAC aparece na tela da TV.',
-    body: ({ close }) => <ActivateForm close={close} mac={mac} client={client} />,
+    body: ({ close }) => <ActivateForm close={close} mac={mac} client={client} linkTo={linkTo} />,
   });
 }

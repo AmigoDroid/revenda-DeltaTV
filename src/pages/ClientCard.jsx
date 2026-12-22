@@ -37,20 +37,25 @@ function Copyable({ text, label }) {
 }
 
 /** Um cliente e a TV dele: quem é, vencimento, plano, aparelho (online, app, visto por último) e a lista (servidor, usuário). */
-export default function ClientCard({ c, latest, selected, onSelect, actions, tvButtons = [], waText = '', onOpen, onRenew, onCharge, onConvert, onEdit, onRename, onActivate, onMigrate }) {
+export default function ClientCard({ c, latest, selected, onSelect, actions, tvButtons = [], waText = '', onOpen, onRenew, onCharge, onConvert, onEdit, onRename, onActivate, onMigrate, onAddDevice, deviceRow }) {
   const tv = c.device;
   const due = dueInfo(c);
   const wa = whatsapp(c.phone);
   const [stText, stTone] = tv ? STATUS[tv.status] || [tv.status, 'muted'] : [];
   const name = c.clientId ? c.name : 'TV sem cadastro';
   const hue = hueOf(c.name || c.mac);
+  // cliente com várias TVs: cada uma numa linha própria dentro do cartão
+  const many = c.devices?.length > 1 ? c.devices : null;
+  const anyOn = many ? many.some((t) => (t.device || t.tv)?.online) : null;
+  const onCount = many ? many.filter((t) => (t.device || t.tv)?.online).length : 0;
   return (
     <article className={`cl-card tone-${due.tone} ${selected ? 'is-sel' : ''}`} aria-label={name}>
       <header className="cl-head">
         {c.clientId ? <input type="checkbox" className="cl-check" aria-label={`Marcar ${name}`} checked={selected} onChange={onSelect} /> : <span className="cl-check" />}
         <button type="button" className="cl-avatar" style={{ '--h': hue }} onClick={onOpen} aria-label={`Abrir ${name}`}>
           {c.clientId ? initials(c.name) : <Icon name="tv" />}
-          {(tv || c.tv) && <i className={`cl-dot ${(tv || c.tv).online ? 'on' : ''}`} title={(tv || c.tv).online ? 'TV ligada agora' : 'TV desligada'} />}
+          {many ? <i className={`cl-dot ${anyOn ? 'on' : ''}`} title={anyOn ? `${onCount} TV(s) ligada(s) agora` : 'TVs desligadas'} />
+            : (tv || c.tv) && <i className={`cl-dot ${(tv || c.tv).online ? 'on' : ''}`} title={(tv || c.tv).online ? 'TV ligada agora' : 'TV desligada'} />}
         </button>
         <div className="cl-who">
           <div className="cl-namerow">
@@ -61,7 +66,8 @@ export default function ClientCard({ c, latest, selected, onSelect, actions, tvB
             {c.isTrial && <Badge tone="info">Teste grátis</Badge>}
             {!c.isTrial && c.trialConvertedAt && <Badge tone="ok">Veio do teste</Badge>}
             {due.badge && <Badge tone={due.badge[0]}>{due.badge[1]}</Badge>}
-            {tv && tv.status !== 'active' && <Badge tone={stTone}>{stText}</Badge>}
+            {many && <Badge tone="info">{many.length} TVs{onCount ? ` · ${onCount} ligada${onCount > 1 ? 's' : ''}` : ''}</Badge>}
+            {!many && tv && tv.status !== 'active' && <Badge tone={stTone}>{stText}</Badge>}
           </div>
           <div className="cl-contact">
             {c.phone && (wa ? <a href={wa} target="_blank" rel="noopener noreferrer"><Icon name="phone" className="icon--xs" />{c.phone}</a> : <span><Icon name="phone" className="icon--xs" />{c.phone}</span>)}
@@ -73,11 +79,12 @@ export default function ClientCard({ c, latest, selected, onSelect, actions, tvB
           {onConvert && <button type="button" className="btn small primary" onClick={onConvert}><Icon name="user-plus" className="icon--sm" />Virou cliente</button>}
           {!c.isTrial && c.clientId && <button type="button" className="btn small" onClick={onRenew} title="Soma 1 mês ao vencimento"><Icon name="history" className="icon--sm" />+1 mês</button>}
           {onCharge && <button type="button" className="btn small" onClick={onCharge} title="A TV do cliente abre o QR do Pix"><Icon name="qr-code" className="icon--sm" />Cobrar na TV</button>}
+          {onAddDevice && <button type="button" className="btn small" onClick={onAddDevice} title="Ativar mais uma TV para este cliente (mesmo vencimento)"><Icon name="plus" className="icon--sm" />TV</button>}
           {wa && <a className="btn small" href={waText ? `${wa}?text=${encodeURIComponent(waText)}` : wa} target="_blank" rel="noopener noreferrer" title={waText ? 'Abre o WhatsApp com a mensagem de fim de teste' : 'Abrir conversa no WhatsApp'}><Icon name="message-circle" className="icon--sm" />WhatsApp</a>}
           <RowActions items={actions} />
         </div>
       </header>
-      {tvButtons.length > 0 && (
+      {!many && tvButtons.length > 0 && (
         <section className="cl-tvbar" aria-label="Controle da TV">
           <div className="cl-sep"><span><Icon name="tv" className="icon--xs" />Controle da TV</span></div>
           <div className="cl-actions">
@@ -100,6 +107,7 @@ export default function ClientCard({ c, latest, selected, onSelect, actions, tvB
           <b className="cl-v">{c.priceCents != null ? <>{money(c.priceCents)}<small>/mês</small></> : <span className="muted">Sem valor</span>}</b>
           {c.clientId ? <button type="button" className="cl-link" onClick={onEdit}>Editar cadastro</button> : <button type="button" className="cl-link" onClick={onEdit}>Cadastrar cliente</button>}
         </section>
+        {!many && <>
         <section className="cl-box">
           <span className="cl-k"><Icon name={PLATFORM_ICON[tv?.platform] || 'tv'} className="icon--xs" />Aparelho</span>
           {tv ? (
@@ -133,8 +141,48 @@ export default function ClientCard({ c, latest, selected, onSelect, actions, tvB
             </>
           ) : <b className="cl-v muted">{tv ? 'Sem detalhes da lista' : '—'}</b>}
         </section>
+        </>}
       </div>
+      {many && (
+        <section className="cl-tvs" aria-label={`TVs de ${name}`}>
+          <div className="cl-sep"><span><Icon name="tv" className="icon--xs" />{many.length} TVs deste cliente · mesmo vencimento e valor</span></div>
+          {many.map((t) => <TvRow key={t.mac} t={t} latest={latest} row={deviceRow ? deviceRow(t) : { buttons: [], items: [] }} />)}
+        </section>
+      )}
       {c.notes && <p className="cl-notes"><Icon name="pencil" className="icon--xs" />{c.notes}</p>}
     </article>
+  );
+}
+
+/** Uma TV de um cliente com várias: estado, app, lista e os controles dela. */
+function TvRow({ t, latest, row }) {
+  const d = t.device;
+  const live = d || t.tv;
+  const [stText, stTone] = d ? STATUS[d.status] || [d.status, 'muted'] : [];
+  return (
+    <div className="cl-tv">
+      <div className="cl-tv-main">
+        <span className="cl-tv-ico"><Icon name={PLATFORM_ICON[(d || t.tv)?.platform] || 'tv'} />{live && <i className={`cl-dot ${live.online ? 'on' : ''}`} />}</span>
+        <div className="cl-tv-who">
+          <b>{PLATFORM[(d || t.tv)?.platform] || (d || t.tv)?.platform || 'TV'} <span className={`cl-live ${live?.online ? 'on' : ''}`}>{live?.online ? 'Ligada agora' : live?.lastSeenAt ? `Visto ${ago(live.lastSeenAt)}` : d ? 'Nunca conectou' : 'Sem lista'}</span>
+            {d && d.status !== 'active' && <Badge tone={stTone}>{stText}</Badge>}</b>
+          <span className="cl-tv-meta">
+            <Copyable text={t.mac} label="MAC" />
+            {(d || t.tv)?.appVersion && <span>App <AppVersion device={d || t.tv} latest={latest} /></span>}
+            {d?.provider && <span><Icon name="server" className="icon--xs" />{d.provider}</span>}
+            {d?.username && <span>Usuário <Copyable text={d.username} label="Usuário" /></span>}
+            {d?.playing && <span>Assistindo: <b>{d.playing}</b></span>}
+          </span>
+        </div>
+        <RowActions items={row.items} />
+      </div>
+      {row.buttons.length > 0 && (
+        <div className="cl-actions cl-tv-actions">
+          {row.buttons.map((a) => (
+            <button key={a.label} type="button" className={`cl-act${a.danger ? ' is-danger' : ''}`} onClick={a.onClick} title={a.title || a.label}><Icon name={a.icon} className="icon--sm" /><span>{a.label}</span></button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

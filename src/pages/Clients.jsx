@@ -8,6 +8,7 @@ import { useActivate } from './activate.jsx';
 import { useDeviceActions } from './Devices.jsx';
 import TvCharge from './TvCharge.jsx';
 import ClientCard from './ClientCard.jsx';
+import { useMerge } from './MergeClients.jsx';
 
 /** Mesmo dia no mês seguinte (31/jan → 28/fev), a partir do vencimento ou de hoje. */
 export function nextMonth(dueDate) {
@@ -87,6 +88,7 @@ export default function Clients({ me, reload, sub }) {
   const details = useDetails();
   const deviceActions = useDeviceActions(done);
   const activate = useActivate();
+  const merge = useMerge();
   const set = (patch) => setFilter({ ...filter, ...patch, page: 1 });
 
   const [sel, setSel] = useState(() => new Map());
@@ -118,20 +120,25 @@ export default function Clients({ me, reload, sub }) {
     { label: `Renovar marcados (${sel.size})`, onClick: () => renewMany([...sel.values()]) },
     { label: 'Renovar todos desta página', onClick: () => renewMany(pageSelectable) },
     { label: 'Renovar todos os vencidos da página', onClick: () => renewMany(pageSelectable.filter((c) => c.daysLeft != null && c.daysLeft < 0)) },
+    [...sel.values()].filter((c) => c.clientId).length >= 2 && { label: `Juntar marcados em 1 cliente (${[...sel.values()].filter((c) => c.clientId).length})`, onClick: () => merge.selected([...sel.values()].filter((c) => c.clientId)) },
     sel.size > 0 && { label: 'Limpar seleção', onClick: () => setSel(new Map()) },
   ];
 
   // Excluir: apaga a TV (lista + vínculo) e o cadastro do cliente de uma vez.
   const removeBoth = async (c) => {
-    const tv = c.device;
+    // cliente com várias TVs: apaga o cadastro e a lista/aparelho de cada uma
+    const tvs = (c.devices?.length ? c.devices : [{ mac: c.mac, device: c.device }]).filter((t) => t.device);
     const reason = 'Excluído pelo painel da revenda';
+    const many = c.devices?.length > 1;
     if (await form({
       title: 'Apagar?', submit: 'Sim, apagar', cancel: 'Não', danger: true,
-      text: `Vai apagar ${c.name || 'o cadastro'} (${c.mac}): o cliente${tv ? ', a lista da TV e o aparelho' : ''}. Não dá para desfazer.`,
+      text: many
+        ? `Vai apagar ${c.name} e as ${c.devices.length} TVs dele: o cliente${tvs.length ? ', as listas e os aparelhos' : ''}. Não dá para desfazer. Para tirar só uma TV, use o menu da TV.`
+        : `Vai apagar ${c.name || 'o cadastro'} (${c.mac}): o cliente${tvs.length ? ', a lista da TV e o aparelho' : ''}. Não dá para desfazer.`,
       onSubmit: async () => {
-        if (tv) {
-          if (tv.status !== 'revoked') { try { await rp(`/devices/${tv.id}/remove-list`, { method: 'POST', body: { reason } }); } catch { /* lista já removida */ } }
-          await rp(`/devices/${tv.id}`, { method: 'DELETE', body: { confirmMac: c.mac, reason } });
+        for (const t of tvs) {
+          if (t.device.status !== 'revoked') { try { await rp(`/devices/${t.device.id}/remove-list`, { method: 'POST', body: { reason } }); } catch { /* lista já removida */ } }
+          await rp(`/devices/${t.device.id}`, { method: 'DELETE', body: { confirmMac: t.mac, reason } });
         }
         if (c.clientId) await rp(`/clients/${c.clientId}`, { method: 'DELETE' });
       },
@@ -213,9 +220,31 @@ export default function Clients({ me, reload, sub }) {
       dev['Apagar lista da TV'] && { label: 'Apagar lista', icon: 'trash-2', danger: true, title: 'Apaga a lista desta revenda da TV (a TV é avisada na hora)', onClick: dev['Apagar lista da TV'].onClick },
     ].filter(Boolean);
   };
+  // Cliente com várias TVs: cada aparelho tem os seus botões (catálogo, mensagem, cache…) e um menu próprio.
+  const unlink = async (c, t) => {
+    if (await form({ title: 'Tirar esta TV do cliente?', text: `A TV ${t.mac} continua ativada, mas deixa de fazer parte de ${c.name} e volta como "TV sem cadastro".`, submit: 'Tirar do cliente', danger: true })) {
+      try { await rp(`/clients/${t.clientId}/unlink`, { method: 'POST' }); toast('TV tirada do cliente.'); done(); } catch (e) { toast(e.message, 'bad'); }
+    }
+  };
+  const deviceRow = (c, t) => {
+    const one = { ...c, mac: t.mac, device: t.device, tv: t.tv };
+    const tvRow = t.device ? { id: t.device.id, mac: t.mac, status: t.device.status, clientName: c.name, platform: t.device.platform } : null;
+    return {
+      buttons: tvButtons(one),
+      items: [
+        { label: t.device ? 'Trocar acesso' : 'Ativar TV', onClick: () => activate(t.mac, one) },
+        t.device?.status === 'active' && t.device.provider && { label: 'Migrar de DNS', onClick: () => migrateDns(one) },
+        ...(tvRow ? deviceActions(tvRow).filter((i) => i && ['Bloquear', 'Desbloquear'].includes(i.label)) : []),
+        { label: 'Tirar do cliente', danger: true, onClick: () => unlink(c, t) },
+      ].filter(Boolean),
+    };
+  };
   return (
-    <Page title="Clientes e TVs" sub="Cadastro do cliente, vencimento e a TV dele no mesmo lugar."
-      actions={<button type="button" className="btn primary" onClick={() => activate()}><Icon name="plus" />Ativar TV e cadastrar cliente</button>}>
+    <Page title="Clientes e TVs" sub="Cadastro do cliente, vencimento e as TVs dele no mesmo lugar."
+      actions={<div className="btn-row">
+        <button type="button" className="btn" onClick={merge.suggestions} title="Cliente com várias TVs em cadastros separados"><Icon name="users" />Juntar cadastros</button>
+        <button type="button" className="btn primary" onClick={() => activate()}><Icon name="plus" />Ativar TV e cadastrar cliente</button>
+      </div>}>
       {summary.data && (
         <div className="stats cl-stats">
           <Stat label="TVs ativas" value={summary.data.tvs ?? '—'} hint={summary.data.online != null ? `${summary.data.online} ligada(s) agora` : ''} />
@@ -266,7 +295,8 @@ export default function Clients({ me, reload, sub }) {
                     actions={items(c)} tvButtons={tvButtons(c)} onOpen={() => details.record({ mac: c.mac, deviceId: c.device?.id, title: c.name || c.mac, kicker: 'Cliente e TV' })}
                     onRenew={() => renew(c)} onCharge={appRenew && c.clientId && c.device ? () => chargeOnTv(c) : null}
                     onConvert={c.isTrial && c.clientId ? () => convert(c) : null} waText={c.isTrial ? trialMessage(c) : ''} onEdit={() => edit(c)} onRename={(c.clientId || c.device?.id) ? () => rename(c) : null} onActivate={() => activate(c.mac, c)}
-                    onMigrate={c.device?.status === 'active' ? () => migrateDns(c) : null} />
+                    onMigrate={c.device?.status === 'active' ? () => migrateDns(c) : null}
+                    onAddDevice={c.clientId ? () => activate('', null, c) : null} deviceRow={(t) => deviceRow(c, t)} />
                 ))}
               </div>
             </>
