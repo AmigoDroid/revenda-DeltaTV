@@ -74,6 +74,14 @@ export default function ClientCard({ c, latest, selected, onSelect, actions, tvB
           <RowActions items={actions} />
         </div>
       </header>
+      {tvButtons.length > 0 && (
+        <div className="cl-actions cl-tvbar" aria-label="Controle da TV">
+          <span className="cl-actions-k"><Icon name="tv" className="icon--xs" />Controle da TV</span>
+          {tvButtons.map((a) => (
+            <button key={a.label} type="button" className="cl-act" onClick={a.onClick} title={a.title || a.label}><Icon name={a.icon} className="icon--sm" /><span>{a.label}</span></button>
+          ))}
+        </div>
+      )}
 
       <div className="cl-grid">
         <section className="cl-box">
@@ -122,14 +130,6 @@ export default function ClientCard({ c, latest, selected, onSelect, actions, tvB
         </section>
       </div>
       {c.notes && <p className="cl-notes"><Icon name="pencil" className="icon--xs" />{c.notes}</p>}
-      {tvButtons.length > 0 && (
-        <footer className="cl-actions" aria-label="Controle da TV">
-          <span className="cl-actions-k"><Icon name="tv" className="icon--xs" />Controle da TV</span>
-          {tvButtons.map((a) => (
-            <button key={a.label} type="button" className="cl-act" onClick={a.onClick} title={a.title || a.label}><Icon name={a.icon} className="icon--sm" /><span>{a.label}</span></button>
-          ))}
-        </footer>
-      )}
     </article>
   );
 }
