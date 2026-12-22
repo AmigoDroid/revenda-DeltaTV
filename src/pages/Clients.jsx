@@ -150,29 +150,7 @@ export default function Clients({ me, reload, sub }) {
     }
   };
 
-  // Lista da TV: trocar usuário/senha no painel IPTV e migrar para outro DNS (a TV aplica na hora).
-  const changeAccess = async (c) => {
-    let info;
-    try { info = await rp(`/devices/${c.device.id}/access`); } catch (e) { toast(e.message, 'bad'); return; }
-    let force = '', result = null;
-    if (await form({
-      title: 'Usuário e senha da TV', submit: 'Salvar e aplicar na TV',
-      text: `${c.name || c.mac} · servidor ${info.providers.find((p) => p.current)?.name || ''}. O app da TV troca o acesso sozinho, sem precisar mexer nela.`,
-      fields: [
-        { name: 'username', label: 'Usuário do painel IPTV', value: info.username, required: true, maxLength: 128, autoComplete: 'off' },
-        { name: 'password', label: 'Senha', type: 'text', value: '', maxLength: 128, placeholder: 'Deixe em branco para manter a senha atual', autoComplete: 'off' },
-      ],
-      onSubmit: async (v) => {
-        // "salvar mesmo assim" só vale para o MESMO usuário/senha que o servidor recusou
-        const key = `${v.username}\n${v.password}`;
-        try { result = await rp(`/devices/${c.device.id}/credentials`, { method: 'POST', body: { username: v.username, password: v.password || '', ...(force === key ? { force: true } : {}) } }); }
-        catch (e) {
-          if (e.code === 'CREDENTIALS_REJECTED' && force !== key) { force = key; throw new Error(`${e.message} Se tem certeza (ex.: a linha acabou de ser criada), clique em Salvar de novo para gravar mesmo assim.`); }
-          throw e;
-        }
-      },
-    })) { toast(result?.message || 'Acesso atualizado.'); done(); }
-  };
+  // Lista da TV: migrar para outro DNS (a TV aplica na hora). Usuário e senha: "Trocar acesso".
   const migrateDns = async (c) => {
     let info;
     try { info = await rp(`/devices/${c.device.id}/access`); } catch (e) { toast(e.message, 'bad'); return; }
@@ -198,27 +176,28 @@ export default function Clients({ me, reload, sub }) {
     })) { toast(result?.message || 'TV migrada.'); done(); }
   };
 
-  // Botões do cartão (com ícone). Atualizar catálogo, limpar cache e mensagem saíram daqui (ficam na ficha da TV).
   const items = (c) => {
     const tv = c.device ? { id: c.device.id, mac: c.mac, status: c.device.status, clientName: c.name, platform: c.device.platform } : null;
-    const wa = whatsapp(c.phone);
-    const dev = tv ? Object.fromEntries(deviceActions(tv).filter(Boolean).map((i) => [i.label, i])) : {};
-    const active = tv && c.device.status === 'active';
+    // o menu Ações fica mais limpo: atualizar catálogo, limpar cache e mensagem viraram botões com ícone no cartão
+    const hide = new Set(['Desvincular', 'Excluir aparelho', 'Atualizar catálogo da TV', 'Limpar cache da TV', 'Enviar mensagem à TV']);
+    // Virou cliente, WhatsApp, +1 mês e Cobrar na TV já são botões no cartão: não repetem no menu
     return [
-      c.isTrial && c.clientId && { label: 'Virou cliente', icon: 'user-plus', primary: true, onClick: () => convert(c) },
-      !c.isTrial && c.clientId && { label: '+1 mês', icon: 'history', title: 'Soma 1 mês ao vencimento', onClick: () => renew(c) },
-      appRenew && c.clientId && tv && { label: 'Cobrar na TV', icon: 'qr-code', title: 'A TV do cliente abre o QR do Pix', onClick: () => chargeOnTv(c) },
-      wa && { label: 'WhatsApp', icon: 'message-circle', href: c.isTrial ? `${wa}?text=${encodeURIComponent(trialMessage(c))}` : wa },
-      { label: c.clientId ? 'Editar' : 'Cadastrar', icon: 'pencil', title: c.clientId ? 'Editar o cadastro do cliente' : 'Cadastrar o cliente desta TV', onClick: () => edit(c) },
-      active && c.device.username && { label: 'Usuário e senha', icon: 'key-round', title: 'Trocar o usuário e a senha da lista na TV', onClick: () => changeAccess(c) },
-      active && c.device.provider && { label: 'Migrar DNS', icon: 'server', title: 'Mover esta TV para outro DNS', onClick: () => migrateDns(c) },
-      !tv && { label: 'Ativar TV', icon: 'tv', primary: true, onClick: () => activate(c.mac, c) },
-      tv && { label: c.device.status === 'revoked' ? 'Ativar' : 'Trocar acesso', icon: 'refresh-cw', title: 'Ativar a TV com outro código, usuário ou senha', onClick: () => activate(c.mac, c) },
-      dev.Bloquear && { label: 'Bloquear', icon: 'lock', onClick: dev.Bloquear.onClick },
-      dev.Desbloquear && { label: 'Desbloquear', icon: 'lock-open', onClick: dev.Desbloquear.onClick },
-      dev['Resetar app da TV'] && { label: 'Resetar app', icon: 'zap', danger: true, title: 'Apaga os dados do app na TV (não apaga a lista do servidor)', onClick: dev['Resetar app da TV'].onClick },
-      dev['Apagar lista da TV'] && { label: 'Apagar lista', icon: 'x', danger: true, onClick: dev['Apagar lista da TV'].onClick },
-      (c.clientId || tv) && { label: 'Excluir', icon: 'trash-2', danger: true, title: 'Apaga o cliente, a lista e a TV', onClick: () => removeBoth(c) },
+      tv && c.device.status === 'active' && { label: 'Migrar de DNS', onClick: () => migrateDns(c) },
+      c.clientId ? { label: 'Editar cliente', onClick: () => edit(c) } : { label: 'Cadastrar cliente', onClick: () => edit(c) },
+      !tv && { label: 'Ativar TV', onClick: () => activate(c.mac, c) },
+      ...(tv ? deviceActions(tv).filter((i) => i && !hide.has(i.label)).map((i) => (i.label === 'Trocar acesso' || i.label === 'Ativar' ? { ...i, onClick: () => activate(c.mac, c) } : i)) : []),
+      (c.clientId || tv) && { label: 'Excluir', danger: true, onClick: () => removeBoth(c) },
+    ].filter(Boolean);
+  };
+  // Controle da TV em botões (com ícone) no cartão: as mesmas ações de antes, fora do menu.
+  const tvButtons = (c) => {
+    if (!c.device || c.device.status === 'revoked') return [];
+    const tv = { id: c.device.id, mac: c.mac, status: c.device.status, clientName: c.name, platform: c.device.platform };
+    const dev = Object.fromEntries(deviceActions(tv).filter(Boolean).map((i) => [i.label, i]));
+    return [
+      dev['Atualizar catálogo da TV'] && { label: 'Atualizar catálogo', icon: 'refresh-cw', title: 'A TV baixa de novo canais, filmes e séries', onClick: dev['Atualizar catálogo da TV'].onClick },
+      dev['Enviar mensagem à TV'] && { label: 'Enviar mensagem', icon: 'megaphone', title: 'Aparece um aviso na tela da TV', onClick: dev['Enviar mensagem à TV'].onClick },
+      dev['Limpar cache da TV'] && { label: 'Limpar cache', icon: 'layers', title: 'A TV apaga imagens e dados guardados e carrega de novo', onClick: dev['Limpar cache da TV'].onClick },
     ].filter(Boolean);
   };
   return (
@@ -271,8 +250,10 @@ export default function Clients({ me, reload, sub }) {
               <div className="cl-list">
                 {rows.map((c) => (
                   <ClientCard key={c.mac} c={c} latest={list.data?.latestVersions} selected={sel.has(c.mac)} onSelect={() => toggleSel(c)}
-                    actions={items(c)} onOpen={() => details.record({ mac: c.mac, deviceId: c.device?.id, title: c.name || c.mac, kicker: 'Cliente e TV' })}
-                    onEdit={() => edit(c)} onActivate={() => activate(c.mac, c)} />
+                    actions={items(c)} tvButtons={tvButtons(c)} onOpen={() => details.record({ mac: c.mac, deviceId: c.device?.id, title: c.name || c.mac, kicker: 'Cliente e TV' })}
+                    onRenew={() => renew(c)} onCharge={appRenew && c.clientId && c.device ? () => chargeOnTv(c) : null}
+                    onConvert={c.isTrial && c.clientId ? () => convert(c) : null} waText={c.isTrial ? trialMessage(c) : ''} onEdit={() => edit(c)} onActivate={() => activate(c.mac, c)}
+                    onMigrate={c.device?.status === 'active' ? () => migrateDns(c) : null} />
                 ))}
               </div>
             </>

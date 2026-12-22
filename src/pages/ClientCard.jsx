@@ -1,7 +1,7 @@
 import { ago, day, money, whatsapp } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { PLATFORM } from '../config.js';
-import { Badge, copyText, useUi } from '../ui.jsx';
+import { Badge, copyText, RowActions, useUi } from '../ui.jsx';
 import { AppVersion, STATUS } from './Devices.jsx';
 
 const HUES = [262, 200, 160, 24, 330, 45, 190, 290];
@@ -37,7 +37,7 @@ function Copyable({ text, label }) {
 }
 
 /** Um cliente e a TV dele: quem é, vencimento, plano, aparelho (online, app, visto por último) e a lista (servidor, usuário). */
-export default function ClientCard({ c, latest, selected, onSelect, actions, onOpen, onEdit, onActivate }) {
+export default function ClientCard({ c, latest, selected, onSelect, actions, tvButtons = [], waText = '', onOpen, onRenew, onCharge, onConvert, onEdit, onActivate, onMigrate }) {
   const tv = c.device;
   const due = dueInfo(c);
   const wa = whatsapp(c.phone);
@@ -65,6 +65,13 @@ export default function ClientCard({ c, latest, selected, onSelect, actions, onO
             {c.address && <span><Icon name="info" className="icon--xs" />{c.address}</span>}
             {c.clientSince && <span className="muted">Cliente desde {new Date(c.clientSince).toLocaleDateString('pt-BR')}</span>}
           </div>
+        </div>
+        <div className="cl-quick">
+          {onConvert && <button type="button" className="btn small primary" onClick={onConvert}><Icon name="user-plus" className="icon--sm" />Virou cliente</button>}
+          {!c.isTrial && c.clientId && <button type="button" className="btn small" onClick={onRenew} title="Soma 1 mês ao vencimento"><Icon name="history" className="icon--sm" />+1 mês</button>}
+          {onCharge && <button type="button" className="btn small" onClick={onCharge} title="A TV do cliente abre o QR do Pix"><Icon name="qr-code" className="icon--sm" />Cobrar na TV</button>}
+          {wa && <a className="btn small" href={waText ? `${wa}?text=${encodeURIComponent(waText)}` : wa} target="_blank" rel="noopener noreferrer" title={waText ? 'Abre o WhatsApp com a mensagem de fim de teste' : 'Abrir conversa no WhatsApp'}><Icon name="message-circle" className="icon--sm" />WhatsApp</a>}
+          <RowActions items={actions} />
         </div>
       </header>
 
@@ -105,20 +112,24 @@ export default function ClientCard({ c, latest, selected, onSelect, actions, onO
               {tv.username && <span className="cl-s">Usuário <Copyable text={tv.username} label="Usuário" /></span>}
               {tv.code && <span className="cl-s">Código {tv.code}</span>}
               {tv.activatedAt && <span className="cl-s muted">Ativada em {new Date(tv.activatedAt).toLocaleDateString('pt-BR')}</span>}
+              {onMigrate && tv.username && (
+                <span className="cl-links">
+                  {onMigrate && tv.provider && <button type="button" className="cl-link" onClick={onMigrate}>Migrar DNS</button>}
+                </span>
+              )}
             </>
           ) : <b className="cl-v muted">{tv ? 'Sem detalhes da lista' : '—'}</b>}
         </section>
       </div>
       {c.notes && <p className="cl-notes"><Icon name="pencil" className="icon--xs" />{c.notes}</p>}
-      <footer className="cl-actions">
-        {actions.map((a) => {
-          const cls = `cl-act${a.primary ? ' is-primary' : ''}${a.danger ? ' is-danger' : ''}`;
-          const inner = <><Icon name={a.icon} className="icon--sm" /><span>{a.label}</span></>;
-          return a.href
-            ? <a key={a.label} className={`${cls} is-wa`} href={a.href} target="_blank" rel="noopener noreferrer" title={a.title || a.label}>{inner}</a>
-            : <button key={a.label} type="button" className={cls} onClick={a.onClick} title={a.title || a.label}>{inner}</button>;
-        })}
-      </footer>
+      {tvButtons.length > 0 && (
+        <footer className="cl-actions" aria-label="Controle da TV">
+          <span className="cl-actions-k"><Icon name="tv" className="icon--xs" />Controle da TV</span>
+          {tvButtons.map((a) => (
+            <button key={a.label} type="button" className="cl-act" onClick={a.onClick} title={a.title || a.label}><Icon name={a.icon} className="icon--sm" /><span>{a.label}</span></button>
+          ))}
+        </footer>
+      )}
     </article>
   );
 }
