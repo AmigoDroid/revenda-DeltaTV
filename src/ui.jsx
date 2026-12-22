@@ -62,7 +62,7 @@ export function UiProvider({ children }) {
   );
 }
 
-function Dialog({ title, text, fields = [], submit = 'Salvar', danger, onSubmit, close }) {
+function Dialog({ title, text, fields = [], submit = 'Salvar', cancel = 'Cancelar', danger, onSubmit, close }) {
   const ref = useRef(null);
   const [values, setValues] = useState(() => Object.fromEntries(fields.map((f) => [f.name, f.value ?? ''])));
   const [error, setError] = useState('');
@@ -95,7 +95,7 @@ function Dialog({ title, text, fields = [], submit = 'Salvar', danger, onSubmit,
           {error && <p className="error" role="alert" style={{ marginTop: 12 }}>{error}</p>}
         </div>
         <div className="modal-foot">
-          <button type="button" className="btn ghost" onClick={() => close(null)} disabled={busy}>Cancelar</button>
+          <button type="button" className="btn ghost" onClick={() => close(null)} disabled={busy}>{cancel}</button>
           <button className={`btn ${danger ? 'danger' : 'primary'}`} disabled={busy}>{busy ? 'Aguarde…' : submit}</button>
         </div>
       </form>

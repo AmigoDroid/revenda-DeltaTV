@@ -41,7 +41,7 @@ export function useClientActions(done) {
   };
   const remove = async (c) => {
     if (await form({
-      title: 'Excluir cliente', submit: 'Excluir', danger: true, text: `${c.name} · ${c.mac}. Apaga só o cadastro; a TV continua ativada.`,
+      title: 'Apagar cliente?', submit: 'Sim, apagar', cancel: 'Não', danger: true, text: `Vai apagar o cadastro de ${c.name} (${c.mac}). A TV continua ativada.`,
       onSubmit: () => rp(`/clients/${c.clientId}`, { method: 'DELETE' }),
     })) done();
   };
@@ -104,17 +104,14 @@ export default function Clients({ me, reload, sub }) {
   // Excluir: apaga a TV (lista + vínculo) e o cadastro do cliente de uma vez.
   const removeBoth = async (c) => {
     const tv = c.device;
-    const fields = tv ? [
-      { name: 'confirmMac', label: `Digite o MAC para confirmar: ${c.mac}`, required: true },
-      { name: 'reason', label: 'Motivo', required: true, minLength: 3, maxLength: 500 },
-    ] : [];
+    const reason = 'Excluído pelo painel da revenda';
     if (await form({
-      title: 'Excluir', submit: 'Excluir', danger: true, fields,
-      text: `${c.name || 'Sem cadastro'} · ${c.mac}. Apaga o cliente${tv ? ', a lista da TV e o aparelho' : ''}. Não dá para desfazer.`,
-      onSubmit: async (v) => {
+      title: 'Apagar?', submit: 'Sim, apagar', cancel: 'Não', danger: true,
+      text: `Vai apagar ${c.name || 'o cadastro'} (${c.mac}): o cliente${tv ? ', a lista da TV e o aparelho' : ''}. Não dá para desfazer.`,
+      onSubmit: async () => {
         if (tv) {
-          if (tv.status !== 'revoked') { try { await rp(`/devices/${tv.id}/remove-list`, { method: 'POST', body: { reason: v.reason.trim() } }); } catch { /* lista já removida */ } }
-          await rp(`/devices/${tv.id}`, { method: 'DELETE', body: { confirmMac: v.confirmMac.trim(), reason: v.reason.trim() } });
+          if (tv.status !== 'revoked') { try { await rp(`/devices/${tv.id}/remove-list`, { method: 'POST', body: { reason } }); } catch { /* lista já removida */ } }
+          await rp(`/devices/${tv.id}`, { method: 'DELETE', body: { confirmMac: c.mac, reason } });
         }
         if (c.clientId) await rp(`/clients/${c.clientId}`, { method: 'DELETE' });
       },

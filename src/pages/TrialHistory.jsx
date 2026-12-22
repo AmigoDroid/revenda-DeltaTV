@@ -25,8 +25,8 @@ export default function TrialHistory({ initialQuery = '' }) {
   const remove = async (ids, label) => {
     if (!ids.length) return;
     if (await form({
-      title: ids.length > 1 ? `Apagar ${ids.length} testes` : 'Apagar teste', submit: 'Apagar', danger: true,
-      text: `${label} Some do histórico e a TV/o WhatsApp volta a poder ganhar teste. Não apaga nada no painel IPTV. Não dá para desfazer.`,
+      title: ids.length > 1 ? `Apagar ${ids.length} testes?` : 'Apagar teste?', submit: 'Sim, apagar', cancel: 'Não', danger: true,
+      text: `Vai apagar: ${label} Some do histórico e a TV/o WhatsApp volta a poder ganhar teste. Não apaga nada no painel IPTV. Não dá para desfazer.`,
       onSubmit: async () => {
         const r = await rp('/trials/delete', { method: 'POST', body: { ids } });
         toast(r.deleted === 1 ? 'Teste apagado.' : `${r.deleted} testes apagados.`);

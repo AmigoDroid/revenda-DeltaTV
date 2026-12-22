@@ -56,10 +56,9 @@ export function useResellerActions(me, done) {
   // Revenda EM TESTE (link de convite): apaga a conta e os clientes/TVs dela, para o painel e o servidor ficarem limpos.
   const remove = async (c) => {
     const what = [c.clients && `${c.clients} cliente(s)`, c.devices && `${c.devices} aparelho(s)`].filter(Boolean).join(' e ');
-    if (await form({ title: `Apagar ${c.name}`, submit: 'Apagar revenda', danger: true,
-      text: `A conta em teste sai da sua rede e não consegue mais entrar.${what ? ` ${what} dela também serão apagados.` : ''} Não dá para desfazer.`,
-      fields: [{ name: 'confirmation', label: `Para confirmar, digite o nome: ${c.name}`, required: true, maxLength: 160, autoComplete: 'off' }],
-      onSubmit: (v) => rp(`/resellers/${c.id}/delete`, { method: 'POST', body: { confirmation: v.confirmation.trim() } }) })) done();
+    if (await form({ title: 'Apagar revenda?', submit: 'Sim, apagar', cancel: 'Não', danger: true,
+      text: `Vai apagar a revenda em teste ${c.name}. Ela sai da sua rede e não consegue mais entrar.${what ? ` ${what} dela também serão apagados.` : ''} Não dá para desfazer.`,
+      onSubmit: () => rp(`/resellers/${c.id}/delete`, { method: 'POST', body: { confirmation: c.name } }) })) done();
   };
   const hello = (c) => { const w = whatsapp(c.phone); return w && `${w}?text=${encodeURIComponent(`Olá, ${c.name}! Aqui é ${me.name}, da rede DeltaTV.`)}`; };
   return (c) => [
@@ -113,10 +112,9 @@ function Network({ me, reload }) {
   // Apaga de uma vez as revendas em teste que já venceram (sem revendas abaixo delas).
   const cleanTrials = async () => {
     let out = null;
-    if (await form({ title: 'Limpar testes vencidos', submit: 'Apagar testes vencidos', danger: true,
-      text: 'Apaga todas as revendas em teste da sua rede que já venceram, junto com os clientes e aparelhos delas. Revendas pagas ou ainda no teste não são tocadas. Não dá para desfazer.',
-      fields: [{ name: 'confirm', label: 'Para confirmar, digite APAGAR', required: true, pattern: 'APAGAR', maxLength: 10, autoComplete: 'off' }],
-      onSubmit: async (v) => { out = await rp('/resellers/delete-expired-trials', { method: 'POST', body: { confirm: v.confirm.trim() } }); } })) {
+    if (await form({ title: 'Apagar testes vencidos?', submit: 'Sim, apagar', cancel: 'Não', danger: true,
+      text: 'Vai apagar todas as revendas em teste da sua rede que já venceram, junto com os clientes e aparelhos delas. Revendas pagas ou ainda no teste não são tocadas. Não dá para desfazer.',
+      onSubmit: async () => { out = await rp('/resellers/delete-expired-trials', { method: 'POST', body: { confirm: 'APAGAR' } }); } })) {
       toast(out?.deleted ? `${out.deleted} revenda(s) em teste apagada(s).${out.more ? ' Ainda há mais: clique de novo.' : ''}` : 'Nenhuma revenda em teste vencida.');
       done();
     }

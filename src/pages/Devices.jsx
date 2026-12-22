@@ -20,12 +20,9 @@ export function useDeviceActions(done) {
   };
   const remove = async (device) => {
     if (await form({
-      title: 'Excluir aparelho', submit: 'Excluir', danger: true, text: 'Remove o aparelho e os vínculos dele com a sua revenda. Não dá para desfazer.',
-      fields: [
-        { name: 'confirmMac', label: `Digite o MAC: ${device.mac}`, required: true },
-        { name: 'reason', label: 'Motivo', required: true, minLength: 3, maxLength: 500 },
-      ],
-      onSubmit: (v) => rp(`/devices/${device.id}`, { method: 'DELETE', body: { confirmMac: v.confirmMac.trim(), reason: v.reason.trim() } }),
+      title: 'Apagar aparelho?', submit: 'Sim, apagar', cancel: 'Não', danger: true,
+      text: `Vai apagar o aparelho ${device.mac} e os vínculos dele com a sua revenda. Não dá para desfazer.`,
+      onSubmit: () => rp(`/devices/${device.id}`, { method: 'DELETE', body: { confirmMac: device.mac, reason: 'Excluído pelo painel da revenda' } }),
     })) done();
   };
   // Controle remoto da TV: tudo pelo WebSocket do aparelho (se a TV estiver offline, o comando espera na fila).
@@ -43,9 +40,8 @@ export function useDeviceActions(done) {
   };
   const removeList = async (device) => {
     if (await form({
-      title: 'Apagar lista da TV', submit: 'Apagar lista', danger: true, text: `Remove a lista desta revenda da TV ${device.mac}. A TV é avisada na hora.`,
-      fields: [{ name: 'reason', label: 'Motivo', required: true, minLength: 3, maxLength: 500 }],
-      onSubmit: (v) => rp(`/devices/${device.id}/remove-list`, { method: 'POST', body: { reason: v.reason.trim() } }),
+      title: 'Apagar lista da TV?', submit: 'Sim, apagar', cancel: 'Não', danger: true, text: `Vai apagar a lista desta revenda da TV ${device.mac}. A TV é avisada na hora.`,
+      onSubmit: () => rp(`/devices/${device.id}/remove-list`, { method: 'POST', body: { reason: 'Excluído pelo painel da revenda' } }),
     })) done();
   };
   const resetApp = async (device) => {

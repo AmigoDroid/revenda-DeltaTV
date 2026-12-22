@@ -37,13 +37,12 @@ export default function Codes() {
     if (!info) return;
     const others = info.alternatives || [];
     if (await form({
-      title: 'Excluir DNS', submit: 'Excluir', danger: true,
-      text: `${info.liveActivations} TV(s) e ${info.codes} código(s) usam "${p.name}". ${info.warning || ''}`,
+      title: 'Apagar DNS?', submit: 'Sim, apagar', cancel: 'Não', danger: true,
+      text: `Vai apagar o DNS "${p.name}". ${info.liveActivations} TV(s) e ${info.codes} código(s) usam ele. ${info.warning || ''}`,
       fields: [
-        { name: 'confirmation', label: `Digite o nome: ${p.name}`, required: true },
         ...(others.length ? [{ name: 'replacement', label: 'Mover TVs e código para', value: others[0].id, options: [...others.map((o) => [o.id, o.name]), ['', 'Não mover (as TVs podem perder acesso)']] }] : []),
       ],
-      onSubmit: (v) => rp(`/providers/${p.id}`, { method: 'DELETE', body: { confirmation: v.confirmation.trim(), replacementProviderId: v.replacement || null, force: !v.replacement } }),
+      onSubmit: (v) => rp(`/providers/${p.id}`, { method: 'DELETE', body: { confirmation: p.name, replacementProviderId: v.replacement || null, force: !v.replacement } }),
     })) list.reload();
   };
 
@@ -75,10 +74,9 @@ export default function Codes() {
     const info = await run(() => rp(`/codes/${c.id}/deletion-preview`));
     if (!info) return;
     if (await form({
-      title: 'Excluir código', submit: 'Excluir', danger: true,
-      text: info.liveActivations ? `${info.liveActivations} TV(s) usam este código. Novas ativações com ele serão impedidas.` : 'Nenhuma TV ativa usa este código.',
-      fields: [{ name: 'confirmation', label: `Digite o código: ${c.code}`, required: true }],
-      onSubmit: (v) => rp(`/codes/${c.id}`, { method: 'DELETE', body: { confirmation: v.confirmation.trim(), ...(info.liveActivations ? { force: true } : {}) } }),
+      title: 'Apagar código?', submit: 'Sim, apagar', cancel: 'Não', danger: true,
+      text: `Vai apagar o código ${c.code}. ${info.liveActivations ? `${info.liveActivations} TV(s) usam este código; novas ativações com ele serão impedidas.` : 'Nenhuma TV ativa usa este código.'}`,
+      onSubmit: () => rp(`/codes/${c.id}`, { method: 'DELETE', body: { confirmation: c.code, ...(info.liveActivations ? { force: true } : {}) } }),
     })) list.reload();
   };
 
