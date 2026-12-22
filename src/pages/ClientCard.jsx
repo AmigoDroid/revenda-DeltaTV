@@ -50,7 +50,7 @@ export default function ClientCard({ c, latest, selected, onSelect, actions, tvB
         {c.clientId ? <input type="checkbox" className="cl-check" aria-label={`Marcar ${name}`} checked={selected} onChange={onSelect} /> : <span className="cl-check" />}
         <button type="button" className="cl-avatar" style={{ '--h': hue }} onClick={onOpen} aria-label={`Abrir ${name}`}>
           {c.clientId ? initials(c.name) : <Icon name="tv" />}
-          {tv && <i className={`cl-dot ${tv.online ? 'on' : ''}`} title={tv.online ? 'TV ligada agora' : 'TV desligada'} />}
+          {(tv || c.tv) && <i className={`cl-dot ${(tv || c.tv).online ? 'on' : ''}`} title={(tv || c.tv).online ? 'TV ligada agora' : 'TV desligada'} />}
         </button>
         <div className="cl-who">
           <button type="button" className="cl-name" onClick={onOpen}>{name}</button>
@@ -108,7 +108,7 @@ export default function ClientCard({ c, latest, selected, onSelect, actions, tvB
             </>
           ) : (
             <>
-              <b className="cl-v muted">TV não ativada</b>
+              <b className="cl-v muted">TV sem lista {c.tv && <span className={`cl-live ${c.tv.online ? 'on' : ''}`}>{c.tv.online ? 'Ligada agora: pode mandar a lista' : c.tv.lastSeenAt ? `Visto ${ago(c.tv.lastSeenAt)}` : ''}</span>}</b>
               <Copyable text={c.mac} label="MAC" />
               <button type="button" className="cl-link" onClick={onActivate}>Ativar TV</button>
             </>
