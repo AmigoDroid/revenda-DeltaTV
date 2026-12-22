@@ -43,7 +43,7 @@ function StoreDownload({ device }) {
 }
 
 function Download({ device, items }) {
-  if (device.store) return <StoreDownload device={device} />;
+  if (device.store && (device.app || !device.fallback)) return <StoreDownload device={device} />;
   if (device.msx) return (
     <>
       <div className="dv-code"><div><small>Endereço para digitar no Start Parameter</small><strong className="dv-host">{MSX_HOST}</strong></div>
@@ -60,7 +60,7 @@ function Download({ device, items }) {
       </>
     );
   }
-  const app = androidApp(items);
+  const app = androidApp(items, device.id === 'tvbox' ? 'tv' : 'mobile');
   const url = safeLink(app?.downloadUrl);
   return (
     <>
@@ -85,7 +85,7 @@ export default function Apps({ sub }) {
     return () => clearTimeout(timer);
   }, [sub]);
   const others = items.filter((x) => !isTvBrand(x));
-  const app = device.store ? device.app : device.id === 'roku' ? rokuApp(items) : androidApp(items);
+  const app = device.app || (device.id === 'roku' ? rokuApp(items) : device.msx ? null : androidApp(items, device.id === 'tvbox' ? 'tv' : 'mobile'));
   return (
     <Page title="Aplicativos" sub="Todos os aparelhos em que o DeltaTV funciona. Toque em um para ver como instalar.">
       <LoadError load={load} />
@@ -95,7 +95,7 @@ export default function Apps({ sub }) {
       </header>
       <DeviceGrid selected={device.id} onPick={(id) => window.location.replace(`#/aplicativos/${id}`)} />
       <section className="card dv-guide" ref={guide} aria-labelledby="guide-t">
-        <div className="card-head"><h2 className="card-title" id="guide-t">Como instalar: {device.title}</h2><span className={`dv-tag ${device.store && !device.app ? 'is-soon' : ''}`}>{device.status}</span></div>
+        <div className="card-head"><h2 className="card-title" id="guide-t">Como instalar: {device.title}</h2><span className={`dv-tag ${device.store && !device.app && !device.fallback ? 'is-soon' : ''}`}>{device.status}</span></div>
         <div className="dv-body">
           <ol className="dv-steps">{device.steps.map((s, i) => <li key={s}><b>{i + 1}</b><span>{step(s)}</span></li>)}</ol>
           <Download device={device} items={items} />

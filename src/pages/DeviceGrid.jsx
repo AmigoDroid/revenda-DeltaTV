@@ -22,7 +22,7 @@ export default function DeviceGrid({ selected, onPick, counts }) {
             <DeviceIcon device={d} />
             <b>{d.title}</b>
             <small>{d.subtitle}</small>
-            <span className={`dv-tag ${d.store && !d.app ? 'is-soon' : ''}`}>{d.status}</span>
+            <span className={`dv-tag ${d.store && !d.app && !d.fallback ? 'is-soon' : ''}`}>{d.status}</span>
             {active > 0 && <span className="dv-count">{active} {active === 1 ? 'ativo' : 'ativos'}</span>}
           </button>
         );

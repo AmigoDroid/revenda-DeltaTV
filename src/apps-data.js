@@ -15,12 +15,13 @@ const MSX_STEPS = [
 
 /** `counts` são os valores de `platform` que o backend devolve nos aparelhos. */
 export const DEVICES = [
-  { id: 'android', title: 'Android', subtitle: 'Celulares e tablets', counts: ['android'], status: 'Disponível', steps: [
+  // Android e TV Box são apps DIFERENTES (versão celular e versão TV): cada card usa o app do seu sistema na Loja.
+  { id: 'android', title: 'Android', subtitle: 'Celulares e tablets', counts: ['android'], store: 'android', fallback: true, status: 'Disponível', steps: [
     'Abra esta página no celular ou tablet Android e toque em Baixar APK (quando disponível).',
     'Após o download, abra o arquivo APK e siga as instruções do Android para instalar de uma fonte confiável.',
     'Abra o DeltaTV e informe os dados de configuração fornecidos pelo responsável pelo seu acesso.',
   ] },
-  { id: 'tvbox', title: 'TV Box', subtitle: 'Android TV, TV Box e Fire TV', counts: ['androidtv', 'fire'], status: 'Disponível', steps: [
+  { id: 'tvbox', title: 'TV Box', subtitle: 'Android TV, TV Box e Fire TV', counts: ['androidtv', 'fire'], store: 'androidtv', storeAlt: 'firetv', fallback: true, status: 'Disponível', steps: [
     'Na TV Box ou Android TV, abra o aplicativo Downloader. Instale-o pela loja do aparelho, se necessário.',
     'Digite o código do Downloader exibido abaixo e confirme. Como alternativa, digite o endereço de download mostrado.',
     'Baixe e instale o APK, abra o DeltaTV e configure o acesso com os dados fornecidos pela revenda.',
@@ -48,7 +49,9 @@ export function storeApp(apps, platform) {
 
 /** Aparelho ligado a um app da loja: passo a passo do sistema e situação ("Versão 2.1.7" ou "Em breve"). */
 function withStore(device, apps) {
-  const app = storeApp(apps, device.store);
+  const app = storeApp(apps, device.store) || (device.storeAlt ? storeApp(apps, device.storeAlt) : null);
+  // Android/TV Box sem app na Loja: continua com o passo a passo e o APK da lista de downloads.
+  if (!app && device.fallback) return { ...device, app: null };
   const name = device.title;
   return {
     ...device,
@@ -85,9 +88,15 @@ export const isTvBrand = (item) => /\bsamsung\b|\btizen\b|\blg\b|\bwebos\b/.test
 const isAndroid = (item) => !isRoku(item) && !isTvBrand(item)
   && (Boolean(item.hosted) || /\.apk(?:[?#]|$)/i.test(item.downloadUrl || '') || /\bandroid\b|\btv[\s-]?box\b/.test(text(item)) || Boolean(item.downloaderCode));
 
-export function androidApp(items) {
+/** APK de TV (Android TV / TV Box / Fire TV) pelo nome ou endereço: "tv box", "android tv", "-tv", "fire tv", "leanback". */
+const isTvApk = (item) => /tv[\s_-]?box|android[\s_-]?tv|fire[\s_-]?tv|leanback|[-_ ]tv(?:[-_. ]|\.apk|$)|\(tv\)/i.test(`${item?.name || ''} ${item?.downloadUrl || ''}`);
+
+/** APK da lista de downloads para o card: kind 'tv' = versão TV; 'mobile' = versão celular. Sem a versão certa, usa a outra. */
+export function androidApp(items, kind = 'mobile') {
   const apps = items.filter((x) => x.kind !== 'link' && isAndroid(x));
-  return apps.find((x) => /delta\s*tv/i.test(x.name || '')) || apps[0] || null;
+  const want = apps.filter((x) => (kind === 'tv') === isTvApk(x));
+  const pick = (list) => list.find((x) => /delta\s*tv/i.test(x.name || '')) || list[0] || null;
+  return pick(want) || pick(apps);
 }
 
 /** Só a loja oficial da Roku é apresentada como o app da Roku. */
@@ -97,7 +106,7 @@ export const rokuApp = (items) => items.find((x) => isRoku(x) && safeLink(x.down
 /** Texto pronto para mandar ao cliente. */
 export function instructions(device, app) {
   const lines = [`DeltaTV — como instalar (${device.title})`];
-  if (device.store) {
+  if (device.store && device.app) {
     lines.push(...device.steps.map((s, i) => `${i + 1}. ${s}`));
     if (safeLink(device.app?.downloadUrl)) lines.push(`Link de download: ${safeLink(device.app.downloadUrl)}`);
   } else if (device.msx) lines.push(...device.steps.map((s, i) => `${i + 1}. ${s}`));
