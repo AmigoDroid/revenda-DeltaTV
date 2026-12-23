@@ -1,3 +1,4 @@
+import PanelDns from './PanelDns.jsx';
 import { useState } from 'react';
 import { rp } from '../api.js';
 import { day } from '../format.js';
@@ -28,12 +29,13 @@ export async function removePanel(form, panel) {
   return ok;
 }
 
-export default function PanelForm({ panel, types, dns, panels, startDns = [], close, onSaved }) {
+export default function PanelForm({ panel, types, dns, panels, startDns = [], close, onSaved, onAddDns }) {
   const { toast, form } = useUi();
   const [saved, setSaved] = useState(panel || null);
   const [name, setName] = useState(panel?.name || '');
   const [picked, setPicked] = useState(() => new Set(panel ? panel.dns.map((d) => d.id) : startDns));
   const [login, setLogin] = useState(null);
+  const [found, setFound] = useState(false); // painel recém-adicionado: mostra os DNS que ele informa
   const [f, setF] = useState({ type: panel?.type || '', url: '', apiKey: '', secret: '', headers: '', userId: panel?.userId || '',
     method: panel?.method || '', message: panel?.message || '', body: panel?.body || '', bouquets: panel?.bouquets || '', packages: panel?.packages || {} });
   const [line, setLine] = useState({ username: '', months: 1 });
@@ -47,6 +49,8 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
   const kept = saved?.type === f.type ? saved.saved || {} : {};
   const set = (k) => (e) => { setF((s) => ({ ...s, [k]: e.target.value })); setPreview(null); setResult(null); };
   const base = `/panels/${saved?.id}`;
+  // `dns` é a lista de quando a tela abriu: soma os que entraram depois.
+  const shownDns = [...dns, ...(saved?.dns || []).filter((d) => !dns.some((x) => x.id === d.id))];
   const ownerOf = (id) => panels.find((p) => p.id !== saved?.id && p.dns.some((d) => d.id === id));
   const keep = (k) => (kept[k] ? 'Já salvo. Deixe em branco para manter.' : undefined);
 
@@ -58,7 +62,7 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
       for (const k of ['userId', 'method', 'message', 'body', 'bouquets']) if (has(k)) body[k] = f[k];
       if (has('packages')) body.packages = Object.fromEntries(PERIODS.map(([m]) => [m, String(f.packages[m] || '').trim()]));
       const next = await rp(saved ? base : '/panels', { method: saved ? 'PATCH' : 'POST', body: { name: name.trim() || def.label.slice(0, 60), config: body, providerIds: [...picked] } });
-      setSaved(next); setName(next.name); setLogin(null);
+      setSaved(next); setName(next.name); setLogin(null); if (!saved) setFound(!!next.caps?.domains);
       setF((s) => ({ ...s, url: '', apiKey: '', secret: '', headers: '' }));
       toast(saved ? 'Painel salvo.' : 'Painel adicionado.'); onSaved?.(); window.dispatchEvent(new Event('panel-config'));
       if (next.check) setLogin(next.check); else if (next.caps?.check) await tryLogin(next.id);
@@ -115,8 +119,8 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
         {has('headers') && <Field label="Cabeçalhos em JSON (opcional)" hint={keep('headers') || 'Ex.: {"Authorization": "Bearer SEU_TOKEN"}'}><textarea rows={2} value={f.headers} onChange={set('headers')} spellCheck={false} /></Field>}
         {def && <fieldset className="pn-pick">
           <legend>Quais DNS são deste painel?</legend>
-          {!dns.length && <p className="muted tg-note">Você ainda não tem DNS. Salve o painel e toque em <b>Adicionar DNS</b> dentro dele.</p>}
-          {dns.map((d) => {
+          {!shownDns.length && <p className="muted tg-note">Você ainda não tem DNS. Salve o painel e toque em <b>Adicionar DNS</b> dentro dele.</p>}
+          {shownDns.map((d) => {
             const other = ownerOf(d.id);
             return <label key={d.id}><input type="checkbox" checked={picked.has(d.id)} onChange={() => setPicked((s) => { const n = new Set(s); if (n.has(d.id)) n.delete(d.id); else n.add(d.id); return n; })} />
               <span><b>{d.name}</b><small>{other ? `Hoje está em ${other.name}` : d.baseUrl}</small></span></label>;
@@ -130,6 +134,13 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
           {saved && <button className="btn ghost danger" type="button" onClick={remove} disabled={!!busy}>Remover painel</button>}
         </div>
       </form>
+
+      {found && login?.ok && <PanelDns panel={saved} onAdd={(preset) => onAddDns(saved, preset)} onChanged={async () => {
+        // Os DNS que entraram agora também ficam marcados na lista acima, para o próximo Salvar não tirá-los.
+        const fresh = (await rp('/panels')).panels.find((p) => p.id === saved.id);
+        if (fresh) { setSaved(fresh); setPicked((s) => new Set([...s, ...fresh.dns.map((d) => d.id)])); }
+        onSaved?.();
+      }} />}
 
       {saved && saved.dns.length > 0 && (
         <section className="tg-renew" aria-label="Testar a renovação">

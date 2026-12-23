@@ -5,6 +5,7 @@ import { Icon } from '../icons.jsx';
 import { Badge, Callout, CopyButton, LoadError, Page, RowActions, useLoad, useUi } from '../ui.jsx';
 import { hueOf, initials } from './ClientCard.jsx';
 import TrialGenerator from './TrialGenerator.jsx';
+import PanelDns from './PanelDns.jsx';
 import PanelForm, { removePanel } from './PanelForm.jsx';
 import TrialHistory from './TrialHistory.jsx';
 
@@ -26,13 +27,13 @@ export default function Panels({ sub }) {
   const panels = list.data?.panels || [];
   const changed = () => { list.reload(); window.dispatchEvent(new Event('panel-config')); };
 
-  const editServer = async (p, panel = null) => {
+  const editServer = async (p, panel = null, preset = null) => {
     let made;
     if (await form({
       title: p ? 'Editar DNS' : panel ? `Novo DNS em ${panel.name}` : 'Novo DNS',
       fields: [
-        { name: 'name', label: 'Nome', value: p?.name || '', required: true, minLength: 2, maxLength: 120 },
-        { name: 'baseUrl', label: 'Endereço (DNS)', value: p?.baseUrl || '', required: true, maxLength: 500, placeholder: 'http://servidor.com:8080' },
+        { name: 'name', label: 'Nome', value: p?.name || preset?.name || '', required: true, minLength: 2, maxLength: 120 },
+        { name: 'baseUrl', label: 'Endereço (DNS)', value: p?.baseUrl || preset?.baseUrl || '', required: true, maxLength: 500, placeholder: 'http://servidor.com:8080' },
         ...(!p && !panel && panels.length ? [{ name: 'panelId', label: 'Painel', value: panels[0].id, options: [...panels.map((x) => [x.id, x.name]), ['', 'Sem painel']] }] : []),
         ...(p ? [{ name: 'status', label: 'Situação', value: p.status, options: [['active', 'Ativo'], ['disabled', 'Desativado']] }] : []),
       ],
@@ -43,7 +44,9 @@ export default function Panels({ sub }) {
         const panelId = panel?.id || v.panelId;
         if (!p && panelId) await rp(`/providers/${made.id}/panel`, { method: 'PUT', body: { panelId } });
       },
-    })) changed(); else if (made) changed();
+    })) { changed(); return true; }
+    if (made) changed();
+    return !!made;
   };
   const moveServer = async (r, current) => {
     const others = panels.filter((x) => x.id !== current?.id);
@@ -56,8 +59,9 @@ export default function Panels({ sub }) {
   };
   const panelForm = (panel = null, startDns = []) => openDrawer({
     kicker: panel ? 'Editar painel' : 'Novo painel', title: panel?.name || 'Adicionar painel', meta: panel ? panel.label : 'Escolha o tipo e preencha o acesso uma vez só.',
-    body: ({ close }) => <PanelForm panel={panel} types={list.data.types} dns={list.data.providers} panels={panels} startDns={startDns} close={close} onSaved={list.reload} />,
+    body: ({ close }) => <PanelForm panel={panel} types={list.data.types} dns={list.data.providers} panels={panels} startDns={startDns} close={close} onSaved={list.reload} onAddDns={(x, preset) => editServer(null, x, preset)} />,
   });
+  const findDns = (panel) => openDrawer({ kicker: 'DNS do painel', title: panel.name, meta: panel.label, body: () => <PanelDns panel={panel} onAdd={(preset) => editServer(null, panel, preset)} onChanged={changed} /> });
   const dropPanel = async (panel) => { if (await removePanel(form, panel)) { toast('Painel removido.'); list.reload(); } };
   // Atalho vindo de outras telas: #/codigos/novo-painel
   useEffect(() => { if (sub === 'novo-painel' && list.data) { window.history.replaceState(null, '', '#/codigos'); panelForm(); } }, [sub, !!list.data]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -172,7 +176,10 @@ export default function Panels({ sub }) {
             </header>
             <div className="pn-body">
               {p.rows.map((r) => dnsRow(r, p))}
-              <button type="button" className="pn-add" onClick={() => editServer(null, p)}><Icon name="plus" className="icon--sm" />Adicionar DNS neste painel</button>
+              <div className="pn-adds">
+                <button type="button" className="pn-add" onClick={() => editServer(null, p)}><Icon name="plus" className="icon--sm" />Adicionar DNS neste painel</button>
+                {p.caps?.domains && <button type="button" className="pn-add" onClick={() => findDns(p)}><Icon name="search" className="icon--sm" />Buscar DNS no painel</button>}
+              </div>
             </div>
           </section>
         ))}

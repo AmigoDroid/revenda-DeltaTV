@@ -408,6 +408,12 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .pn-dns-act { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .pn-add { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; border: 1.5px dashed var(--line-2); border-radius: var(--r-md, 12px); background: transparent; color: var(--accent-text); font: inherit; font-weight: 600; font-size: 13.5px; cursor: pointer; }
 .pn-add:hover, .pn-add:focus-visible { background: var(--accent-soft); border-color: var(--accent-line); }
+.pn-adds { display: flex; flex-wrap: wrap; gap: 8px; } .pn-adds .pn-add { flex: 1 1 220px; }
+.pn-found { display: grid; gap: 8px; }
+.pn-found p { margin: 0; }
+.pn-found-ok { display: flex; gap: 7px; align-items: center; color: var(--ok); font-weight: 600; font-size: 13.5px; }
+.pn-found-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md, 12px); }
+.pn-found-row > span:first-child { display: grid; flex: 1 1 170px; min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; } .pn-found-row small { color: var(--text-2); font-size: 12px; }
 .pn-loose { border-style: dashed; }
 .pn-empty { display: grid; justify-items: center; gap: 10px; padding: 34px 20px; text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg, 16px); }
 .pn-empty > span { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 18px; background: var(--accent-soft); color: var(--accent-text); }
