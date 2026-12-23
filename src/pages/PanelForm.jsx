@@ -71,7 +71,7 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
   };
   // Confere o acesso na hora, sem mudar nada no painel.
   const tryLogin = async (id) => {
-    try { const r = await rp(`/panels/${id}/check`, { method: 'POST', body: {} }); setLogin(r); rememberStats(id, r); } catch (ex) { forgetStats(id); setLogin({ ok: false, reason: ex.message }); }
+    try { const r = await rp(`/panels/${id}/check`, { method: 'POST', body: { fresh: true } }); setLogin(r); rememberStats(id, r); } catch (ex) { forgetStats(id); setLogin({ ok: false, reason: ex.message }); }
   };
   const remove = async () => { if (await removePanel(form, saved)) { toast('Painel removido.'); onSaved?.(); close(); } };
   const body = () => ({ username: line.username.trim(), months: Number(line.months) });
