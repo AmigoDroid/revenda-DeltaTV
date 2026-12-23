@@ -178,8 +178,22 @@ function ActivateForm({ close, mac: fixedMac = '', client = null, linkTo = null 
 }
 
 const PERIODS = [[1, '1 mês'], [2, '2 meses'], [3, '3 meses'], [6, '6 meses'], [12, '12 meses']];
+/** O mesmo cadastro, aberto da tela "Clientes Painel": aqui a TV é opcional. */
+export function NewPanelClient({ provider, close, onCreated }) {
+  const { toast } = useUi();
+  const [f, setF] = useState({ mac: '', name: '', phone: '', price: '' });
+  const [scanning, setScanning] = useState(false);
+  const bind = (k) => ({ value: f[k], onChange: (e) => setF((s) => ({ ...s, [k]: e.target.value })) });
+  const macField = <>
+    <Field label="MAC da TV (opcional)" icon="tv" hint="Em branco, cria só no painel. A TV pode ser ativada depois."><input placeholder="AA:BB:CC:DD:EE:FF" spellCheck={false} {...bind('mac')} /></Field>
+    <button type="button" className="btn qr-btn" onClick={() => setScanning(true)}><Icon name="tv" className="icon--sm" />Ler QR Code da TV</button>
+    {scanning && <QrScan onClose={() => setScanning(false)} onMac={(mac) => { setF((s) => ({ ...s, mac })); setScanning(false); toast(`MAC lido: ${mac}`); }} />}
+  </>;
+  return <PanelClient makers={[{ providerId: provider.id, name: provider.name }]} f={f} bind={bind} macField={macField} close={close} macOptional onCreated={onCreated} />;
+}
+
 /** Cliente novo (não é teste): cria no painel IPTV, ativa a TV e cadastra a ficha. */
-function PanelClient({ makers, f, bind, tabs, macField, close }) {
+function PanelClient({ makers, f, bind, tabs = null, macField, close, macOptional = false, onCreated }) {
   const { toast } = useUi();
   const [dns, setDns] = useState(makers[0].providerId);
   const [pkg, setPkg] = useState('');
@@ -193,15 +207,15 @@ function PanelClient({ makers, f, bind, tabs, macField, close }) {
   const submit = async (e) => {
     e.preventDefault(); setError(''); setBusy(true);
     try {
-      setMade(await rp('/mac/panel-client', { method: 'POST', body: { mac: f.mac.trim(), providerId: dns, name: f.name.trim(), phone: f.phone.trim() || null, packageName: pkg,
+      setMade(await rp('/mac/panel-client', { method: 'POST', body: { mac: f.mac.trim() || null, providerId: dns, name: f.name.trim(), phone: f.phone.trim() || null, packageName: pkg,
         connections: Number(screens), months: Number(months), priceCents: f.price === '' ? null : Math.round(Number(f.price) * 100) } }));
-      notifyChanged();
+      notifyChanged(); onCreated?.();
     } catch (ex) { setError(ex.message); } finally { setBusy(false); }
   };
   if (made) return (
     <div className="trial-done">
       <Icon name={made.ok ? 'circle-check' : 'info'} className="icon--xl" />
-      <h3>{made.ok ? 'Cliente criado e TV ativada!' : 'Cliente criado, mas a TV não ativou'}</h3>
+      <h3>{made.ok ? (made.mac ? 'Cliente criado e TV ativada!' : 'Cliente criado no painel!') : 'Cliente criado, mas a TV não ativou'}</h3>
       <p>Usuário <b className="mono">{made.username}</b> · senha <b className="mono">{made.password}</b><br />Vence em <b>{made.dueDate.split('-').reverse().join('/')}</b> no DNS <b>{made.provider}</b>.</p>
       {made.tvError && <Callout>{made.tvError} Não crie de novo: use a aba “Usuário e senha” com os dados acima.</Callout>}
       {made.clientError && <Callout>A ficha do cliente não foi salva: {made.clientError}</Callout>}
@@ -211,8 +225,8 @@ function PanelClient({ makers, f, bind, tabs, macField, close }) {
   return (
     <form onSubmit={submit} autoComplete="off">
       {tabs}
-      <p className="muted" style={{ margin: '0 0 12px' }}>Cria o cliente no painel IPTV, ativa a TV e cadastra a ficha. Não é teste.</p>
-      {macField}
+      <p className="muted" style={{ margin: '0 0 12px' }}>{macOptional ? 'Cria um cliente oficial no painel IPTV, com usuário e senha gerados na hora.' : 'Cria o cliente no painel IPTV, ativa a TV e cadastra a ficha. Não é teste.'}</p>
+      {!macOptional && macField}
       {makers.length > 1 && <Field label="Servidor" icon="server"><select value={dns} onChange={(e) => { setDns(e.target.value); setPkg(''); }}>{makers.map((m) => <option key={m.providerId} value={m.providerId}>{m.name}</option>)}</select></Field>}
       <Field label="Nome do cliente" icon="user"><input required autoComplete="off" maxLength={120} {...bind('name')} /></Field>
       <Field label="WhatsApp do cliente" icon="phone"><input type="tel" autoComplete="off" maxLength={30} {...bind('phone')} /></Field>
@@ -223,10 +237,11 @@ function PanelClient({ makers, f, bind, tabs, macField, close }) {
       <Field label="Período"><select value={months} onChange={(e) => setMonths(e.target.value)}>{PERIODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
       <Field label="Telas"><input type="number" min="1" max="10" required value={screens} onChange={(e) => setScreens(e.target.value)} /></Field>
       <Field label="Valor mensal (R$)"><input type="number" min="0" step="0.01" {...bind('price')} /></Field>
+      {macOptional && macField}
       {error && <p className="error" role="alert" style={{ marginTop: 12 }}>{error}</p>}
       <div className="drawer-foot" style={{ justifyContent: 'flex-end' }}>
         <button className="btn ghost" type="button" onClick={close}>Cancelar</button>
-        <button className="btn primary" type="submit" disabled={busy || !packs.data || !f.mac.trim()}><Icon name="user" />{busy ? 'Criando…' : 'Criar e ativar'}</button>
+        <button className="btn primary" type="submit" disabled={busy || !packs.data || (!macOptional && !f.mac.trim())}><Icon name="user" />{busy ? 'Criando…' : f.mac.trim() || !macOptional ? 'Criar e ativar' : 'Criar cliente'}</button>
       </div>
     </form>
   );

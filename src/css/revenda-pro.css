@@ -350,17 +350,28 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .pc-chips { margin: 0; }
 .pc-dns { max-width: 360px; margin-bottom: 14px; }
 @media (max-width: 720px) { .bottom-nav.bottom-nav--6 { grid-template-columns: repeat(6, minmax(0, 1fr)); } .bottom-nav--6 :is(a, button) { font-size: 10px; } .bottom-nav--6 span { text-align: center; line-height: 1.1; } }
-.pc-empty { justify-self: start; }
 .pc-cell { display: inline-flex; flex-wrap: wrap; gap: 6px; min-width: 0; justify-content: inherit; }
 @media (max-width: 720px) { .pc-cell { flex-direction: column; align-items: flex-end; } }
 .pc-search { display: flex; gap: 8px; }
 .pc-search .control { flex: 1; min-width: 0; }
 .pc-search input { min-width: 0; width: 100%; }
-.pc-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); }
-.pc-main { display: grid; gap: 3px; flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; }
-.pc-main small { color: var(--text-2); font-size: 12.5px; }
-.pc-main em { color: var(--warn); font-style: normal; font-weight: 600; }
-.pc-side { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; align-items: center; }
+.pc-search { flex-wrap: wrap; }
+.pc-search .control { flex: 1 1 220px; }
+.pc-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.pc-card .cl-head { grid-template-columns: auto minmax(0, 1fr) auto; }
+.pc-card .cl-avatar { cursor: default; }
+.pc-card .cl-v { overflow-wrap: anywhere; }
+.pc-dots { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.pc-dots i { width: 16px; height: 6px; border-radius: 3px; background: var(--line-2); }
+.pc-dots i.on { background: var(--ok); }
+.pc-warn { color: var(--warn); }
+.pc-tname { font-size: 15.5px; overflow-wrap: anywhere; }
+.pc-trash .cl-avatar { filter: grayscale(1); opacity: .7; }
+.pc-more { justify-self: center; }
+.pc-access { display: grid; gap: 10px; }
+.pc-access > div { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.pc-access span { color: var(--text-2); font-size: 13px; }
+.pc-access b { overflow-wrap: anywhere; }
 
 /* ---------- Testes grátis na lista de clientes ---------- */
 .trial-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }

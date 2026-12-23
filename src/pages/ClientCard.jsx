@@ -5,8 +5,8 @@ import { Badge, copyText, RowActions, useUi } from '../ui.jsx';
 import { AppVersion, STATUS } from './Devices.jsx';
 
 const HUES = [262, 200, 160, 24, 330, 45, 190, 290];
-const hueOf = (text) => HUES[[...String(text || '')].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7) % HUES.length];
-const initials = (name) => String(name || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+export const hueOf = (text) => HUES[[...String(text || '')].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7) % HUES.length];
+export const initials = (name) => String(name || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 const PLATFORM_ICON = { roku: 'tv', rokutv: 'tv', tizen: 'tv', webos: 'tv', androidtv: 'tv', fire: 'tv', firetv: 'tv', android: 'smartphone', ios: 'smartphone', windows: 'monitor', linux: 'monitor', linuxtv: 'monitor', macos: 'monitor', web: 'monitor', webtv: 'monitor' };
 const hourMin = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const sameDay = (a, b) => a.toLocaleDateString('pt-BR') === b.toLocaleDateString('pt-BR');

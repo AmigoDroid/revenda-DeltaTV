@@ -5,7 +5,6 @@ import { Icon } from '../icons.jsx';
 import { Badge, CopyButton, Page, RowActions, Table, useLoad, useUi } from '../ui.jsx';
 import TrialGenerator from './TrialGenerator.jsx';
 import PanelRenew from './PanelRenew.jsx';
-import PanelClients from './PanelClients.jsx';
 import TrialHistory from './TrialHistory.jsx';
 
 /** No Revenda Pro cada DNS tem um código: tudo numa tabela só. */
@@ -58,7 +57,7 @@ export default function Codes() {
     body: ({ close }) => <PanelRenew provider={r.provider} current={r.renew} types={panelsRef.current?.renewTypes} close={close} onSaved={list.reload} />,
   });
 
-  const panelClients = (r) => openDrawer({ kicker: 'Clientes do painel IPTV', title: r.provider.name, meta: 'Lista lida agora do painel.', body: () => <PanelClients provider={r.provider} /> });
+  const panelClients = (r) => { window.location.hash = `#/clientes-painel/${r.provider.id}`; };
 
   const codeFields = (c) => [
     { name: 'label', label: 'Apelido (opcional)', value: c?.label || '', maxLength: 120 },
