@@ -293,7 +293,7 @@ export default function Clients({ me, reload, sub }) {
                 {rows.map((c) => (
                   <ClientCard key={c.mac} c={c} latest={list.data?.latestVersions} selected={sel.has(c.mac)} onSelect={() => toggleSel(c)}
                     actions={items(c)} tvButtons={tvButtons(c)} onOpen={() => details.record({ mac: c.mac, deviceId: c.device?.id, title: c.name || c.mac, kicker: 'Cliente e TV' })}
-                    onRenew={() => renew(c)} onCharge={appRenew && c.clientId && c.device ? () => chargeOnTv(c) : null}
+                    onRenew={() => renew(c)} onCharge={appRenew && c.clientId && (c.device || c.devices?.some((t) => t.device)) ? () => chargeOnTv(c) : null}
                     onConvert={c.isTrial && c.clientId ? () => convert(c) : null} waText={c.isTrial ? trialMessage(c) : ''} onEdit={() => edit(c)} onRename={(c.clientId || c.device?.id) ? () => rename(c) : null} onActivate={() => activate(c.mac, c)}
                     onMigrate={c.device?.status === 'active' ? () => migrateDns(c) : null}
                     onAddDevice={c.clientId ? () => activate('', null, c) : null} deviceRow={(t) => deviceRow(c, t)} />

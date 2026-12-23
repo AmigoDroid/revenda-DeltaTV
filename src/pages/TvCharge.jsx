@@ -15,7 +15,7 @@ export default function TvCharge({ client, close }) {
   const { toast } = useUi();
   const base = `/clients/${client.clientId}/app-charge`;
   const info = useLoad(() => rp(base), [base]);
-  const [option, setOption] = useState(0); // índice do plano, ou 'custom' para o valor digitado
+  const [picked, setOption] = useState(null); // índice do plano, ou 'custom' para o valor digitado
   const [customValue, setCustomValue] = useState('');
   const [customMonths, setCustomMonths] = useState(1);
   const [charge, setCharge] = useState(null);
@@ -23,6 +23,8 @@ export default function TvCharge({ client, close }) {
   const [error, setError] = useState('');
   const d = info.data;
   const current = charge || d?.open || null;
+  // Cliente sem valor no cadastro e revenda sem tabela: já abre em "Outro valor".
+  const option = picked ?? (d?.options?.length ? 0 : 'custom');
 
   // Acompanha o pagamento enquanto a janela está aberta.
   useEffect(() => {
@@ -116,7 +118,7 @@ export default function TvCharge({ client, close }) {
 
   return (
     <div style={STACK}>
-      <p className="muted">Escolha o plano. A TV do cliente abre na hora a tela com o QR para pagar; o dinheiro cai na sua conta e a renovação é automática.</p>
+      <p className="muted">{d.options.length ? 'Escolha o plano.' : 'Este cliente não tem valor no cadastro: digite quanto cobrar.'} A TV do cliente abre na hora a tela com o QR para pagar; o dinheiro cai na sua conta e a renovação é automática.</p>
       {current && current.status !== 'pending' && <Callout icon="info">A última cobrança {current.status === 'expired' ? 'venceu ou foi cancelada' : 'não deu certo'}. Gere outra.</Callout>}
       <div style={STACK} role="radiogroup" aria-label="Plano">
         {d.options.map((o) => (
