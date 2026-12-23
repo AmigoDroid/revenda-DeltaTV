@@ -197,6 +197,7 @@ function PanelClient({ makers, f, bind, tabs = null, macField, close, macOptiona
   const { toast } = useUi();
   const [dns, setDns] = useState(makers[0].providerId);
   const [pkg, setPkg] = useState('');
+  const [vod, setVod] = useState('');
   const [screens, setScreens] = useState('1');
   const [months, setMonths] = useState('1');
   const [busy, setBusy] = useState(false);
@@ -205,13 +206,15 @@ function PanelClient({ makers, f, bind, tabs = null, macField, close, macOptiona
   const { panelId, caps } = makers.find((m) => m.providerId === dns);
   const packs = useLoad(() => (caps.packages ? rp(`/panels/${panelId}/packages`) : Promise.resolve({ period: 'months', packages: [] })), [panelId], { live: false });
   const list = packs.data?.packages || [];
+  const vods = packs.data?.vods || [];
+  const maxScreens = packs.data?.maxScreens || 10;
   // Conta de revenda do XUI: o período, as telas e os créditos vêm do pacote.
   const byPackage = packs.data?.period === 'package';
   const packText = (p) => (byPackage && p.months ? `${p.name} · ${p.months === 1 ? '1 mês' : `${p.months} meses`}${p.credits ? ` · ${p.credits} crédito${p.credits === 1 ? '' : 's'}` : ''}` : p.name);
   const submit = async (e) => {
     e.preventDefault(); setError(''); setBusy(true);
     try {
-      setMade(await rp('/mac/panel-client', { method: 'POST', body: { mac: f.mac.trim() || null, panelId, ...(f.mac.trim() ? { providerId: dns } : {}), name: f.name.trim(), phone: f.phone.trim() || null, packageName: pkg,
+      setMade(await rp('/mac/panel-client', { method: 'POST', body: { mac: f.mac.trim() || null, panelId, ...(f.mac.trim() ? { providerId: dns } : {}), name: f.name.trim(), phone: f.phone.trim() || null, packageName: pkg, ...(vod ? { vodPackage: vod } : {}),
         connections: Number(screens), months: byPackage ? list.find((p) => p.id === pkg)?.months || 1 : Number(months), priceCents: f.price === '' ? null : Math.round(Number(f.price) * 100) } }));
       notifyChanged(); onCreated?.();
     } catch (ex) { setError(ex.message); } finally { setBusy(false); }
@@ -239,8 +242,9 @@ function PanelClient({ makers, f, bind, tabs = null, macField, close, macOptiona
         {packs.data && !list.length ? <input required maxLength={120} value={pkg} onChange={(e) => setPkg(e.target.value)} />
           : <select required disabled={!packs.data} value={pkg} onChange={(e) => setPkg(e.target.value)}><option value="">Escolha…</option>{list.map((p) => <option key={p.id} value={p.id}>{packText(p)}</option>)}</select>}
       </Field>}
+      {vods.length > 1 && <Field label="Filmes e séries"><select value={vod} onChange={(e) => setVod(e.target.value)}><option value="">Padrão do painel</option>{vods.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>}
       {!byPackage && <Field label="Período"><select value={months} onChange={(e) => setMonths(e.target.value)}>{PERIODS.filter(([v]) => caps.months.includes(v)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>}
-      {caps.screens && !byPackage && <Field label="Telas"><input type="number" min="1" max="10" required value={screens} onChange={(e) => setScreens(e.target.value)} /></Field>}
+      {caps.screens && !byPackage && <Field label="Telas" hint={packs.data?.maxScreens ? `Sua conta permite até ${maxScreens}.` : undefined}><input type="number" min="1" max={maxScreens} required value={screens} onChange={(e) => setScreens(e.target.value)} /></Field>}
       <Field label="Valor mensal (R$)"><input type="number" min="0" step="0.01" {...bind('price')} /></Field>
       {macOptional && macField}
       {error && <p className="error" role="alert" style={{ marginTop: 12 }}>{error}</p>}

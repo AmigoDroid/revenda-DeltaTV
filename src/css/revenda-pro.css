@@ -351,6 +351,9 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .pc-search { display: flex; gap: 8px; }
 .pc-search .control { flex: 1; min-width: 0; }
 .pc-search input { min-width: 0; width: 100%; }
+.pc-account { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); font-size: 13.5px; color: var(--text-2); }
+.pc-account b { color: var(--text); } .pc-account .icon { flex: none; }
+.pc-account.is-bad { border-color: var(--danger); } .pc-account.is-bad b { color: var(--danger); }
 .pc-search { flex-wrap: wrap; }
 .pc-search .control { flex: 1 1 220px; }
 .pc-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }

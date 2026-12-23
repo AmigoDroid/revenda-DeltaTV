@@ -29,12 +29,13 @@ export default function PanelClients({ panel }) {
   const load = useLoad(() => rp(`/panels/${panel.id}/clients`), [panel.id], { live: false }); // cada leitura entra no painel IPTV: só ao abrir, ao agir ou em Atualizar
   if (load.error && !load.data) return <LoadError load={load} />;
   if (!load.data) return <div className="cl-list" aria-busy="true" aria-label="Buscando no painel">{[1, 2, 3].map((i) => <div key={i} className="cl-card cl-skel"><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>)}</div>;
-  const { clients, trash, caps } = load.data;
+  const { clients, trash, caps, account, options } = load.data;
   const match = (c) => !q.trim() || plain(`${c.name} ${c.username} ${c.phone}`).includes(plain(q.trim()));
   const rows = (tab === 'trash' && caps.trash ? trash || [] : clients.filter(FILTERS[filter][1])).filter(match);
 
   const base = `/panels/${panel.id}/clients`;
-  const packages = [...new Set(clients.map((c) => c.package).filter(Boolean))].sort();
+  const packages = [...new Set([...(options?.packages || []), ...clients.map((c) => c.package).filter(Boolean)])].sort();
+  const vods = options?.vods || [];
   const cardField = (c) => (c.tvs.some((t) => t.clientId) ? [{ name: 'card', label: 'Vencimento na ficha do DeltaTV', value: 'yes', options: [['yes', 'Atualizar junto'], ['no', 'Não mexer na ficha']] }] : []);
   const done = (msg) => { toast(msg); load.reload(); notifyChanged(); };
 
@@ -58,13 +59,15 @@ export default function PanelClients({ panel }) {
   };
 
   const edit = async (c) => {
+    let saved;
     if (await form({
       title: `Editar ${c.name || c.username}`,
       fields: [
         { name: 'name', label: 'Nome', value: c.name, required: true, minLength: 2, maxLength: 120 },
         { name: 'phone', label: 'WhatsApp', value: c.phone, type: 'tel', maxLength: 30 },
         { name: 'packageName', label: 'Pacote', value: c.package, options: packages.map((p) => [p, p]) },
-        { name: 'connections', label: 'Telas', value: c.screens, type: 'number', min: 1, max: 10, required: true },
+        { name: 'connections', label: 'Telas', value: c.screens, type: 'number', min: 1, max: Math.max(options?.maxScreens || 10, c.screens), required: true },
+        ...(vods.length > 1 ? [{ name: 'vodPackage', label: 'Filmes e séries', value: c.vod, options: [...(vods.some((v) => v.id === c.vod) ? [] : [[c.vod, c.vod || 'Não informado']]), ...vods.map((v) => [v.id, v.name])] }] : []),
         { name: 'until', label: 'Vencimento', value: c.until || '', type: 'date' },
         ...cardField(c),
         { name: 'price', label: 'Valor mensal (R$)', value: c.priceCents != null ? (c.priceCents / 100).toFixed(2) : '', type: 'number', min: 0, step: '0.01' },
@@ -76,14 +79,15 @@ export default function PanelClients({ panel }) {
         if (can('name') && v.name.trim() !== c.name.trim()) patch.name = v.name.trim();
         if (can('phone') && v.phone.trim() !== c.phone.trim()) patch.phone = v.phone.trim();
         if (can('packageName') && v.packageName !== c.package) patch.packageName = v.packageName;
+        if (can('vodPackage') && v.vodPackage && v.vodPackage !== c.vod) patch.vodPackage = v.vodPackage;
         if (can('connections') && Number(v.connections) !== c.screens) patch.connections = Number(v.connections);
         if (can('until') && v.until && v.until !== c.until) patch.until = v.until;
         if (can('priceCents') && (price || 0) !== (c.priceCents || 0)) patch.priceCents = price || 0;
         if (can('notes') && v.notes.trim() !== c.notes.trim()) patch.notes = v.notes.trim();
         if (!Object.keys(patch).length) throw new Error('Você não mudou nada.');
-        await rp(base, { method: 'PATCH', body: { panelClientId: c.id, username: c.username, patch, syncCard: v.card === 'yes' } });
+        saved = await rp(base, { method: 'PATCH', body: { panelClientId: c.id, username: c.username, patch, syncCard: v.card === 'yes' } });
       },
-    })) done('Cliente atualizado no painel.');
+    })) { done('Cliente atualizado no painel.'); if (saved.warning) toast(saved.warning, 'bad'); }
   };
 
   const access = (c) => openDrawer({ kicker: 'Acesso do cliente', title: c.name || c.username, meta: panel.name, body: () => <Access base={base} c={c} dns={panel.dns} /> });
@@ -150,6 +154,11 @@ export default function PanelClients({ panel }) {
         {caps.trash ? <Tabs tabs={[['live', `Clientes (${clients.length})`], ['trash', `Lixeira${trash ? ` (${trash.length})` : ''}`]]} value={tab} onChange={(k) => { setTab(k); setShown(PAGE); }} /> : <b>{clients.length} cliente{clients.length === 1 ? '' : 's'}</b>}
         {caps.create && <button type="button" className="btn primary" onClick={create}><Icon name="user-plus" />Novo cliente</button>}
       </div>
+      {account && <div className={`pc-account${account.blocked || account.late ? ' is-bad' : ''}`}>
+        <Icon name="wallet" className="icon--sm" />
+        <span><b>{account.blocked ? 'Sua conta neste painel está bloqueada.' : account.late ? 'A mensalidade deste painel está atrasada.' : 'Sua conta neste painel'}</b>
+          {account.monthly ? <>{account.dueDate && ` Mensalidade vence em ${br(account.dueDate)}.`}{account.perClient > 0 && ` ${money(Math.round(account.perClient * 100))} por cliente ativo · ${account.active} no painel.`}</> : ` ${account.credits} créditos.`}</span>
+      </div>}
       {caps.source === 'local' && <Callout>Este tipo de painel não informa a lista de clientes. Aqui aparecem os que têm TV ativa nos DNS dele.</Callout>}
       {tab === 'live' && <div className="trial-strip pc-chips">
         {Object.entries(FILTERS).filter(([k]) => k !== 'noTv' || caps.source === 'panel').map(([k, [label, fn]]) => <button key={k} type="button" aria-pressed={filter === k} className={`trial-chip${filter === k ? ' on' : ''}`} onClick={() => { setFilter(k); setShown(PAGE); }}>{label} <b>{clients.filter(fn).length}</b></button>)}
@@ -262,11 +271,12 @@ function Access({ base, c, dns }) {
   const load = useLoad(() => rp(`${base}/access`, { method: 'POST', body: { panelClientId: c.id, username: c.username } }), [c.id], { live: false });
   if (load.error) return <LoadError load={load} />;
   if (!load.data) return <p className="muted">Buscando no painel…</p>;
-  const { username, password } = load.data;
+  const { username, password, dns: own } = load.data;
+  const hosts = own ? [own] : dns.map((d) => d.baseUrl); // o painel pode dar um DNS para cada cliente
   return (
     <div className="pc-access">
-      {[['Usuário', username], ['Senha', password], ...dns.map((d) => ['DNS', d.baseUrl])].map(([k, v]) => <div key={v}><span>{k}</span><b className="mono">{v}</b><CopyButton text={v} label="" aria={`Copiar ${k}`} className="small ghost" /></div>)}
-      <CopyButton text={`Usuário: ${username}\nSenha: ${password}`} label="Copiar usuário e senha" className="primary" />
+      {[['Usuário', username], ['Senha', password], ...hosts.map((h) => ['DNS', h])].map(([k, v]) => <div key={v}><span>{k}</span><b className="mono">{v}</b><CopyButton text={v} label="" aria={`Copiar ${k}`} className="small ghost" /></div>)}
+      <CopyButton text={`Usuário: ${username}\nSenha: ${password}${own ? `\nDNS: ${own}` : ''}`} label="Copiar acesso" className="primary" />
       <p className="muted">Mande só para o próprio cliente.</p>
     </div>
   );
