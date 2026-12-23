@@ -9,6 +9,7 @@ const PLACEHOLDER = {
   xui: 'http://painel.com:8080/CodigoDeAcesso/', xtream: 'http://painel.com:25500', sigma: 'https://painel.com',
   chatbot: 'https://painel.com/api/…/renovar', client_api: 'https://painel.com/api', activation: 'https://painel.com/api/api.php',
   neey: 'https://painel.neeyimports.sbs',
+  login: 'https://painel.exemplo.com',
   custom: 'https://painel.com/api/renovar?user={username}&meses={months}&token=SEU_TOKEN',
 };
 const LATE = 'O painel demorou para responder. Confira no painel IPTV se o cliente foi renovado antes de tentar de novo.';
@@ -41,6 +42,7 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
   const [preview, setPreview] = useState(null);
   const [result, setResult] = useState(null);
   const def = types?.[f.type];
+  const byLogin = f.type === 'neey' || f.type === 'login'; // entra com o usuário e a senha do painel
   const has = (k) => !!def?.fields.includes(k);
   const kept = saved?.type === f.type ? saved.saved || {} : {};
   const set = (k) => (e) => { setF((s) => ({ ...s, [k]: e.target.value })); setPreview(null); setResult(null); };
@@ -59,7 +61,7 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
       setSaved(next); setName(next.name); setLogin(null);
       setF((s) => ({ ...s, url: '', apiKey: '', secret: '', headers: '' }));
       toast(saved ? 'Painel salvo.' : 'Painel adicionado.'); onSaved?.(); window.dispatchEvent(new Event('panel-config'));
-      if (next.caps?.check) await tryLogin(next.id);
+      if (next.check) setLogin(next.check); else if (next.caps?.check) await tryLogin(next.id);
     } catch (ex) { setError(ex.message); } finally { setBusy(''); }
   };
   // Confere o acesso na hora, sem mudar nada no painel.
@@ -80,6 +82,9 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
     finally { setPreview(null); setBusy(''); }
   };
 
+  const urlField = has('url') && <Field label={def.labels.url} hint={kept.url ? `Salvo: ${saved.host}. Deixe em branco para manter.` : undefined}>
+          <input value={f.url} onChange={set('url')} placeholder={PLACEHOLDER[f.type]} required={!kept.url && !def.defaultUrl} spellCheck={false} maxLength={1000} /></Field>;
+
   return (
     <div className="tg">
       <form className="tg" onSubmit={save} autoComplete="off">
@@ -89,13 +94,13 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
         {!f.type && <Callout>Não sabe qual escolher? Procure no seu painel por “API”, “Integrações”, “Chatbot” ou “Webhook”, ou pergunte a quem te vendeu o painel: “tem API ou link para <b>renovar</b> cliente?”.</Callout>}
         {def && <Callout>{def.help}</Callout>}
         {def && <Field label="Nome do painel" hint="Só para você reconhecer na lista."><input value={name} onChange={(e) => setName(e.target.value)} placeholder={def.label} minLength={2} maxLength={60} /></Field>}
-        {f.type === 'neey' && <Field label={def.labels.userId}><input value={f.userId} onChange={set('userId')} required spellCheck={false} autoCapitalize="none" autoComplete="off" maxLength={80} /></Field>}
-        {f.type === 'neey' && <Field label={def.labels.apiKey} hint={keep('apiKey')}><input type="password" value={f.apiKey} onChange={set('apiKey')} required={!kept.apiKey} autoComplete="new-password" /></Field>}
-        {has('url') && <Field label={def.labels.url} hint={kept.url ? `Salvo: ${saved.host}. Deixe em branco para manter.` : undefined}>
-          <input value={f.url} onChange={set('url')} placeholder={PLACEHOLDER[f.type]} required={!kept.url && !def.defaultUrl} spellCheck={false} maxLength={1000} /></Field>}
-        {has('apiKey') && f.type !== 'neey' && <Field label={def.labels.apiKey} hint={keep('apiKey')}><input type="password" value={f.apiKey} onChange={set('apiKey')} required={!kept.apiKey} autoComplete="new-password" /></Field>}
+        {f.type === 'login' && urlField}
+        {byLogin && <Field label={def.labels.userId}><input value={f.userId} onChange={set('userId')} required spellCheck={false} autoCapitalize="none" autoComplete="off" maxLength={80} /></Field>}
+        {byLogin && <Field label={def.labels.apiKey} hint={keep('apiKey')}><input type="password" value={f.apiKey} onChange={set('apiKey')} required={!kept.apiKey} autoComplete="new-password" /></Field>}
+        {f.type !== 'login' && urlField}
+        {has('apiKey') && !byLogin && <Field label={def.labels.apiKey} hint={keep('apiKey')}><input type="password" value={f.apiKey} onChange={set('apiKey')} required={!kept.apiKey} autoComplete="new-password" /></Field>}
         {has('secret') && <Field label={def.labels.secret} hint={keep('secret')}><input type="password" value={f.secret} onChange={set('secret')} required={!kept.secret} autoComplete="new-password" /></Field>}
-        {has('userId') && f.type !== 'neey' && <Field label={def.labels.userId}><input value={f.userId} onChange={set('userId')} required spellCheck={false} maxLength={80} /></Field>}
+        {has('userId') && !byLogin && <Field label={def.labels.userId}><input value={f.userId} onChange={set('userId')} required spellCheck={false} maxLength={80} /></Field>}
         {has('bouquets') && <Field label={def.labels.bouquets} hint="Ex.: 1, 2, 5. São os canais que um cliente criado por aqui recebe."><input value={f.bouquets} onChange={set('bouquets')} spellCheck={false} maxLength={300} /></Field>}
         {has('packages') && (
           <div className="tg-grid" role="group" aria-label="ID do pacote de cada período">
@@ -119,6 +124,7 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
         </fieldset>}
         {error && <p className="error" role="alert">{error}</p>}
         {login && <div className={`tg-check ${login.ok ? 'ok' : 'bad'}`} role="status"><b><Icon name={login.ok ? 'circle-check' : 'circle-alert'} />{login.ok ? [`Acesso certo${login.account ? ` (conta de ${login.account})` : ''}`, login.clients != null && `${login.clients} cliente${login.clients === 1 ? '' : 's'} no painel`, login.credits != null && !login.monthly && `${login.credits} créditos`].filter(Boolean).join(' · ') : login.reason}</b></div>}
+        {f.type === 'login' && (f.url ? /^http:/i.test(f.url.trim()) : saved?.insecure) && <Callout>Este endereço usa http, sem cadeado: a sua senha do painel vai sem proteção pela internet. Se o painel abrir com https://, use esse.</Callout>}
         <div className="btn-row">
           <button className="btn primary" type="submit" disabled={!!busy || !f.type}>{busy === 'save' ? 'Salvando…' : saved ? 'Salvar' : 'Adicionar painel'}</button>
           {saved && <button className="btn ghost danger" type="button" onClick={remove} disabled={!!busy}>Remover painel</button>}
