@@ -81,7 +81,8 @@ function Dialog({ title, text, fields = [], submit = 'Salvar', cancel = 'Cancela
         <div className="modal-head"><h2>{title}</h2></div>
         <div className="modal-body">
           {text && <p style={{ marginBottom: 12 }}>{text}</p>}
-          {fields.map(({ name, label, hint, options, ...input }) => (
+          {/* `value` é só o valor inicial: fica fora de `input`, senão a escolha da lista não aparece na tela. */}
+          {fields.map(({ name, label, hint, options, value: _initial, ...input }) => (
             <Field key={name} label={label} hint={hint}>
               {options
                 ? <select value={values[name]} onChange={(e) => setValues({ ...values, [name]: e.target.value })} {...input}>

@@ -4,6 +4,8 @@ import { day } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, Callout, CopyButton, LoadError, Page, RowActions, useLoad, useUi } from '../ui.jsx';
 import { hueOf, initials } from './ClientCard.jsx';
+import { MoreCodes, ownCodes } from './MoreCodes.jsx';
+import { removeDns } from './removeDns.js';
 import TrialGenerator from './TrialGenerator.jsx';
 import PanelDns from './PanelDns.jsx';
 import PanelSummary from './PanelStats.jsx';
@@ -17,7 +19,7 @@ export default function Panels({ sub }) {
     const [providers, codes, iptv, trial] = await Promise.all([rp('/providers'), rp('/codes'), rp('/panels'), rp('/trial-generators').catch(() => null)]);
     const live = codes.data.filter((c) => c.status !== 'revoked' && !c.revokedAt);
     const gens = new Map((trial?.generators || []).filter((g) => g.trialConfigured !== false).map((g) => [g.providerId, g]));
-    const dns = providers.data.map((p) => ({ id: p.id, provider: p, code: live.find((c) => c.providerId === p.id), trial: gens.get(p.id) || null }));
+    const dns = providers.data.map((p) => ({ id: p.id, provider: p, ...ownCodes(live, p.id), trial: gens.get(p.id) || null }));
     const byId = new Map(dns.map((d) => [d.id, d]));
     const used = new Set(iptv.panels.flatMap((p) => p.dns.map((d) => d.id)));
     return { providers: providers.data, types: iptv.types, trialPanels: trial?.panels, panels: iptv.panels.map((p) => ({ ...p, rows: p.dns.map((d) => byId.get(d.id)).filter(Boolean) })),
@@ -67,19 +69,7 @@ export default function Panels({ sub }) {
   // Atalho vindo de outras telas: #/paineis/novo-painel
   useEffect(() => { if (sub === 'novo-painel' && list.data) { window.history.replaceState(null, '', '#/paineis'); panelForm(); } }, [sub, !!list.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const removeServer = async (p) => {
-    const info = await run(() => rp(`/providers/${p.id}/deletion-preview`));
-    if (!info) return;
-    const others = info.alternatives || [];
-    if (await form({
-      title: 'Apagar DNS?', submit: 'Sim, apagar', cancel: 'Não', danger: true,
-      text: `Vai apagar o DNS "${p.name}". ${info.liveActivations} TV(s) e ${info.codes} código(s) usam ele. ${info.warning || ''}`,
-      fields: [
-        ...(others.length ? [{ name: 'replacement', label: 'Mover TVs e código para', value: others[0].id, options: [...others.map((o) => [o.id, o.name]), ['', 'Não mover (as TVs podem perder acesso)']] }] : []),
-      ],
-      onSubmit: (v) => rp(`/providers/${p.id}`, { method: 'DELETE', body: { confirmation: p.name, replacementProviderId: v.replacement || null, force: !v.replacement } }),
-    })) changed();
-  };
+  const removeServer = async (p) => { if (await removeDns({ form, run, toast }, p)) changed(); };
 
   const trialSetup = (r) => openDrawer({
     kicker: 'Gerador de teste', title: r.provider.name, meta: r.provider.baseUrl,
@@ -122,7 +112,7 @@ export default function Panels({ sub }) {
         <span className="mono">{r.provider.baseUrl}</span>
       </div>
       <div className="pn-cell"><small>Código</small>{r.code
-        ? <span className="pn-code"><b className="code">{r.code.code}</b><CopyButton text={r.code.code} label="" aria={`Copiar código ${r.code.code}`} className="small ghost" /></span>
+        ? <><span className="pn-code"><b className="code">{r.code.code}</b><CopyButton text={r.code.code} label="" aria={`Copiar código ${r.code.code}`} className="small ghost" /></span><MoreCodes codes={r.more} /></>
         : <button type="button" className="btn small primary" onClick={() => createCode(r.provider)}>Criar código</button>}</div>
       <div className="pn-cell"><small>TVs ativadas</small><span>{r.code ? `${r.code.activationCount ?? 0}${r.code.maxActivations ? ` de ${r.code.maxActivations}` : ''}` : '—'}{r.code?.expiresAt && <em> · código até {day(r.code.expiresAt)}</em>}</span></div>
       <div className="pn-cell"><small>Teste grátis</small><button type="button" className="pn-link" onClick={() => trialSetup(r)}>{!r.trial ? 'Configurar' : r.trial.lastError ? <Badge tone="bad">Com erro</Badge> : r.trial.enabled ? <Badge tone="ok">{r.trial.hours} h · ligado</Badge> : <Badge>Desligado</Badge>}</button></div>
@@ -136,6 +126,7 @@ export default function Panels({ sub }) {
           { label: 'Gerador de teste', onClick: () => trialSetup(r) },
           panel && { label: 'Mudar de painel', onClick: () => moveServer(r, panel) },
           r.code && { label: 'Excluir código', danger: true, onClick: () => removeCode(r.code) },
+          ...(r.more || []).flatMap((c) => [{ label: `Editar código ${c.code}`, onClick: () => editCode(c) }, { label: `Excluir código ${c.code}`, danger: true, onClick: () => removeCode(c) }]),
           { label: 'Excluir DNS', danger: true, onClick: () => removeServer(r.provider) },
         ]} />
       </div>

@@ -3,19 +3,21 @@ import { rp } from '../api.js';
 import { day } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, CopyButton, Page, RowActions, Table, useLoad, useUi } from '../ui.jsx';
+import { MoreCodes, ownCodes } from './MoreCodes.jsx';
+import { removeDns } from './removeDns.js';
 import TrialGenerator from './TrialGenerator.jsx';
 import TrialHistory from './TrialHistory.jsx';
 
 /** No Revenda Pro cada DNS tem um código: tudo numa tabela só. */
 export default function Codes() {
   const panelsRef = useRef(null);
-  const { form, run, openDrawer } = useUi();
+  const { form, run, toast, openDrawer } = useUi();
   const list = useLoad(async () => {
     const [providers, codes, trial] = await Promise.all([rp('/providers'), rp('/codes'), rp('/trial-generators').catch(() => null)]);
     const live = codes.data.filter((c) => c.status !== 'revoked' && !c.revokedAt);
     const gens = new Map((trial?.generators || []).filter((g) => g.trialConfigured !== false).map((g) => [g.providerId, g]));
     panelsRef.current = trial ? { panels: trial.panels } : null;
-    const rows = providers.data.map((p) => ({ id: p.id, provider: p, code: live.find((c) => c.providerId === p.id), trial: gens.get(p.id) || null }));
+    const rows = providers.data.map((p) => ({ id: p.id, provider: p, ...ownCodes(live, p.id), trial: gens.get(p.id) || null }));
     // Códigos que ficaram sem DNS (servidor excluído sem substituto) continuam visíveis para exclusão.
     const orphans = live.filter((c) => !providers.data.some((p) => p.id === c.providerId)).map((c) => ({ id: c.id, provider: null, code: c }));
     return [...rows, ...orphans];
@@ -32,19 +34,7 @@ export default function Codes() {
       onSubmit: (v) => rp(p ? `/providers/${p.id}` : '/providers', { method: p ? 'PATCH' : 'POST', body: { name: v.name.trim(), baseUrl: v.baseUrl.trim(), ...(p ? { status: v.status } : {}) } }),
     })) list.reload();
   };
-  const removeServer = async (p) => {
-    const info = await run(() => rp(`/providers/${p.id}/deletion-preview`));
-    if (!info) return;
-    const others = info.alternatives || [];
-    if (await form({
-      title: 'Apagar DNS?', submit: 'Sim, apagar', cancel: 'Não', danger: true,
-      text: `Vai apagar o DNS "${p.name}". ${info.liveActivations} TV(s) e ${info.codes} código(s) usam ele. ${info.warning || ''}`,
-      fields: [
-        ...(others.length ? [{ name: 'replacement', label: 'Mover TVs e código para', value: others[0].id, options: [...others.map((o) => [o.id, o.name]), ['', 'Não mover (as TVs podem perder acesso)']] }] : []),
-      ],
-      onSubmit: (v) => rp(`/providers/${p.id}`, { method: 'DELETE', body: { confirmation: p.name, replacementProviderId: v.replacement || null, force: !v.replacement } }),
-    })) list.reload();
-  };
+  const removeServer = async (p) => { if (await removeDns({ form, run, toast }, p)) list.reload(); };
 
   const trialSetup = (r) => openDrawer({
     kicker: 'Gerador de teste', title: r.provider.name, meta: r.provider.baseUrl,
@@ -90,7 +80,7 @@ export default function Codes() {
         ['Servidor', (r) => r.provider ? <div className="cell-person"><b>{r.provider.name}</b>{r.provider.status === 'disabled' && <Badge tone="bad">Desativado</Badge>}</div> : <span className="muted">Sem DNS</span>],
         ['Endereço', (r) => <span className="mono">{r.provider?.baseUrl || '—'}</span>],
         ['Código', (r) => r.code
-          ? <span className="btn-row"><b className="code">{r.code.code}</b><CopyButton text={r.code.code} label="" aria={`Copiar código ${r.code.code}`} className="small ghost" /></span>
+          ? <><span className="btn-row"><b className="code">{r.code.code}</b><CopyButton text={r.code.code} label="" aria={`Copiar código ${r.code.code}`} className="small ghost" /></span><MoreCodes codes={r.more} /></>
           : <button type="button" className="btn small primary" onClick={() => createCode(r.provider)}>Criar código</button>],
         ['Ativações', (r) => r.code ? `${r.code.activationCount ?? 0}${r.code.maxActivations ? ` / ${r.code.maxActivations}` : ''}` : '—'],
         ['Validade', (r) => r.code?.expiresAt ? day(r.code.expiresAt) : '—'],
@@ -102,6 +92,7 @@ export default function Codes() {
           r.code && { label: 'Editar código', onClick: () => editCode(r.code) },
           r.provider && { label: 'Gerador de teste', onClick: () => trialSetup(r) },
           r.code && { label: 'Excluir código', danger: true, onClick: () => removeCode(r.code) },
+          ...(r.more || []).flatMap((c) => [{ label: `Editar código ${c.code}`, onClick: () => editCode(c) }, { label: `Excluir código ${c.code}`, danger: true, onClick: () => removeCode(c) }]),
           r.provider && { label: 'Excluir DNS', danger: true, onClick: () => removeServer(r.provider) },
         ]} />],
       ]} />
