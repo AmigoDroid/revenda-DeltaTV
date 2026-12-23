@@ -351,9 +351,17 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .pc-search { display: flex; gap: 8px; }
 .pc-search .control { flex: 1; min-width: 0; }
 .pc-search input { min-width: 0; width: 100%; }
-.pc-account { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); font-size: 13.5px; color: var(--text-2); }
-.pc-account b { color: var(--text); } .pc-account .icon { flex: none; }
-.pc-account.is-bad { border-color: var(--danger); } .pc-account.is-bad b { color: var(--danger); }
+.ps { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pn-card > .ps { padding: 0 16px 14px; }
+.ps-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; flex: 1 1 240px; margin: 0; }
+.ps-tile { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); min-width: 0; }
+.ps-tile dt { display: flex; gap: 6px; align-items: center; color: var(--text-2); font-size: 12px; } .ps-tile dt .icon { flex: none; }
+.ps-tile dd { display: grid; margin: 4px 0 0; } .ps-tile dd b { font-size: 17px; font-variant-numeric: tabular-nums; } .ps-tile dd small { color: var(--text-2); font-size: 12px; }
+.ps-tile.warn { border-color: var(--warn); } .ps-tile.warn small { color: var(--warn); font-weight: 600; }
+.ps-tile.bad { border-color: var(--danger); } .ps-tile.bad small, .ps-bad { color: var(--danger); font-weight: 600; }
+.ps-bad { display: flex; gap: 7px; align-items: center; flex: 1 0 100%; margin: 0; font-size: 13.5px; }
+@media (max-width: 600px) { .ps-tiles { grid-template-columns: 1fr 1fr; flex-basis: 100%; } .ps > .btn { margin-left: auto; } .ps-tile { padding: 9px 10px; } .ps-tile dd b { font-size: 16px; } }
+.ps-off { justify-content: space-between; color: var(--text-2); font-size: 13px; } .ps-off span { flex: 1; min-width: 0; }
 .pc-search { flex-wrap: wrap; }
 .pc-search .control { flex: 1 1 220px; }
 .pc-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }

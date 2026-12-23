@@ -6,6 +6,7 @@ import { Badge, Callout, CopyButton, LoadError, Page, RowActions, useLoad, useUi
 import { hueOf, initials } from './ClientCard.jsx';
 import TrialGenerator from './TrialGenerator.jsx';
 import PanelDns from './PanelDns.jsx';
+import PanelSummary from './PanelStats.jsx';
 import PanelForm, { removePanel } from './PanelForm.jsx';
 import TrialHistory from './TrialHistory.jsx';
 
@@ -174,6 +175,7 @@ export default function Panels({ sub }) {
                 <button type="button" className="btn small ghost icon-only" aria-label={`Remover o painel ${p.name}`} title="Remover painel" onClick={() => dropPanel(p)}><Icon name="trash-2" className="icon--sm" /></button>
               </div>
             </header>
+            {p.caps?.check && !p.unreadable && <PanelSummary id={p.id} />}
             <div className="pn-body">
               {p.rows.map((r) => dnsRow(r, p))}
               <div className="pn-adds">

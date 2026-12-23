@@ -1,4 +1,5 @@
 import PanelDns from './PanelDns.jsx';
+import { forgetStats, rememberStats } from './PanelStats.jsx';
 import { useState } from 'react';
 import { rp } from '../api.js';
 import { day } from '../format.js';
@@ -70,7 +71,7 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
   };
   // Confere o acesso na hora, sem mudar nada no painel.
   const tryLogin = async (id) => {
-    try { setLogin(await rp(`/panels/${id}/check`, { method: 'POST', body: {} })); } catch (ex) { setLogin({ ok: false, reason: ex.message }); }
+    try { const r = await rp(`/panels/${id}/check`, { method: 'POST', body: {} }); setLogin(r); rememberStats(id, r); } catch (ex) { forgetStats(id); setLogin({ ok: false, reason: ex.message }); }
   };
   const remove = async () => { if (await removePanel(form, saved)) { toast('Painel removido.'); onSaved?.(); close(); } };
   const body = () => ({ username: line.username.trim(), months: Number(line.months) });

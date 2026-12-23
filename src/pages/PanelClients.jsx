@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { rp } from '../api.js';
 import { money, whatsapp } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, Callout, CopyButton, Empty, Field, LoadError, Page, RowActions, Tabs, copyText, notifyChanged, useLoad, useUi } from '../ui.jsx';
 import { NewPanelClient } from './activate.jsx';
 import { hueOf, initials } from './ClientCard.jsx';
+import { PanelStats, rememberStats } from './PanelStats.jsx';
 
 const br = (d) => (d ? d.split('-').reverse().join('/') : 'sem data');
 const plain = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -27,6 +28,7 @@ export default function PanelClients({ panel }) {
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
   const load = useLoad(() => rp(`/panels/${panel.id}/clients`), [panel.id], { live: false }); // cada leitura entra no painel IPTV: só ao abrir, ao agir ou em Atualizar
+  useEffect(() => { if (load.data?.account) rememberStats(panel.id, { ...load.data.account, clients: load.data.clients.length }); }, [load.data, panel.id]);
   if (load.error && !load.data) return <LoadError load={load} />;
   if (!load.data) return <div className="cl-list" aria-busy="true" aria-label="Buscando no painel">{[1, 2, 3].map((i) => <div key={i} className="cl-card cl-skel"><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>)}</div>;
   const { clients, trash, caps, account, options } = load.data;
@@ -154,11 +156,7 @@ export default function PanelClients({ panel }) {
         {caps.trash ? <Tabs tabs={[['live', `Clientes (${clients.length})`], ['trash', `Lixeira${trash ? ` (${trash.length})` : ''}`]]} value={tab} onChange={(k) => { setTab(k); setShown(PAGE); }} /> : <b>{clients.length} cliente{clients.length === 1 ? '' : 's'}</b>}
         {caps.create && <button type="button" className="btn primary" onClick={create}><Icon name="user-plus" />Novo cliente</button>}
       </div>
-      {account && <div className={`pc-account${account.blocked || account.late ? ' is-bad' : ''}`}>
-        <Icon name="wallet" className="icon--sm" />
-        <span><b>{account.blocked ? 'Sua conta neste painel está bloqueada.' : account.late ? 'A mensalidade deste painel está atrasada.' : 'Sua conta neste painel'}</b>
-          {account.monthly ? <>{account.dueDate && ` Mensalidade vence em ${br(account.dueDate)}.`}{account.perClient > 0 && ` ${money(Math.round(account.perClient * 100))} por cliente ativo · ${account.active} no painel.`}</> : ` ${account.credits} créditos.`}</span>
-      </div>}
+      {account && <PanelStats stats={{ ...account, clients: clients.length }} />}
       {caps.source === 'local' && <Callout>Este tipo de painel não informa a lista de clientes. Aqui aparecem os que têm TV ativa nos DNS dele.</Callout>}
       {tab === 'live' && <div className="trial-strip pc-chips">
         {Object.entries(FILTERS).filter(([k]) => k !== 'noTv' || caps.source === 'panel').map(([k, [label, fn]]) => <button key={k} type="button" aria-pressed={filter === k} className={`trial-chip${filter === k ? ' on' : ''}`} onClick={() => { setFilter(k); setShown(PAGE); }}>{label} <b>{clients.filter(fn).length}</b></button>)}
