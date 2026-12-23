@@ -5,7 +5,7 @@ import { date } from './format.js';
 import { Login, ResetPassword, Signup } from './pages/Auth.jsx';
 import Home from './pages/Home.jsx';
 import Clients from './pages/Clients.jsx';
-import { PanelClientsPage, clientPanels } from './pages/PanelClients.jsx';
+import { PanelClientsPage } from './pages/PanelClients.jsx';
 import Dns from './pages/Dns.jsx';
 import WhatsApp from './pages/WhatsApp.jsx';
 import Broadcast from './pages/Broadcast.jsx';
@@ -26,7 +26,7 @@ import { Callout } from './ui.jsx';
 const PAGES = [
   { id: 'painel', icon: 'layout-dashboard', label: 'Painel', page: Home },
   { id: 'clientes', icon: 'users', label: 'Clientes e TVs', page: Clients },
-  { id: 'clientes-painel', icon: 'monitor-smartphone', label: 'Clientes Painel', page: PanelClientsPage, needsPanel: true }, // só com o Neey Imports configurado
+  { id: 'clientes-painel', icon: 'layers', label: 'Clientes do painel', page: PanelClientsPage, hidden: true }, // cada painel tem o próprio item no menu lateral
   { id: 'revendas', icon: 'briefcase', label: 'Minhas revendas', page: Resellers, network: true },
   { id: 'codigos', icon: 'server', label: 'Painéis e DNS', page: Dns },
   { id: 'whatsapp', icon: 'phone', label: 'WhatsApp', page: WhatsApp },
@@ -85,14 +85,14 @@ function Panel({ route }) {
     return () => { clearInterval(timer); window.removeEventListener('focus', reload); window.removeEventListener('data-changed', reload); };
   }, [reload]);
 
-  // "Clientes Painel" aparece no menu quando há um painel com gestão de clientes (Neey Imports). Confere de novo ao salvar/remover e ao entrar ou sair de Painéis e DNS.
-  const [hasPanel, setHasPanel] = useState(false);
+  // Os painéis IPTV ficam no menu lateral. Confere de novo ao salvar/remover e ao entrar ou sair de Painéis e DNS.
+  const [panels, setPanels] = useState([]);
   const inDns = route.startsWith('codigos');
   const live = !!me && me.state !== 'disabled';
   useEffect(() => {
     if (!live) return undefined;
     let on = true;
-    const check = () => clientPanels().then((l) => { if (on) setHasPanel(l.length > 0); }, () => {});
+    const check = () => rp('/panels').then((r) => { if (on) setPanels(r.panels); }, () => {});
     check(); window.addEventListener('panel-config', check);
     return () => { on = false; window.removeEventListener('panel-config', check); };
   }, [live, inDns]);
@@ -110,13 +110,12 @@ function Panel({ route }) {
 
   const disabled = me.state === 'disabled';
   const pages = PAGES.filter((p) => (!p.network || me.canBuyCredits) && (!disabled || p.whenDisabled))
-    .map((p) => (p.needsPanel ? { ...p, hidden: !hasPanel } : p))
     .map((p) => (!me.canBuyCredits && p.resellerLabel ? { ...p, label: p.resellerLabel } : p));
   const [section, subRoute] = route.split('/');
   const current = pages.find((p) => p.id === section) || (disabled ? null : pages[0]);
   const Current = current?.page || Disabled;
   return (
-    <Shell me={me} nav={pages} route={current?.id || ''} badges={{ suporte: chat.total }}>
+    <Shell me={me} nav={pages} route={current?.id || ''} sub={subRoute} panels={disabled ? null : panels} badges={{ suporte: chat.total }}>
       {me.state === 'grace' && (
         <div className="page" style={{ marginBottom: 18 }}>
           <Callout tone="danger" icon="circle-alert">

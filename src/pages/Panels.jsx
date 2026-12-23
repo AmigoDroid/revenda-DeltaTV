@@ -151,7 +151,7 @@ export default function Panels({ sub }) {
           <section className="pn-empty">
             <span><Icon name="layers" className="icon--xl" /></span>
             <h2>Adicione seu primeiro painel</h2>
-            <p>Com o painel cadastrado, o DeltaTV renova o cliente nele quando o Pix é pago. No Neey Imports você também cria, edita e apaga clientes por aqui.</p>
+            <p>Com o painel cadastrado, o DeltaTV renova o cliente nele quando o Pix é pago. Em vários tipos você também cria, edita e apaga clientes por aqui.</p>
             <button type="button" className="btn primary" onClick={() => panelForm()}><Icon name="plus" />Adicionar painel</button>
           </section>
         )}
@@ -165,7 +165,7 @@ export default function Panels({ sub }) {
                 <small className="mono">{[p.host, p.userId].filter(Boolean).join(' · ')}</small>
               </div>
               <div className="cl-quick">
-                {p.clients && <a className="btn small primary" href={`#/clientes-painel/${p.id}`}><Icon name="users" className="icon--sm" />Clientes</a>}
+                <a className="btn small primary" href={`#/clientes-painel/${p.id}`}><Icon name="users" className="icon--sm" />Clientes</a>
                 <button type="button" className="btn small" onClick={() => panelForm(p)}><Icon name="pencil" className="icon--sm" />Editar e testar</button>
                 <button type="button" className="btn small ghost icon-only" aria-label={`Remover o painel ${p.name}`} title="Remover painel" onClick={() => dropPanel(p)}><Icon name="trash-2" className="icon--sm" /></button>
               </div>

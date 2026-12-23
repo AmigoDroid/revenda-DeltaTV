@@ -34,7 +34,7 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
   const [picked, setPicked] = useState(() => new Set(panel ? panel.dns.map((d) => d.id) : startDns));
   const [login, setLogin] = useState(null);
   const [f, setF] = useState({ type: panel?.type || '', url: '', apiKey: '', secret: '', headers: '', userId: panel?.userId || '',
-    method: panel?.method || '', message: panel?.message || '', body: panel?.body || '', packages: panel?.packages || {} });
+    method: panel?.method || '', message: panel?.message || '', body: panel?.body || '', bouquets: panel?.bouquets || '', packages: panel?.packages || {} });
   const [line, setLine] = useState({ username: '', months: 1 });
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -53,16 +53,16 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
     try {
       const body = { type: f.type };
       for (const k of ['url', 'apiKey', 'secret', 'headers']) if (has(k) && f[k].trim()) body[k] = f[k].trim();
-      for (const k of ['userId', 'method', 'message', 'body']) if (has(k)) body[k] = f[k];
+      for (const k of ['userId', 'method', 'message', 'body', 'bouquets']) if (has(k)) body[k] = f[k];
       if (has('packages')) body.packages = Object.fromEntries(PERIODS.map(([m]) => [m, String(f.packages[m] || '').trim()]));
       const next = await rp(saved ? base : '/panels', { method: saved ? 'PATCH' : 'POST', body: { name: name.trim() || def.label.slice(0, 60), config: body, providerIds: [...picked] } });
       setSaved(next); setName(next.name); setLogin(null);
       setF((s) => ({ ...s, url: '', apiKey: '', secret: '', headers: '' }));
       toast(saved ? 'Painel salvo.' : 'Painel adicionado.'); onSaved?.(); window.dispatchEvent(new Event('panel-config'));
-      if (next.clients) await tryLogin(next.id);
+      if (next.caps?.check) await tryLogin(next.id);
     } catch (ex) { setError(ex.message); } finally { setBusy(''); }
   };
-  // Painel com usuário e senha: confere o login na hora, sem mudar nada lá.
+  // Confere o acesso na hora, sem mudar nada no painel.
   const tryLogin = async (id) => {
     try { setLogin(await rp(`/panels/${id}/check`, { method: 'POST', body: {} })); } catch (ex) { setLogin({ ok: false, reason: ex.message }); }
   };
@@ -96,6 +96,7 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
         {has('apiKey') && f.type !== 'neey' && <Field label={def.labels.apiKey} hint={keep('apiKey')}><input type="password" value={f.apiKey} onChange={set('apiKey')} required={!kept.apiKey} autoComplete="new-password" /></Field>}
         {has('secret') && <Field label={def.labels.secret} hint={keep('secret')}><input type="password" value={f.secret} onChange={set('secret')} required={!kept.secret} autoComplete="new-password" /></Field>}
         {has('userId') && f.type !== 'neey' && <Field label={def.labels.userId}><input value={f.userId} onChange={set('userId')} required spellCheck={false} maxLength={80} /></Field>}
+        {has('bouquets') && <Field label={def.labels.bouquets} hint="Ex.: 1, 2, 5. São os canais que um cliente criado por aqui recebe."><input value={f.bouquets} onChange={set('bouquets')} spellCheck={false} maxLength={300} /></Field>}
         {has('packages') && (
           <div className="tg-grid" role="group" aria-label="ID do pacote de cada período">
             {PERIODS.map(([m, label]) => <Field key={m} label={`Pacote de ${label}${def.packagesRequired ? '' : ' (opcional)'}`}>
@@ -117,7 +118,7 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
           })}
         </fieldset>}
         {error && <p className="error" role="alert">{error}</p>}
-        {login && <div className={`tg-check ${login.ok ? 'ok' : 'bad'}`} role="status"><b><Icon name={login.ok ? 'circle-check' : 'circle-alert'} />{login.ok ? `Login certo: ${login.clients} cliente${login.clients === 1 ? '' : 's'} no painel.` : login.reason}</b></div>}
+        {login && <div className={`tg-check ${login.ok ? 'ok' : 'bad'}`} role="status"><b><Icon name={login.ok ? 'circle-check' : 'circle-alert'} />{login.ok ? [`Acesso certo${login.account ? ` (conta de ${login.account})` : ''}`, login.clients != null && `${login.clients} cliente${login.clients === 1 ? '' : 's'} no painel`, login.credits != null && !login.monthly && `${login.credits} créditos`].filter(Boolean).join(' · ') : login.reason}</b></div>}
         <div className="btn-row">
           <button className="btn primary" type="submit" disabled={!!busy || !f.type}>{busy === 'save' ? 'Salvando…' : saved ? 'Salvar' : 'Adicionar painel'}</button>
           {saved && <button className="btn ghost danger" type="button" onClick={remove} disabled={!!busy}>Remover painel</button>}

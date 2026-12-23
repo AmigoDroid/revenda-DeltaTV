@@ -2,7 +2,7 @@ import { Avatar } from './avatar.jsx';
 import { realtimeConnected } from './realtime.js';
 import { logoSrc, useBrand } from './brand.jsx';
 import Bell from './bell.jsx';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { logout, rp } from './api.js';
 import { ago, date, levelName } from './format.js';
@@ -121,7 +121,7 @@ function DownloadMenu() {
   );
 }
 
-export default function Shell({ me, nav, route, children, badges = {} }) {
+export default function Shell({ me, nav, route, sub, panels = null, children, badges = {} }) {
   const activate = useActivate();
   const [dark, setDark] = useState(() => window.ppTheme.get() === 'dark');
   const [menu, setMenu] = useState(false);
@@ -129,7 +129,7 @@ export default function Shell({ me, nav, route, children, badges = {} }) {
   const disabled = me.state === 'disabled';
   const master = Boolean(me.canBuyCredits);
 
-  useEffect(() => { setMenu(false); user.setOpen(false); window.scrollTo({ top: 0 }); }, [route]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setMenu(false); user.setOpen(false); window.scrollTo({ top: 0 }); }, [route, sub]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.body.classList.toggle('nav-open', menu); return () => document.body.classList.remove('nav-open'); }, [menu]);
   useEffect(() => { const h = (e) => { if (e.key === 'Escape') { setMenu(false); user.setOpen(false); } }; document.addEventListener('keydown', h); return () => document.removeEventListener('keydown', h); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -141,7 +141,6 @@ export default function Shell({ me, nav, route, children, badges = {} }) {
   const dueTone = dueToday ? 'is-late is-today' : me.daysLeft <= 3 ? 'is-late' : me.daysLeft <= 7 ? 'is-near' : 'is-ok';
   const dueLabel = dueToday ? 'Vence hoje' : me.daysLeft < 0 || me.state === 'grace' || disabled ? 'Venceu' : 'Vence';
   const brand = useBrand(me.brand);
-  const panelPage = nav.find((p) => p.needsPanel && !p.hidden);
 
   return (
     <div className="shell">
@@ -151,7 +150,16 @@ export default function Shell({ me, nav, route, children, badges = {} }) {
         </div>
         <nav className="side-nav">
           {nav.filter((p) => !p.hidden).map((p) => (
-            <a key={p.id} href={`#/${p.id}`} className={route === p.id ? 'active' : undefined} aria-current={route === p.id ? 'page' : undefined}><Icon name={p.icon} />{p.label}{badges[p.id] > 0 && <span className="nav-badge" aria-label={`${badges[p.id]} mensagem(ns) nova(s)`}>{badges[p.id] > 99 ? '99+' : badges[p.id]}</span>}</a>
+            <Fragment key={p.id}>
+              <a href={`#/${p.id}`} className={route === p.id ? 'active' : undefined} aria-current={route === p.id ? 'page' : undefined}><Icon name={p.icon} />{p.label}{badges[p.id] > 0 && <span className="nav-badge" aria-label={`${badges[p.id]} mensagem(ns) nova(s)`}>{badges[p.id] > 99 ? '99+' : badges[p.id]}</span>}</a>
+              {p.id === 'clientes' && panels && (
+                <div className="side-panels" role="group" aria-label="Painéis IPTV">
+                  <span>Painéis IPTV</span>
+                  {panels.map((x, i) => { const on = route === 'clientes-painel' && (sub ? sub === x.id : i === 0); return <a key={x.id} href={`#/clientes-painel/${x.id}`} title={x.label} className={on ? 'active' : undefined} aria-current={on ? 'page' : undefined}><Icon name="layers" /><b>{x.name}</b></a>; })}
+                  <a href="#/codigos/novo-painel" className="side-add"><Icon name="plus" />Adicionar painel</a>
+                </div>
+              )}
+            </Fragment>
           ))}
         </nav>
         <div className="side-foot">
@@ -195,10 +203,9 @@ export default function Shell({ me, nav, route, children, badges = {} }) {
         </header>
         <main className="content">{children}</main>
         {!disabled && (
-          <nav className={`bottom-nav${panelPage ? ' bottom-nav--6' : ''}`} aria-label="Atalhos">
+          <nav className="bottom-nav" aria-label="Atalhos">
             <a href="#/painel" className={route === 'painel' ? 'active' : undefined}><Icon name="layout-dashboard" /><span>Painel</span></a>
             <a href="#/clientes" className={route === 'clientes' ? 'active' : undefined}><Icon name="users" /><span>Clientes</span></a>
-            {panelPage && <a href={`#/${panelPage.id}`} className={route === panelPage.id ? 'active' : undefined}><Icon name={panelPage.icon} /><span>{panelPage.label}</span></a>}
             <button type="button" className="bottom-main" onClick={() => { setMenu(false); activate(); }}><i><Icon name="plus" className="icon--lg" /></i><span>Ativar</span></button>
             {master
               ? <a href="#/revendas" className={route === 'revendas' ? 'active' : undefined}><Icon name="briefcase" /><span>Revendas</span></a>

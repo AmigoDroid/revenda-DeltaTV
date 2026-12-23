@@ -19,7 +19,7 @@ const FILTERS = {
   noTv: ['Sem TV', (c) => !c.tvs.length],
 };
 
-/** Clientes do painel IPTV (Neey Imports), cruzados com as TVs do Revenda Pro. Criar, editar, renovar, ver o acesso, ativar numa TV e apagar. */
+/** Clientes de um painel IPTV, cruzados com as TVs do Revenda Pro. `caps` (do servidor) diz o que aquele tipo de painel permite; o resto nem aparece. */
 export default function PanelClients({ panel }) {
   const { form, toast, openDrawer } = useUi();
   const [shown, setShown] = useState(PAGE);
@@ -29,25 +29,32 @@ export default function PanelClients({ panel }) {
   const load = useLoad(() => rp(`/panels/${panel.id}/clients`), [panel.id], { live: false }); // cada leitura entra no painel IPTV: só ao abrir, ao agir ou em Atualizar
   if (load.error && !load.data) return <LoadError load={load} />;
   if (!load.data) return <div className="cl-list" aria-busy="true" aria-label="Buscando no painel">{[1, 2, 3].map((i) => <div key={i} className="cl-card cl-skel"><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>)}</div>;
-  const { clients, trash } = load.data;
+  const { clients, trash, caps } = load.data;
   const match = (c) => !q.trim() || plain(`${c.name} ${c.username} ${c.phone}`).includes(plain(q.trim()));
-  const rows = (tab === 'trash' ? trash || [] : clients.filter(FILTERS[filter][1])).filter(match);
+  const rows = (tab === 'trash' && caps.trash ? trash || [] : clients.filter(FILTERS[filter][1])).filter(match);
 
   const base = `/panels/${panel.id}/clients`;
   const packages = [...new Set(clients.map((c) => c.package).filter(Boolean))].sort();
   const cardField = (c) => (c.tvs.some((t) => t.clientId) ? [{ name: 'card', label: 'Vencimento na ficha do DeltaTV', value: 'yes', options: [['yes', 'Atualizar junto'], ['no', 'Não mexer na ficha']] }] : []);
   const done = (msg) => { toast(msg); load.reload(); notifyChanged(); };
 
-  const create = () => openDrawer({ kicker: 'Clientes Painel', title: 'Novo cliente', meta: panel.name, body: ({ close }) => <NewPanelClient panel={panel} close={close} onCreated={load.reload} /> });
+  const create = () => openDrawer({ kicker: 'Criar no painel', title: 'Novo cliente', meta: panel.name, body: ({ close }) => <NewPanelClient panel={panel} caps={caps} close={close} onCreated={load.reload} /> });
 
   const renew = async (c) => {
-    let r;
+    let r; let packs = null;
+    if (caps.period === 'package') {
+      try { packs = (await rp(`/panels/${panel.id}/packages`)).packages.filter((p) => p.months); } catch (ex) { toast(ex.message, 'bad'); return; }
+      if (!packs.length) { toast('Sua conta não tem pacotes pagos com período em meses.', 'bad'); return; }
+    }
+    if (!packs && !caps.months.length) { toast('Informe os IDs dos pacotes em Painéis e DNS → Editar e testar.', 'bad'); return; }
     if (await form({
       title: `Renovar ${c.name || c.username}`, submit: 'Renovar',
       text: `${c.trial ? 'Este cliente é teste e vira oficial. ' : ''}${c.expired || c.trial ? 'O período conta a partir de hoje.' : `O período soma ao vencimento atual (${br(c.until)}).`} Renova de verdade no painel IPTV.`,
-      fields: [{ name: 'months', label: 'Período', value: 1, options: PERIODS }, ...cardField(c)],
-      onSubmit: async (v) => { r = await rp(`${base}/renew`, { method: 'POST', body: { username: c.username, months: Number(v.months), syncCard: v.card === 'yes', confirm: true } }); },
-    })) done(`Renovado: vence em ${br(r.until)}.`);
+      fields: [packs
+        ? { name: 'pack', label: 'Pacote', value: (packs.find((p) => p.name === c.package) || packs[0]).id, options: packs.map((p) => [p.id, `${p.name} · ${p.months === 1 ? '1 mês' : `${p.months} meses`}${p.credits ? ` · ${p.credits} crédito${p.credits === 1 ? '' : 's'}` : ''}`]) }
+        : { name: 'months', label: 'Período', value: caps.months[0], options: PERIODS.filter(([m]) => caps.months.includes(m)) }, ...cardField(c)],
+      onSubmit: async (v) => { const p = packs?.find((x) => x.id === v.pack); r = await rp(`${base}/renew`, { method: 'POST', body: { username: c.username, months: p ? p.months : Number(v.months), ...(p ? { packageId: p.id } : {}), syncCard: v.card === 'yes', confirm: true } }); },
+    })) done(r.until ? `Renovado: vence em ${br(r.until)}.` : 'O painel confirmou a renovação, mas não informou a nova data. Confira uma vez no painel.');
   };
 
   const edit = async (c) => {
@@ -62,17 +69,17 @@ export default function PanelClients({ panel }) {
         ...cardField(c),
         { name: 'price', label: 'Valor mensal (R$)', value: c.priceCents != null ? (c.priceCents / 100).toFixed(2) : '', type: 'number', min: 0, step: '0.01' },
         { name: 'notes', label: 'Observação', value: c.notes, maxLength: 500 },
-      ],
+      ].filter((f) => f.name === 'card' ? caps.edit.includes('until') : caps.edit.includes(f.name === 'price' ? 'priceCents' : f.name)),
       onSubmit: async (v) => {
         // Só o que mudou: o resto fica como está no painel.
-        const patch = {}; const price = v.price === '' ? null : Math.round(Number(v.price) * 100);
-        if (v.name.trim() !== c.name.trim()) patch.name = v.name.trim();
-        if (v.phone.trim() !== c.phone.trim()) patch.phone = v.phone.trim();
-        if (v.packageName !== c.package) patch.packageName = v.packageName;
-        if (Number(v.connections) !== c.screens) patch.connections = Number(v.connections);
-        if (v.until && v.until !== c.until) patch.until = v.until;
-        if ((price || 0) !== (c.priceCents || 0)) patch.priceCents = price || 0;
-        if (v.notes.trim() !== c.notes.trim()) patch.notes = v.notes.trim();
+        const patch = {}; const can = (k) => caps.edit.includes(k); const price = v.price === '' ? null : Math.round(Number(v.price) * 100);
+        if (can('name') && v.name.trim() !== c.name.trim()) patch.name = v.name.trim();
+        if (can('phone') && v.phone.trim() !== c.phone.trim()) patch.phone = v.phone.trim();
+        if (can('packageName') && v.packageName !== c.package) patch.packageName = v.packageName;
+        if (can('connections') && Number(v.connections) !== c.screens) patch.connections = Number(v.connections);
+        if (can('until') && v.until && v.until !== c.until) patch.until = v.until;
+        if (can('priceCents') && (price || 0) !== (c.priceCents || 0)) patch.priceCents = price || 0;
+        if (can('notes') && v.notes.trim() !== c.notes.trim()) patch.notes = v.notes.trim();
         if (!Object.keys(patch).length) throw new Error('Você não mudou nada.');
         await rp(base, { method: 'PATCH', body: { panelClientId: c.id, username: c.username, patch, syncCard: v.card === 'yes' } });
       },
@@ -129,14 +136,23 @@ export default function PanelClients({ panel }) {
     })) { toast('Cliente apagado de vez.'); load.reload(); }
   };
 
+  const block = async (c) => {
+    if (await form({
+      title: c.blocked ? `Liberar ${c.name || c.username}?` : `Bloquear ${c.name || c.username}?`, submit: c.blocked ? 'Sim, liberar' : 'Sim, bloquear', cancel: 'Não', danger: !c.blocked,
+      text: c.blocked ? 'O cliente volta a funcionar com o mesmo usuário e senha.' : 'O cliente para de funcionar até você liberar. Nada é apagado.',
+      onSubmit: () => rp(`${base}/block`, { method: 'POST', body: { panelClientId: c.id, username: c.username, on: !c.blocked, confirm: true } }),
+    })) done(c.blocked ? 'Cliente liberado.' : 'Cliente bloqueado.');
+  };
+
   return (
     <div className="pc">
       <div className="pc-top">
-        <Tabs tabs={[['live', `Clientes (${clients.length})`], ['trash', `Lixeira${trash ? ` (${trash.length})` : ''}`]]} value={tab} onChange={(k) => { setTab(k); setShown(PAGE); }} />
-        <button type="button" className="btn primary" onClick={create}><Icon name="user-plus" />Novo cliente</button>
+        {caps.trash ? <Tabs tabs={[['live', `Clientes (${clients.length})`], ['trash', `Lixeira${trash ? ` (${trash.length})` : ''}`]]} value={tab} onChange={(k) => { setTab(k); setShown(PAGE); }} /> : <b>{clients.length} cliente{clients.length === 1 ? '' : 's'}</b>}
+        {caps.create && <button type="button" className="btn primary" onClick={create}><Icon name="user-plus" />Novo cliente</button>}
       </div>
+      {caps.source === 'local' && <Callout>Este tipo de painel não informa a lista de clientes. Aqui aparecem os que têm TV ativa nos DNS dele.</Callout>}
       {tab === 'live' && <div className="trial-strip pc-chips">
-        {Object.entries(FILTERS).map(([k, [label, fn]]) => <button key={k} type="button" aria-pressed={filter === k} className={`trial-chip${filter === k ? ' on' : ''}`} onClick={() => { setFilter(k); setShown(PAGE); }}>{label} <b>{clients.filter(fn).length}</b></button>)}
+        {Object.entries(FILTERS).filter(([k]) => k !== 'noTv' || caps.source === 'panel').map(([k, [label, fn]]) => <button key={k} type="button" aria-pressed={filter === k} className={`trial-chip${filter === k ? ' on' : ''}`} onClick={() => { setFilter(k); setShown(PAGE); }}>{label} <b>{clients.filter(fn).length}</b></button>)}
       </div>}
       {tab === 'trash' && <Callout>{trash ? 'O painel guarda aqui os clientes apagados. Para renovar um deles, restaure antes no painel.' : 'Não consegui ler a lixeira do painel agora.'}</Callout>}
       <div className="pc-search">
@@ -145,11 +161,11 @@ export default function PanelClients({ panel }) {
         {tab === 'trash' && trash?.length > 0 && <button type="button" className="btn danger" onClick={emptyTrash}><Icon name="trash-2" className="icon--sm" />Esvaziar lixeira ({trash.length})</button>}
       </div>
       {load.error && <LoadError load={load} />}
-      {!rows.length && <Empty title="Nenhum cliente aqui" text={tab === 'trash' ? 'A lixeira está vazia.' : 'Mude o filtro ou a busca.'} />}
+      {!rows.length && <Empty title="Nenhum cliente aqui" text={tab === 'trash' ? 'A lixeira está vazia.' : clients.length ? 'Mude o filtro ou a busca.' : caps.source === 'local' && !panel.dns.length ? 'Coloque um DNS neste painel, em Painéis e DNS.' : 'Este painel ainda não tem clientes.'} />}
       <div className="cl-list">
         {rows.slice(0, shown).map((c) => (tab === 'trash'
           ? <TrashItem key={c.id} c={c} onPurge={() => purgeIt(c)} />
-          : <Item key={c.id} c={c} on={{ renew, edit, access, activate, useDate, trash: trashIt }} />))}
+          : <Item key={c.id} c={c} caps={caps} on={{ renew, edit, access, activate, useDate, block, trash: trashIt, purge: purgeIt }} />))}
       </div>
       {rows.length > shown && <button type="button" className="btn pc-more" onClick={() => setShown(shown + PAGE)}>Mostrar mais ({rows.length - shown})</button>}
     </div>
@@ -163,9 +179,10 @@ function UserCopy({ text }) {
 }
 
 /** Um cliente do painel, no mesmo desenho dos cartões de "Clientes e TVs". */
-function Item({ c, on }) {
+function Item({ c, caps, on }) {
   const tone = toneOf(c);
   const name = c.name || 'Sem nome';
+  const canEdit = caps.edit.length > 0;
   const wa = whatsapp(c.phone);
   const differs = c.until && c.tvs.some((t) => t.clientId && t.dueDate !== c.until);
   return (
@@ -173,23 +190,27 @@ function Item({ c, on }) {
       <header className="cl-head">
         <Avatar c={c} />
         <div className="cl-who">
-          <button type="button" className="cl-name" onClick={() => on.edit(c)} title="Editar">{name}</button>
+          {canEdit ? <button type="button" className="cl-name" onClick={() => on.edit(c)} title="Editar">{name}</button> : <b className="pc-tname">{name}</b>}
           <div className="cl-tags">
             <Badge tone={tone}>{leftText(c)}</Badge>
             {c.trial && <Badge tone="info">Teste</Badge>}
+            {c.blocked && <Badge tone="bad">Bloqueado</Badge>}
+            {c.unread && <Badge>Data da ficha</Badge>}
             {c.online > 0 && <Badge tone="ok">Assistindo agora</Badge>}
           </div>
           <div className="cl-contact"><span><Icon name="user" className="icon--xs" /><UserCopy text={c.username} /></span>{c.phone && <span><Icon name="phone" className="icon--xs" />{c.phone}</span>}</div>
         </div>
         <div className="cl-quick">
           <button type="button" className="btn small primary" onClick={() => on.renew(c)}><Icon name="history" className="icon--sm" />Renovar</button>
-          <button type="button" className="btn small" onClick={() => on.edit(c)}><Icon name="pencil" className="icon--sm" />Editar</button>
+          {canEdit && <button type="button" className="btn small" onClick={() => on.edit(c)}><Icon name="pencil" className="icon--sm" />Editar</button>}
           {wa && <a className="btn small" href={wa} target="_blank" rel="noopener noreferrer"><Icon name="message-circle" className="icon--sm" />WhatsApp</a>}
           <RowActions label="Mais" items={[
             { label: 'Ver usuário e senha', onClick: () => on.access(c) },
             !c.expired && { label: c.tvs.length ? 'Ativar em mais uma TV' : 'Ativar numa TV', onClick: () => on.activate(c) },
             differs && { label: 'Usar este vencimento na ficha', onClick: () => on.useDate(c) },
-            { label: 'Mover para a lixeira', danger: true, onClick: () => on.trash(c) },
+            caps.block && { label: c.blocked ? 'Liberar' : 'Bloquear', danger: !c.blocked, onClick: () => on.block(c) },
+            caps.trash && { label: 'Mover para a lixeira', danger: true, onClick: () => on.trash(c) },
+            caps.purge && { label: 'Apagar de vez', danger: true, onClick: () => on.purge(c) },
           ]} />
         </div>
       </header>
@@ -201,12 +222,12 @@ function Item({ c, on }) {
         </section>
         <section className="cl-box">
           <span className="cl-k"><Icon name="package" className="icon--xs" />Pacote</span>
-          <b className="cl-v">{c.package || '—'}</b>
+          <b className="cl-v">{c.package || 'Não informado'}</b>
           <span className="cl-s">{c.priceCents != null ? `${money(c.priceCents)}/mês` : 'Sem valor'}</span>
         </section>
         <section className="cl-box">
           <span className="cl-k"><Icon name="monitor" className="icon--xs" />Telas</span>
-          <b className="cl-v">{c.online} <small>em uso de {c.screens}</small></b>
+          <b className="cl-v">{c.unread ? '—' : c.online} <small>{c.unread ? 'servidor não respondeu' : `em uso de ${c.screens}`}</small></b>
           <span className="pc-dots" aria-hidden="true">{Array.from({ length: Math.min(c.screens, 10) }, (_, i) => <i key={i} className={i < c.online ? 'on' : ''} />)}</span>
         </section>
         <section className="cl-box">
@@ -217,7 +238,7 @@ function Item({ c, on }) {
             : <><b className="cl-v muted">Nenhuma</b>{!c.expired && <button type="button" className="cl-link" onClick={() => on.activate(c)}>Ativar numa TV</button>}</>}
         </section>
       </div>
-      {c.notes && <p className="cl-notes"><Icon name="pencil" className="icon--xs" />{c.notes}</p>}
+      {c.notes && c.notes !== c.name && <p className="cl-notes"><Icon name="pencil" className="icon--xs" />{c.notes}</p>}
     </article>
   );
 }
@@ -251,23 +272,23 @@ function Access({ base, c, dns }) {
   );
 }
 
-/** Painéis em que dá para gerenciar os clientes daqui (Neey Imports), com o endereço de cada DNS. */
+/** Os painéis da revenda, com o endereço de cada DNS. */
 export async function clientPanels() {
   const [iptv, providers] = await Promise.all([rp('/panels'), rp('/providers')]);
   const url = new Map(providers.data.map((p) => [p.id, p.baseUrl]));
-  return iptv.panels.filter((p) => p.clients).map((p) => ({ ...p, dns: p.dns.map((d) => ({ ...d, baseUrl: url.get(d.id) || '' })) }));
+  return iptv.panels.map((p) => ({ ...p, dns: p.dns.map((d) => ({ ...d, baseUrl: url.get(d.id) || '' })) }));
 }
 
-/** Tela "Clientes Painel" do menu (só aparece no menu quando existe um painel Neey Imports). */
+/** Clientes de um painel: cada painel tem o próprio item no menu lateral. */
 export function PanelClientsPage({ sub }) {
   const load = useLoad(clientPanels, [], { live: false });
   const list = load.data || [];
   const panel = list.find((p) => p.id === sub) || list[0];
   return (
-    <Page title="Clientes Painel" sub="Os clientes que estão no seu painel IPTV, lidos na hora.">
+    <Page title={panel?.name || 'Clientes do painel'} sub={panel ? `Clientes do painel ${panel.label}, lidos na hora.` : 'Os clientes dos seus painéis IPTV.'}
+      actions={panel && <a className="btn" href="#/codigos"><Icon name="settings" />Painéis e DNS</a>}>
       {load.error && <LoadError load={load} />}
-      {load.data && !panel && <><Empty icon="layers" title="Nenhum painel por aqui" text="Adicione seu painel Neey Imports para ver os clientes dele." /><a className="btn primary" href="#/codigos/novo-painel"><Icon name="plus" />Adicionar painel</a></>}
-      {list.length > 1 && <div className="pc-panels" role="group" aria-label="Painel">{list.map((p) => <a key={p.id} href={`#/clientes-painel/${p.id}`} aria-current={p.id === panel.id ? 'true' : undefined} className={p.id === panel.id ? 'is-on' : ''}><b>{p.name}</b><small>{p.dns.length} DNS</small></a>)}</div>}
+      {load.data && !panel && <><Empty icon="layers" title="Nenhum painel por aqui" text="Adicione um painel IPTV para ver os clientes dele." /><a className="btn primary" href="#/codigos/novo-painel"><Icon name="plus" />Adicionar painel</a></>}
       {panel && <PanelClients key={panel.id} panel={panel} />}
     </Page>
   );

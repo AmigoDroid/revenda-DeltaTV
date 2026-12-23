@@ -348,7 +348,6 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 /* ---------- Clientes do painel IPTV ---------- */
 .pc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .pc-chips { margin: 0; }
-@media (max-width: 720px) { .bottom-nav.bottom-nav--6 { grid-template-columns: repeat(6, minmax(0, 1fr)); } .bottom-nav--6 :is(a, button) { font-size: 10px; } .bottom-nav--6 span { text-align: center; line-height: 1.1; } }
 .pc-search { display: flex; gap: 8px; }
 .pc-search .control { flex: 1; min-width: 0; }
 .pc-search input { min-width: 0; width: 100%; }
@@ -369,6 +368,14 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .pc-access > div { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-md); }
 .pc-access span { color: var(--text-2); font-size: 13px; }
 .pc-access b { overflow-wrap: anywhere; }
+
+/* ---------- Painéis IPTV no menu lateral ---------- */
+.side-panels { display: grid; gap: 2px; margin: 4px 0 8px 22px; padding-left: 8px; border-left: 2px solid var(--line); }
+.side-panels > span { padding: 4px 10px 2px; font-size: 11.5px; font-weight: 700; color: var(--text-3); }
+.side-panels a { min-height: 38px; padding: 0 10px; font-size: 14px; gap: 10px; }
+.side-panels a .icon { width: 17px; height: 17px; flex: none; }
+.side-panels a b { font-weight: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-panels .side-add { color: var(--accent-text); font-weight: 600; } .side-panels .side-add .icon { color: inherit; }
 
 /* ---------- Painéis e DNS ---------- */
 .pn-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -407,10 +414,6 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .pn-pick label { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--r-md, 12px); cursor: pointer; }
 .pn-pick label input { accent-color: var(--accent); width: 17px; height: 17px; flex: none; }
 .pn-pick label span { display: grid; min-width: 0; } .pn-pick small { color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
-.pc-panels { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-.pc-panels a { display: grid; padding: 9px 16px; border: 1px solid var(--line); border-radius: var(--r-md, 12px); background: var(--surface); color: var(--text); text-decoration: none; }
-.pc-panels small { color: var(--text-2); font-size: 12px; }
-.pc-panels .is-on { border-color: var(--accent); background: var(--accent-soft); }
 @media (max-width: 1100px) { .pn-dns { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pn-dns-who, .pn-dns-act { grid-column: 1 / -1; } .pn-dns-act { justify-content: flex-start; } }
 @media (max-width: 760px) { .pn-head { grid-template-columns: auto minmax(0, 1fr); padding: 14px; } .pn-head .cl-quick { grid-column: 1 / -1; } .pn-body { padding: 12px; } .pn-dns { grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 12px; padding: 12px; } }
 
