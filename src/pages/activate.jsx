@@ -11,15 +11,15 @@ import QrScan from './QrScan.jsx';
 function ActivateForm({ close, mac: fixedMac = '', client = null, linkTo = null }) {
   const { toast } = useUi();
   const load = useLoad(async () => {
-    const [providers, codes, trial] = await Promise.all([rp('/providers'), rp('/codes'), rp('/trial-generators').catch(() => null)]);
+    const [providers, codes, trial, iptv] = await Promise.all([rp('/providers'), rp('/codes'), rp('/trial-generators').catch(() => null), rp('/panels').catch(() => null)]);
     const names = new Map(providers.data.map((p) => [p.id, p.name]));
     const live = codes.data.filter((c) => c.status !== 'revoked' && !c.revokedAt && names.has(c.providerId));
     // Teste grátis: só DNS com gerador ligado e com código.
     const gens = (trial?.generators || []).filter((g) => g.enabled && live.some((c) => c.providerId === g.providerId))
       .map((g) => ({ providerId: g.providerId, hours: g.hours, name: names.get(g.providerId) }));
-    // Cliente novo criado no painel IPTV: só DNS com o painel Neey Imports configurado e com código.
-    const makers = (trial?.generators || []).filter((g) => g.renew?.type === 'neey' && live.some((c) => c.providerId === g.providerId))
-      .map((g) => ({ providerId: g.providerId, name: names.get(g.providerId) }));
+    // Cliente novo criado no painel IPTV: só DNS que está num painel com gestão de clientes (Neey Imports) e tem código.
+    const makers = (iptv?.panels || []).filter((p) => p.clients).flatMap((p) => p.dns.filter((d) => live.some((c) => c.providerId === d.id))
+      .map((d) => ({ panelId: p.id, providerId: d.id, name: `${p.name} · ${d.name}` })));
     return { makers, codes: live.map((c) => [c.code, `${names.get(c.providerId)} (código ${c.code})`]), gens };
   });
   const [f, setF] = useState({
@@ -105,7 +105,7 @@ function ActivateForm({ close, mac: fixedMac = '', client = null, linkTo = null 
   if (load.data && !codes.length) return (
     <div className="stack">
       <Callout>Primeiro cadastre um DNS e crie o código dele.</Callout>
-      <a className="btn primary" href="#/codigos" onClick={close}><Icon name="server" />Ir para DNS e códigos</a>
+      <a className="btn primary" href="#/codigos" onClick={close}><Icon name="server" />Ir para Painéis e DNS</a>
     </div>
   );
   const macField = <>
@@ -113,7 +113,7 @@ function ActivateForm({ close, mac: fixedMac = '', client = null, linkTo = null 
     {!fixedMac && <button type="button" className="btn qr-btn" onClick={() => setScanning(true)}><Icon name="tv" className="icon--sm" />Ler QR Code da TV</button>}
     {scanning && <QrScan onClose={() => setScanning(false)} onMac={(mac) => { setF((s) => ({ ...s, mac })); setScanning(false); toast(`MAC lido: ${mac}`); }} />}
   </>;
-  const tabs = gens.length || makers.length ? <><Tabs tabs={[...(gens.length ? [['trial', 'Teste grátis']] : []), ...(makers.length ? [['create', 'Cliente novo']] : []), ['manual', 'Usuário e senha']]} value={mode} onChange={(k) => { setTab(k); setError(''); }} /><div style={{ height: 14 }} /></> : null;
+  const tabs = gens.length || makers.length ? <><Tabs tabs={[...(gens.length ? [['trial', 'Teste grátis']] : []), ...(makers.length ? [['create', 'Criar no painel']] : []), ['manual', 'Usuário e senha']]} value={mode} onChange={(k) => { setTab(k); setError(''); }} /><div style={{ height: 14 }} /></> : null;
   if (mode === 'create' && makers.length) return <PanelClient makers={makers} f={f} bind={bind} tabs={tabs} macField={macField} close={close} />;
   if (mode === 'trial' && gens.length) return (
     <form onSubmit={trial} autoComplete="off">
@@ -179,7 +179,7 @@ function ActivateForm({ close, mac: fixedMac = '', client = null, linkTo = null 
 
 const PERIODS = [[1, '1 mês'], [2, '2 meses'], [3, '3 meses'], [6, '6 meses'], [12, '12 meses']];
 /** O mesmo cadastro, aberto da tela "Clientes Painel": aqui a TV é opcional. */
-export function NewPanelClient({ provider, close, onCreated }) {
+export function NewPanelClient({ panel, close, onCreated }) {
   const { toast } = useUi();
   const [f, setF] = useState({ mac: '', name: '', phone: '', price: '' });
   const [scanning, setScanning] = useState(false);
@@ -189,7 +189,7 @@ export function NewPanelClient({ provider, close, onCreated }) {
     <button type="button" className="btn qr-btn" onClick={() => setScanning(true)}><Icon name="tv" className="icon--sm" />Ler QR Code da TV</button>
     {scanning && <QrScan onClose={() => setScanning(false)} onMac={(mac) => { setF((s) => ({ ...s, mac })); setScanning(false); toast(`MAC lido: ${mac}`); }} />}
   </>;
-  return <PanelClient makers={[{ providerId: provider.id, name: provider.name }]} f={f} bind={bind} macField={macField} close={close} macOptional onCreated={onCreated} />;
+  return <PanelClient makers={panel.dns.length ? panel.dns.map((d) => ({ panelId: panel.id, providerId: d.id, name: d.name })) : [{ panelId: panel.id, providerId: '', name: panel.name }]} f={f} bind={bind} macField={panel.dns.length ? macField : null} close={close} macOptional onCreated={onCreated} />;
 }
 
 /** Cliente novo (não é teste): cria no painel IPTV, ativa a TV e cadastra a ficha. */
@@ -202,12 +202,13 @@ function PanelClient({ makers, f, bind, tabs = null, macField, close, macOptiona
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [made, setMade] = useState(null);
-  const packs = useLoad(() => rp(`/trial-generators/${dns}/panel-packages`), [dns], { live: false });
+  const { panelId } = makers.find((m) => m.providerId === dns);
+  const packs = useLoad(() => rp(`/panels/${panelId}/packages`), [panelId], { live: false });
   const list = packs.data?.packages || [];
   const submit = async (e) => {
     e.preventDefault(); setError(''); setBusy(true);
     try {
-      setMade(await rp('/mac/panel-client', { method: 'POST', body: { mac: f.mac.trim() || null, providerId: dns, name: f.name.trim(), phone: f.phone.trim() || null, packageName: pkg,
+      setMade(await rp('/mac/panel-client', { method: 'POST', body: { mac: f.mac.trim() || null, panelId, ...(f.mac.trim() ? { providerId: dns } : {}), name: f.name.trim(), phone: f.phone.trim() || null, packageName: pkg,
         connections: Number(screens), months: Number(months), priceCents: f.price === '' ? null : Math.round(Number(f.price) * 100) } }));
       notifyChanged(); onCreated?.();
     } catch (ex) { setError(ex.message); } finally { setBusy(false); }
@@ -216,7 +217,7 @@ function PanelClient({ makers, f, bind, tabs = null, macField, close, macOptiona
     <div className="trial-done">
       <Icon name={made.ok ? 'circle-check' : 'info'} className="icon--xl" />
       <h3>{made.ok ? (made.mac ? 'Cliente criado e TV ativada!' : 'Cliente criado no painel!') : 'Cliente criado, mas a TV não ativou'}</h3>
-      <p>Usuário <b className="mono">{made.username}</b> · senha <b className="mono">{made.password}</b><br />Vence em <b>{made.dueDate.split('-').reverse().join('/')}</b> no DNS <b>{made.provider}</b>.</p>
+      <p>Usuário <b className="mono">{made.username}</b> · senha <b className="mono">{made.password}</b><br />Vence em <b>{made.dueDate.split('-').reverse().join('/')}</b> · <b>{made.provider}</b>.</p>
       {made.tvError && <Callout>{made.tvError} Não crie de novo: use a aba “Usuário e senha” com os dados acima.</Callout>}
       {made.clientError && <Callout>A ficha do cliente não foi salva: {made.clientError}</Callout>}
       <div className="btn-row"><button type="button" className="btn" onClick={() => navigator.clipboard?.writeText(`Usuário: ${made.username}\nSenha: ${made.password}`).then(() => toast('Copiado.'), () => toast('Não foi possível copiar.', 'bad'))}>Copiar acesso</button><button type="button" className="btn primary" onClick={close}>Fechar</button></div>
@@ -227,7 +228,7 @@ function PanelClient({ makers, f, bind, tabs = null, macField, close, macOptiona
       {tabs}
       <p className="muted" style={{ margin: '0 0 12px' }}>{macOptional ? 'Cria um cliente oficial no painel IPTV, com usuário e senha gerados na hora.' : 'Cria o cliente no painel IPTV, ativa a TV e cadastra a ficha. Não é teste.'}</p>
       {!macOptional && macField}
-      {makers.length > 1 && <Field label="Servidor" icon="server"><select value={dns} onChange={(e) => { setDns(e.target.value); setPkg(''); }}>{makers.map((m) => <option key={m.providerId} value={m.providerId}>{m.name}</option>)}</select></Field>}
+      {makers.length > 1 && (!macOptional || f.mac.trim()) && <Field label="DNS da TV" icon="server"><select value={dns} onChange={(e) => { setDns(e.target.value); setPkg(''); }}>{makers.map((m) => <option key={m.providerId} value={m.providerId}>{m.name}</option>)}</select></Field>}
       <Field label="Nome do cliente" icon="user"><input required autoComplete="off" maxLength={120} {...bind('name')} /></Field>
       <Field label="WhatsApp do cliente" icon="phone"><input type="tel" autoComplete="off" maxLength={30} {...bind('phone')} /></Field>
       {packs.error ? <LoadError load={packs} /> : <Field label="Pacote" hint={packs.data ? (list.length ? 'Pacotes que seus clientes já usam no painel.' : 'Digite o nome igual ao do painel.') : 'Buscando no painel…'}>

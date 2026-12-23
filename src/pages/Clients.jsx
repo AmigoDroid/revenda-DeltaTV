@@ -172,7 +172,7 @@ export default function Clients({ me, reload, sub }) {
     let info;
     try { info = await rp(`/devices/${c.device.id}/access`); } catch (e) { toast(e.message, 'bad'); return; }
     const others = info.providers.filter((p) => !p.current && p.active);
-    if (!others.length) { toast('Você só tem um DNS ativo. Cadastre outro em DNS e códigos.', 'bad'); return; }
+    if (!others.length) { toast('Você só tem um DNS ativo. Cadastre outro em Painéis e DNS.', 'bad'); return; }
     const STATE_LABEL = { healthy: 'online', slow: 'lento', down: 'fora do ar', unknown: 'sem medição' };
     let addToCode = false, force = false, result = null;
     if (await form({

@@ -20,25 +20,25 @@ const FILTERS = {
 };
 
 /** Clientes do painel IPTV (Neey Imports), cruzados com as TVs do Revenda Pro. Criar, editar, renovar, ver o acesso, ativar numa TV e apagar. */
-export default function PanelClients({ provider }) {
+export default function PanelClients({ panel }) {
   const { form, toast, openDrawer } = useUi();
   const [shown, setShown] = useState(PAGE);
   const [tab, setTab] = useState('live');
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
-  const load = useLoad(() => rp(`/trial-generators/${provider.id}/panel-clients`), [provider.id], { live: false }); // cada leitura entra no painel IPTV: só ao abrir, ao agir ou em Atualizar
+  const load = useLoad(() => rp(`/panels/${panel.id}/clients`), [panel.id], { live: false }); // cada leitura entra no painel IPTV: só ao abrir, ao agir ou em Atualizar
   if (load.error && !load.data) return <LoadError load={load} />;
   if (!load.data) return <div className="cl-list" aria-busy="true" aria-label="Buscando no painel">{[1, 2, 3].map((i) => <div key={i} className="cl-card cl-skel"><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>)}</div>;
   const { clients, trash } = load.data;
   const match = (c) => !q.trim() || plain(`${c.name} ${c.username} ${c.phone}`).includes(plain(q.trim()));
   const rows = (tab === 'trash' ? trash || [] : clients.filter(FILTERS[filter][1])).filter(match);
 
-  const base = `/trial-generators/${provider.id}/panel-clients`;
+  const base = `/panels/${panel.id}/clients`;
   const packages = [...new Set(clients.map((c) => c.package).filter(Boolean))].sort();
   const cardField = (c) => (c.tvs.some((t) => t.clientId) ? [{ name: 'card', label: 'Vencimento na ficha do DeltaTV', value: 'yes', options: [['yes', 'Atualizar junto'], ['no', 'Não mexer na ficha']] }] : []);
   const done = (msg) => { toast(msg); load.reload(); notifyChanged(); };
 
-  const create = () => openDrawer({ kicker: 'Clientes Painel', title: 'Novo cliente', meta: provider.name, body: ({ close }) => <NewPanelClient provider={provider} close={close} onCreated={load.reload} /> });
+  const create = () => openDrawer({ kicker: 'Clientes Painel', title: 'Novo cliente', meta: panel.name, body: ({ close }) => <NewPanelClient panel={panel} close={close} onCreated={load.reload} /> });
 
   const renew = async (c) => {
     let r;
@@ -79,7 +79,7 @@ export default function PanelClients({ provider }) {
     })) done('Cliente atualizado no painel.');
   };
 
-  const access = (c) => openDrawer({ kicker: 'Acesso do cliente', title: c.name || c.username, meta: provider.name, body: () => <Access base={base} c={c} dns={provider.baseUrl} /> });
+  const access = (c) => openDrawer({ kicker: 'Acesso do cliente', title: c.name || c.username, meta: panel.name, body: () => <Access base={base} c={c} dns={panel.dns} /> });
   const useDate = async (c) => {
     const cards = [...new Map(c.tvs.filter((t) => t.clientId && t.dueDate !== c.until).map((t) => [t.clientId, t])).values()];
     if (await form({
@@ -89,18 +89,19 @@ export default function PanelClients({ provider }) {
   };
 
   const activate = async (c) => {
+    if (!panel.dns.length) { toast('Este painel ainda não tem DNS. Coloque um em Painéis e DNS.', 'bad'); return; }
     if (await form({
       title: `Ativar ${c.name || c.username} numa TV`, submit: 'Ativar',
       text: 'Abra o DeltaTV na TV: o MAC aparece na tela. A ficha do cliente é criada com o vencimento do painel.',
-      fields: [{ name: 'mac', label: 'MAC da TV', required: true, placeholder: 'AA:BB:CC:DD:EE:FF' }],
+      fields: [{ name: 'mac', label: 'MAC da TV', required: true, placeholder: 'AA:BB:CC:DD:EE:FF' }, ...(panel.dns.length > 1 ? [{ name: 'dns', label: 'DNS', value: panel.dns[0].id, options: panel.dns.map((d) => [d.id, d.name]) }] : [])],
       onSubmit: async (v) => {
-        const r = await rp('/mac/panel-activate', { method: 'POST', body: { mac: v.mac.trim(), providerId: provider.id, panelClientId: c.id } });
+        const r = await rp('/mac/panel-activate', { method: 'POST', body: { mac: v.mac.trim(), panelId: panel.id, providerId: v.dns || panel.dns[0].id, panelClientId: c.id } });
         if (r.clientError) toast(`TV ativada, mas a ficha não foi salva: ${r.clientError}`, 'bad'); else toast(`TV ativada para ${r.name}.`);
       },
     })) { load.reload(); notifyChanged(); }
   };
 
-  const erase = (c, purge) => rp(`/trial-generators/${provider.id}/panel-clients/${purge ? 'purge' : 'trash'}`, { method: 'POST', body: { panelClientId: c.id, username: c.username, confirm: true } });
+  const erase = (c, purge) => rp(`${base}/${purge ? 'purge' : 'trash'}`, { method: 'POST', body: { panelClientId: c.id, username: c.username, confirm: true } });
   const confirmField = { name: 'check', label: 'Digite apagar para confirmar', required: true, autoComplete: 'off', autoCapitalize: 'none' };
   const mustType = (v) => { if (plain(v.check).trim() !== 'apagar') throw new Error('Digite a palavra apagar.'); };
   const emptyTrash = async () => {
@@ -109,7 +110,7 @@ export default function PanelClients({ provider }) {
       title: 'Esvaziar a lixeira?', submit: n === 1 ? 'Apagar 1 cliente' : `Apagar ${n} clientes`, cancel: 'Não', danger: true,
       text: `${n === 1 ? 'O cliente da lixeira some' : `Os ${n} clientes da lixeira somem`} do painel IPTV e não dá para recuperar.`,
       fields: [confirmField],
-      onSubmit: async (v) => { mustType(v); await rp(`/trial-generators/${provider.id}/panel-clients/empty-trash`, { method: 'POST', body: { ids: trash.map((c) => c.id), confirm: true } }); },
+      onSubmit: async (v) => { mustType(v); await rp(`${base}/empty-trash`, { method: 'POST', body: { ids: trash.map((c) => c.id), confirm: true } }); },
     })) { toast('Lixeira esvaziada.'); load.reload(); }
   };
   const trashIt = async (c) => {
@@ -243,32 +244,31 @@ function Access({ base, c, dns }) {
   const { username, password } = load.data;
   return (
     <div className="pc-access">
-      {[['Usuário', username], ['Senha', password], ['DNS', dns]].map(([k, v]) => <div key={k}><span>{k}</span><b className="mono">{v}</b><CopyButton text={v} label="" aria={`Copiar ${k}`} className="small ghost" /></div>)}
+      {[['Usuário', username], ['Senha', password], ...dns.map((d) => ['DNS', d.baseUrl])].map(([k, v]) => <div key={v}><span>{k}</span><b className="mono">{v}</b><CopyButton text={v} label="" aria={`Copiar ${k}`} className="small ghost" /></div>)}
       <CopyButton text={`Usuário: ${username}\nSenha: ${password}`} label="Copiar usuário e senha" className="primary" />
       <p className="muted">Mande só para o próprio cliente.</p>
     </div>
   );
 }
 
-/** DNS com o painel Neey Imports configurado. */
-export async function neeyProviders() {
-  const [providers, trial] = await Promise.all([rp('/providers'), rp('/trial-generators')]);
-  const ids = new Set((trial.generators || []).filter((g) => g.renew?.type === 'neey').map((g) => g.providerId));
-  return providers.data.filter((p) => ids.has(p.id));
+/** Painéis em que dá para gerenciar os clientes daqui (Neey Imports), com o endereço de cada DNS. */
+export async function clientPanels() {
+  const [iptv, providers] = await Promise.all([rp('/panels'), rp('/providers')]);
+  const url = new Map(providers.data.map((p) => [p.id, p.baseUrl]));
+  return iptv.panels.filter((p) => p.clients).map((p) => ({ ...p, dns: p.dns.map((d) => ({ ...d, baseUrl: url.get(d.id) || '' })) }));
 }
 
-/** Tela "Clientes Painel" do menu (só aparece no menu quando o painel Neey Imports está configurado em algum DNS). */
+/** Tela "Clientes Painel" do menu (só aparece no menu quando existe um painel Neey Imports). */
 export function PanelClientsPage({ sub }) {
-  const load = useLoad(neeyProviders, [], { live: false });
-  const [id, setId] = useState(sub || '');
+  const load = useLoad(clientPanels, [], { live: false });
   const list = load.data || [];
-  const provider = list.find((p) => p.id === id) || list[0];
+  const panel = list.find((p) => p.id === sub) || list[0];
   return (
     <Page title="Clientes Painel" sub="Os clientes que estão no seu painel IPTV, lidos na hora.">
       {load.error && <LoadError load={load} />}
-      {load.data && !provider && <><Empty icon="server" title="Painel não configurado" text="Configure o Neey Imports em DNS e códigos → Renovar no painel." /><a className="btn primary" href="#/codigos">Ir para DNS e códigos</a></>}
-      {list.length > 1 && <div className="pc-dns"><Field label="Servidor" icon="server"><select value={provider.id} onChange={(e) => setId(e.target.value)}>{list.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field></div>}
-      {provider && <PanelClients key={provider.id} provider={provider} />}
+      {load.data && !panel && <><Empty icon="layers" title="Nenhum painel por aqui" text="Adicione seu painel Neey Imports para ver os clientes dele." /><a className="btn primary" href="#/codigos/novo-painel"><Icon name="plus" />Adicionar painel</a></>}
+      {list.length > 1 && <div className="pc-panels" role="group" aria-label="Painel">{list.map((p) => <a key={p.id} href={`#/clientes-painel/${p.id}`} aria-current={p.id === panel.id ? 'true' : undefined} className={p.id === panel.id ? 'is-on' : ''}><b>{p.name}</b><small>{p.dns.length} DNS</small></a>)}</div>}
+      {panel && <PanelClients key={panel.id} panel={panel} />}
     </Page>
   );
 }

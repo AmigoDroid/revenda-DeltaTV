@@ -14,14 +14,27 @@ const PLACEHOLDER = {
 const LATE = 'O painel demorou para responder. Confira no painel IPTV se o cliente foi renovado antes de tentar de novo.';
 
 /**
- * Renovação no painel IPTV de um DNS: quando o Pix do cliente é pago, o DeltaTV renova a linha dele no painel.
- * A revenda escolhe o tipo do painel e vê só os campos dele. Endereços e chaves ficam cifrados no servidor e não voltam.
+ * Adicionar ou editar um painel IPTV: tipo, nome, acesso e quais DNS são dele. O acesso é digitado uma vez só por painel; endereços
+ * e chaves ficam cifrados no servidor e não voltam. Quando o Pix do cliente é pago, o DeltaTV renova a linha dele aqui.
  */
-export default function PanelRenew({ provider, current, types, close, onSaved }) {
-  const { toast } = useUi();
-  const [saved, setSaved] = useState(current?.configured ? current : null);
-  const [f, setF] = useState({ type: current?.type || '', url: '', apiKey: '', secret: '', headers: '', userId: current?.userId || '',
-    method: current?.method || '', message: current?.message || '', body: current?.body || '', packages: current?.packages || {} });
+export async function removePanel(form, panel) {
+  const ok = await form({
+    title: `Remover o painel ${panel.name}?`, submit: 'Sim, remover', cancel: 'Não', danger: true,
+    text: `O DeltaTV esquece o acesso e para de renovar sozinho os clientes deste painel.${panel.dns.length ? ` ${panel.dns.length === 1 ? 'O DNS dele continua' : `Os ${panel.dns.length} DNS dele continuam`} no DeltaTV, sem painel.` : ''} Nada muda no painel IPTV nem nas TVs.`,
+    onSubmit: () => rp(`/panels/${panel.id}`, { method: 'DELETE' }),
+  });
+  if (ok) window.dispatchEvent(new Event('panel-config'));
+  return ok;
+}
+
+export default function PanelForm({ panel, types, dns, panels, startDns = [], close, onSaved }) {
+  const { toast, form } = useUi();
+  const [saved, setSaved] = useState(panel || null);
+  const [name, setName] = useState(panel?.name || '');
+  const [picked, setPicked] = useState(() => new Set(panel ? panel.dns.map((d) => d.id) : startDns));
+  const [login, setLogin] = useState(null);
+  const [f, setF] = useState({ type: panel?.type || '', url: '', apiKey: '', secret: '', headers: '', userId: panel?.userId || '',
+    method: panel?.method || '', message: panel?.message || '', body: panel?.body || '', packages: panel?.packages || {} });
   const [line, setLine] = useState({ username: '', months: 1 });
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -31,6 +44,8 @@ export default function PanelRenew({ provider, current, types, close, onSaved })
   const has = (k) => !!def?.fields.includes(k);
   const kept = saved?.type === f.type ? saved.saved || {} : {};
   const set = (k) => (e) => { setF((s) => ({ ...s, [k]: e.target.value })); setPreview(null); setResult(null); };
+  const base = `/panels/${saved?.id}`;
+  const ownerOf = (id) => panels.find((p) => p.id !== saved?.id && p.dns.some((d) => d.id === id));
   const keep = (k) => (kept[k] ? 'Já salvo. Deixe em branco para manter.' : undefined);
 
   const save = async (e) => {
@@ -40,25 +55,27 @@ export default function PanelRenew({ provider, current, types, close, onSaved })
       for (const k of ['url', 'apiKey', 'secret', 'headers']) if (has(k) && f[k].trim()) body[k] = f[k].trim();
       for (const k of ['userId', 'method', 'message', 'body']) if (has(k)) body[k] = f[k];
       if (has('packages')) body.packages = Object.fromEntries(PERIODS.map(([m]) => [m, String(f.packages[m] || '').trim()]));
-      setSaved(await rp(`/trial-generators/${provider.id}/renewal`, { method: 'PUT', body }));
+      const next = await rp(saved ? base : '/panels', { method: saved ? 'PATCH' : 'POST', body: { name: name.trim() || def.label.slice(0, 60), config: body, providerIds: [...picked] } });
+      setSaved(next); setName(next.name); setLogin(null);
       setF((s) => ({ ...s, url: '', apiKey: '', secret: '', headers: '' }));
-      toast('Renovação salva. Agora faça um teste com um cliente seu.'); onSaved?.(); window.dispatchEvent(new Event('panel-config'));
+      toast(saved ? 'Painel salvo.' : 'Painel adicionado.'); onSaved?.(); window.dispatchEvent(new Event('panel-config'));
+      if (next.clients) await tryLogin(next.id);
     } catch (ex) { setError(ex.message); } finally { setBusy(''); }
   };
-  const remove = async () => {
-    setBusy('remove');
-    try { await rp(`/trial-generators/${provider.id}/renewal`, { method: 'DELETE' }); toast('Renovação no painel removida.'); onSaved?.(); window.dispatchEvent(new Event('panel-config')); close(); }
-    catch (ex) { setError(ex.message); } finally { setBusy(''); }
+  // Painel com usuário e senha: confere o login na hora, sem mudar nada lá.
+  const tryLogin = async (id) => {
+    try { setLogin(await rp(`/panels/${id}/check`, { method: 'POST', body: {} })); } catch (ex) { setLogin({ ok: false, reason: ex.message }); }
   };
+  const remove = async () => { if (await removePanel(form, saved)) { toast('Painel removido.'); onSaved?.(); close(); } };
   const body = () => ({ username: line.username.trim(), months: Number(line.months) });
   const show = async () => {
     setError(''); setResult(null); setBusy('preview');
-    try { setPreview(await rp(`/trial-generators/${provider.id}/renewal/preview`, { method: 'POST', body: body() })); }
+    try { setPreview(await rp(`${base}/renewal/preview`, { method: 'POST', body: body() })); }
     catch (ex) { setError(ex.message); } finally { setBusy(''); }
   };
   const test = async () => {
     setError(''); setBusy('test');
-    try { setResult(await rp(`/trial-generators/${provider.id}/renewal/test`, { method: 'POST', body: { ...body(), confirm: true } })); notifyChanged(); }
+    try { setResult(await rp(`${base}/renewal/test`, { method: 'POST', body: { ...body(), confirm: true } })); notifyChanged(); }
     catch (ex) { setResult({ status: 'manual', reason: ex.status === 0 ? LATE : ex.message }); }
     finally { setPreview(null); setBusy(''); }
   };
@@ -66,15 +83,12 @@ export default function PanelRenew({ provider, current, types, close, onSaved })
   return (
     <div className="tg">
       <form className="tg" onSubmit={save} autoComplete="off">
-        <p className="muted tg-intro">Quando o cliente paga o Pix (pelo WhatsApp, pela TV ou em <b>Cobrar na TV</b>), o DeltaTV renova a linha dele neste painel e confere no servidor se o vencimento avançou.</p>
-        <Field label="Qual é o seu painel IPTV?">
-          <select value={f.type} onChange={set('type')} required>
-            <option value="" disabled>Escolha…</option>
-            {Object.entries(types || {}).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}
-          </select>
-        </Field>
+        <div className="pn-types" role="radiogroup" aria-label="Qual é o seu painel IPTV?">
+          {Object.entries(types || {}).map(([k, t]) => <button key={k} type="button" role="radio" aria-checked={f.type === k} className={f.type === k ? 'is-on' : ''} onClick={() => { setF((s) => ({ ...s, type: k })); setPreview(null); setResult(null); setLogin(null); }}>{t.label}</button>)}
+        </div>
         {!f.type && <Callout>Não sabe qual escolher? Procure no seu painel por “API”, “Integrações”, “Chatbot” ou “Webhook”, ou pergunte a quem te vendeu o painel: “tem API ou link para <b>renovar</b> cliente?”.</Callout>}
         {def && <Callout>{def.help}</Callout>}
+        {def && <Field label="Nome do painel" hint="Só para você reconhecer na lista."><input value={name} onChange={(e) => setName(e.target.value)} placeholder={def.label} minLength={2} maxLength={60} /></Field>}
         {f.type === 'neey' && <Field label={def.labels.userId}><input value={f.userId} onChange={set('userId')} required spellCheck={false} autoCapitalize="none" autoComplete="off" maxLength={80} /></Field>}
         {f.type === 'neey' && <Field label={def.labels.apiKey} hint={keep('apiKey')}><input type="password" value={f.apiKey} onChange={set('apiKey')} required={!kept.apiKey} autoComplete="new-password" /></Field>}
         {has('url') && <Field label={def.labels.url} hint={kept.url ? `Salvo: ${saved.host}. Deixe em branco para manter.` : undefined}>
@@ -93,17 +107,27 @@ export default function PanelRenew({ provider, current, types, close, onSaved })
         {has('method') && <Field label="Como chamar"><select value={f.method} onChange={set('method')}><option value="">Automático (recomendado)</option><option>GET</option><option>POST</option>{f.type === 'custom' && <><option>PUT</option><option>PATCH</option></>}</select></Field>}
         {has('body') && <Field label="Corpo (opcional)" hint={'Ex.: {"username": "{username}", "months": {months}}'}><textarea rows={2} value={f.body} onChange={set('body')} spellCheck={false} /></Field>}
         {has('headers') && <Field label="Cabeçalhos em JSON (opcional)" hint={keep('headers') || 'Ex.: {"Authorization": "Bearer SEU_TOKEN"}'}><textarea rows={2} value={f.headers} onChange={set('headers')} spellCheck={false} /></Field>}
+        {def && <fieldset className="pn-pick">
+          <legend>Quais DNS são deste painel?</legend>
+          {!dns.length && <p className="muted tg-note">Você ainda não tem DNS. Salve o painel e toque em <b>Adicionar DNS</b> dentro dele.</p>}
+          {dns.map((d) => {
+            const other = ownerOf(d.id);
+            return <label key={d.id}><input type="checkbox" checked={picked.has(d.id)} onChange={() => setPicked((s) => { const n = new Set(s); if (n.has(d.id)) n.delete(d.id); else n.add(d.id); return n; })} />
+              <span><b>{d.name}</b><small>{other ? `Hoje está em ${other.name}` : d.baseUrl}</small></span></label>;
+          })}
+        </fieldset>}
         {error && <p className="error" role="alert">{error}</p>}
+        {login && <div className={`tg-check ${login.ok ? 'ok' : 'bad'}`} role="status"><b><Icon name={login.ok ? 'circle-check' : 'circle-alert'} />{login.ok ? `Login certo: ${login.clients} cliente${login.clients === 1 ? '' : 's'} no painel.` : login.reason}</b></div>}
         <div className="btn-row">
-          <button className="btn primary" type="submit" disabled={!!busy || !f.type}>{busy === 'save' ? 'Salvando…' : 'Salvar'}</button>
-          {saved && <button className="btn ghost danger" type="button" onClick={remove} disabled={!!busy}>Remover</button>}
+          <button className="btn primary" type="submit" disabled={!!busy || !f.type}>{busy === 'save' ? 'Salvando…' : saved ? 'Salvar' : 'Adicionar painel'}</button>
+          {saved && <button className="btn ghost danger" type="button" onClick={remove} disabled={!!busy}>Remover painel</button>}
         </div>
       </form>
 
-      {saved && (
+      {saved && saved.dns.length > 0 && (
         <section className="tg-renew" aria-label="Testar a renovação">
-          <b>Testar com um cliente seu</b>
-          <p className="muted tg-note">Use o usuário da lista de um cliente deste DNS. “Ver antes” não gasta nada.</p>
+          <b>Testar a renovação com um cliente seu</b>
+          <p className="muted tg-note">Quando o cliente paga o Pix, o DeltaTV renova a linha dele neste painel. Teste com o usuário da lista de um cliente seu. “Ver antes” não gasta nada.</p>
           <div className="tg-grid">
             <Field label="Usuário da lista"><input value={line.username} onChange={(e) => { setLine({ ...line, username: e.target.value }); setPreview(null); setResult(null); }} spellCheck={false} maxLength={128} /></Field>
             <Field label="Período"><select value={line.months} onChange={(e) => { setLine({ ...line, months: e.target.value }); setPreview(null); }}>{PERIODS.map(([m, l]) => <option key={m} value={m}>{l}</option>)}</select></Field>
@@ -112,7 +136,7 @@ export default function PanelRenew({ provider, current, types, close, onSaved })
           {preview && (
             <div className="tg-check">
               {preview.login && <span><strong>Login no painel: certo.</strong>{preview.trial ? ' Este cliente ainda é teste no painel.' : ''}</span>}
-              <span>{preview.known ? (preview.currentUntil ? <>Vencimento hoje no servidor: <strong>{day(preview.currentUntil)}</strong></> : 'O servidor não informou o vencimento desta linha: a renovação não poderá ser conferida sozinha.') : 'Nenhuma TV sua neste DNS usa esse usuário.'}</span>
+              <span>{preview.known ? (preview.currentUntil ? <>Vencimento hoje no servidor: <strong>{day(preview.currentUntil)}</strong></> : 'O servidor não informou o vencimento desta linha: a renovação não poderá ser conferida sozinha.') : 'Nenhuma TV sua nos DNS deste painel usa esse usuário.'}</span>
               <span>Será enviado para <strong>{preview.host}</strong> ({preview.method}).</span>
               {preview.body && <details><summary>Ver o conteúdo enviado</summary><pre>{preview.body}</pre></details>}
               {preview.known && <>

@@ -98,7 +98,7 @@ export default function TrialGenerator({ provider, current, panels, close, onSav
       {(f.panelType === 'chatbot') && <p className="muted tg-note">Duração e telas valem para XUI e Xtream UI. No link de teste quem decide é o seu painel; aqui fica só para o aviso ao cliente.</p>}
       <label className="tg-switch"><input type="checkbox" checked={f.enabled} onChange={set('enabled')} /> Gerador ligado</label>
 
-      <p className="muted tg-note">A renovação do cliente no painel IPTV agora fica em <b>DNS e códigos → Renovar no painel</b>.</p>
+      <p className="muted tg-note">A renovação do cliente fica no painel deste DNS, em <b>Painéis e DNS</b>.</p>
 
       {saved?.lastError && !check && <Callout tone="danger" icon="circle-alert">Último erro: {saved.lastError}</Callout>}
       {saved?.lastOkAt && !saved?.lastError && !check && <p className="muted tg-note">Funcionou pela última vez {ago(saved.lastOkAt)}.</p>}

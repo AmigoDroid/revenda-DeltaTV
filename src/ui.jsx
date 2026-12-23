@@ -137,7 +137,7 @@ const TONE = { ok: 'active', warn: 'pending', bad: 'blocked', info: 'info', aler
 export const Badge = ({ tone = 'muted', children }) => <span className={`badge ${TONE[tone] ?? ''}`}>{children}</span>;
 export const OnlineBadge = ({ online }) => (online ? <span className="badge online"><i />Online</span> : <span className="badge">Offline</span>);
 
-/** Abas de uma tela composta (ex.: "DNS e códigos" + "Saúde da DNS"): aparecem logo abaixo do título da tela. */
+/** Abas de uma tela composta (ex.: "Painéis e DNS" + "Saúde da DNS"): aparecem logo abaixo do título da tela. */
 export const PageNav = createContext(null);
 export const Page = ({ title, sub, actions, children }) => {
   const nav = useContext(PageNav);

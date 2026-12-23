@@ -5,7 +5,7 @@ import { date } from './format.js';
 import { Login, ResetPassword, Signup } from './pages/Auth.jsx';
 import Home from './pages/Home.jsx';
 import Clients from './pages/Clients.jsx';
-import { PanelClientsPage, neeyProviders } from './pages/PanelClients.jsx';
+import { PanelClientsPage, clientPanels } from './pages/PanelClients.jsx';
 import Dns from './pages/Dns.jsx';
 import WhatsApp from './pages/WhatsApp.jsx';
 import Broadcast from './pages/Broadcast.jsx';
@@ -28,7 +28,7 @@ const PAGES = [
   { id: 'clientes', icon: 'users', label: 'Clientes e TVs', page: Clients },
   { id: 'clientes-painel', icon: 'monitor-smartphone', label: 'Clientes Painel', page: PanelClientsPage, needsPanel: true }, // só com o Neey Imports configurado
   { id: 'revendas', icon: 'briefcase', label: 'Minhas revendas', page: Resellers, network: true },
-  { id: 'codigos', icon: 'server', label: 'DNS e códigos', page: Dns },
+  { id: 'codigos', icon: 'server', label: 'Painéis e DNS', page: Dns },
   { id: 'whatsapp', icon: 'phone', label: 'WhatsApp', page: WhatsApp },
   { id: 'comunicado', icon: 'megaphone', label: 'Comunicado', page: Broadcast },
   { id: 'creditos', icon: 'shopping-cart', label: 'Créditos', resellerLabel: 'Renovar painel', page: Credits, whenDisabled: true },
@@ -85,14 +85,14 @@ function Panel({ route }) {
     return () => { clearInterval(timer); window.removeEventListener('focus', reload); window.removeEventListener('data-changed', reload); };
   }, [reload]);
 
-  // "Clientes Painel" aparece no menu quando algum DNS tem o Neey Imports. Confere de novo ao salvar/remover e ao entrar ou sair de DNS e códigos.
+  // "Clientes Painel" aparece no menu quando há um painel com gestão de clientes (Neey Imports). Confere de novo ao salvar/remover e ao entrar ou sair de Painéis e DNS.
   const [hasPanel, setHasPanel] = useState(false);
   const inDns = route.startsWith('codigos');
   const live = !!me && me.state !== 'disabled';
   useEffect(() => {
     if (!live) return undefined;
     let on = true;
-    const check = () => neeyProviders().then((l) => { if (on) setHasPanel(l.length > 0); }, () => {});
+    const check = () => clientPanels().then((l) => { if (on) setHasPanel(l.length > 0); }, () => {});
     check(); window.addEventListener('panel-config', check);
     return () => { on = false; window.removeEventListener('panel-config', check); };
   }, [live, inDns]);

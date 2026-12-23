@@ -70,7 +70,7 @@ export default function DnsHealth() {
         </div>
       )}
 
-      {data && !providers.length && <div className="card"><Empty icon="server" title="Nenhum DNS cadastrado" text="Cadastre um DNS em “DNS e códigos”." /></div>}
+      {data && !providers.length && <div className="card"><Empty icon="server" title="Nenhum DNS cadastrado" text="Cadastre um DNS em “Painéis e DNS”." /></div>}
       {!data && !load.error && <p className="muted">Carregando…</p>}
 
       <div className="dnsh-list">
