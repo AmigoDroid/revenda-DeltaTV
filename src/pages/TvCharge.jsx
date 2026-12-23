@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { rp } from '../api.js';
-import { whatsapp } from '../format.js';
+import { day, whatsapp } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, Callout, CopyButton, notifyChanged, useLoad, useUi } from '../ui.jsx';
+
+// Cliente sem vencimento: a renovação conta de hoje, 30 dias por mês cobrado (mesma regra do servidor).
+const untilFrom = (today, months) => new Date(Date.parse(`${today}T12:00:00Z`) + months * 30 * 86400000).toISOString().slice(0, 10);
 
 const STACK = { display: 'grid', gap: 14 };
 
@@ -21,6 +24,7 @@ export default function TvCharge({ client, close }) {
   const [charge, setCharge] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [asking, setAsking] = useState(false); // perguntando se pode cobrar sem vencimento
   const d = info.data;
   const current = charge || d?.open || null;
   // Cliente sem valor no cadastro e revenda sem tabela: já abre em "Outro valor".
@@ -46,13 +50,15 @@ export default function TvCharge({ client, close }) {
     return Number.isFinite(n) ? Math.round(n * 100) : null;
   })();
   const customOk = customCents != null && customCents >= 100 && customCents <= 500000;
-  const send = async () => {
+  const send = async (confirmNoDue = false) => {
     if (option === 'custom' && !customOk) { setError('Digite um valor entre R$ 1,00 e R$ 5.000,00.'); return; }
+    if (d.noDueDate && !confirmNoDue) { setError(''); setAsking(true); return; }
     setBusy(true); setError('');
     try {
       const body = option === 'custom' ? { custom: { months: Number(customMonths), amountCents: customCents } } : { option };
+      if (confirmNoDue) body.confirmNoDue = true;
       const c = await rp(base, { method: 'POST', body });
-      setCharge(c);
+      setCharge(c); setAsking(false);
       toast(c.online ? 'Cobrança enviada: a TV já está mostrando o QR.' : 'Cobrança criada. A TV está desligada: o QR aparece quando o cliente abrir o app.');
     } catch (e) { setError(e.message); }
     setBusy(false);
@@ -116,8 +122,27 @@ export default function TvCharge({ client, close }) {
     );
   }
 
+  if (asking) {
+    const months = option === 'custom' ? Number(customMonths) : d.options[option]?.months || 1;
+    const amount = option === 'custom' ? (customCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : d.options[option]?.amount;
+    return (
+      <div style={STACK} role="alertdialog" aria-label="Cliente sem vencimento">
+        <Callout tone="warn" icon="circle-alert"><b>Este cliente está sem vencimento.</b></Callout>
+        <p>A cobrança de <b>{amount}</b> vai considerar hoje, <b>{day(d.today)}</b>, como data de vencimento e somar <b>{months * 30} dias</b>.</p>
+        <p>Quando o cliente pagar, o novo vencimento será <b>{day(untilFrom(d.today, months))}</b>. Se ele não pagar, nada muda no cadastro.</p>
+        <p>Quer continuar?</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="btn-row">
+          <button type="button" className="btn primary" autoFocus onClick={() => send(true)} disabled={busy}>{busy ? 'Gerando…' : 'Sim, cobrar'}</button>
+          <button type="button" className="btn ghost" onClick={() => { setAsking(false); setError(''); }} disabled={busy}>Não</button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={STACK}>
+      {d.noDueDate && <Callout tone="warn" icon="circle-alert">Este cliente está sem vencimento. Ao cobrar, a renovação conta a partir de hoje.</Callout>}
       <p className="muted">{d.options.length ? 'Escolha o plano.' : 'Este cliente não tem valor no cadastro: digite quanto cobrar.'} A TV do cliente abre na hora a tela com o QR para pagar; o dinheiro cai na sua conta e a renovação é automática.</p>
       {current && current.status !== 'pending' && <Callout icon="info">A última cobrança {current.status === 'expired' ? 'venceu ou foi cancelada' : 'não deu certo'}. Gere outra.</Callout>}
       <div style={STACK} role="radiogroup" aria-label="Plano">
@@ -149,7 +174,7 @@ export default function TvCharge({ client, close }) {
       <p className="muted" style={{ fontSize: 13 }}>{d.online ? <><span className="badge online"><i />Online</span> A TV está ligada agora.</> : 'A TV está desligada: a cobrança fica esperando o cliente abrir o app.'}</p>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="btn-row">
-        <button type="button" className="btn primary" onClick={send} disabled={busy}><Icon name="qr-code" />{busy ? 'Gerando…' : 'Enviar cobrança para a TV'}</button>
+        <button type="button" className="btn primary" onClick={() => send()} disabled={busy}><Icon name="qr-code" />{busy ? 'Gerando…' : 'Enviar cobrança para a TV'}</button>
         <button type="button" className="btn ghost" onClick={close} disabled={busy}>Cancelar</button>
       </div>
     </div>
