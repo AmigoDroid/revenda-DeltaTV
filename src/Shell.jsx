@@ -121,6 +121,22 @@ function DownloadMenu() {
   );
 }
 
+/** "Painéis IPTV": opção própria do menu, no mesmo nível das outras. Abre e fecha a lista de painéis (lembra a escolha neste aparelho). */
+function PanelsMenu({ panels, route, sub }) {
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem('menu-paineis') !== '0'; } catch { return true; } });
+  const toggle = () => { setOpen(!open); try { localStorage.setItem('menu-paineis', open ? '0' : '1'); } catch { /* sem armazenamento: vale só agora */ } };
+  const here = route === 'clientes-painel';
+  return <>
+    <button type="button" className={`side-group${here && !open ? ' active' : ''}`} aria-expanded={open} aria-controls="menu-paineis" onClick={toggle}>
+      <Icon name="layers" />Painéis IPTV<Icon name="chevron-down" className="side-chev" />
+    </button>
+    {open && <div className="side-panels" id="menu-paineis" role="group" aria-label="Painéis IPTV">
+      {panels.map((x, i) => { const on = here && (sub ? sub === x.id : i === 0); return <a key={x.id} href={`#/clientes-painel/${x.id}`} title={x.label} className={on ? 'active' : undefined} aria-current={on ? 'page' : undefined}><b>{x.name}</b></a>; })}
+      <a href="#/codigos/novo-painel" className="side-add"><Icon name="plus" />Adicionar painel</a>
+    </div>}
+  </>;
+}
+
 export default function Shell({ me, nav, route, sub, panels = null, children, badges = {} }) {
   const activate = useActivate();
   const [dark, setDark] = useState(() => window.ppTheme.get() === 'dark');
@@ -152,13 +168,7 @@ export default function Shell({ me, nav, route, sub, panels = null, children, ba
           {nav.filter((p) => !p.hidden).map((p) => (
             <Fragment key={p.id}>
               <a href={`#/${p.id}`} className={route === p.id ? 'active' : undefined} aria-current={route === p.id ? 'page' : undefined}><Icon name={p.icon} />{p.label}{badges[p.id] > 0 && <span className="nav-badge" aria-label={`${badges[p.id]} mensagem(ns) nova(s)`}>{badges[p.id] > 99 ? '99+' : badges[p.id]}</span>}</a>
-              {p.id === 'clientes' && panels && (
-                <div className="side-panels" role="group" aria-label="Painéis IPTV">
-                  <span>Painéis IPTV</span>
-                  {panels.map((x, i) => { const on = route === 'clientes-painel' && (sub ? sub === x.id : i === 0); return <a key={x.id} href={`#/clientes-painel/${x.id}`} title={x.label} className={on ? 'active' : undefined} aria-current={on ? 'page' : undefined}><Icon name="layers" /><b>{x.name}</b></a>; })}
-                  <a href="#/codigos/novo-painel" className="side-add"><Icon name="plus" />Adicionar painel</a>
-                </div>
-              )}
+              {p.id === 'clientes' && panels && <PanelsMenu panels={panels} route={route} sub={sub} />}
             </Fragment>
           ))}
         </nav>

@@ -370,12 +370,17 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .pc-access b { overflow-wrap: anywhere; }
 
 /* ---------- Painéis IPTV no menu lateral ---------- */
-.side-panels { display: grid; gap: 2px; margin: 4px 0 8px 22px; padding-left: 8px; border-left: 2px solid var(--line); }
-.side-panels > span { padding: 4px 10px 2px; font-size: 11.5px; font-weight: 700; color: var(--text-3); }
-.side-panels a { min-height: 38px; padding: 0 10px; font-size: 14px; gap: 10px; }
-.side-panels a .icon { width: 17px; height: 17px; flex: none; }
+.side-group { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; background: transparent; font: inherit; font-size: 15px; font-weight: 500; text-align: left; color: var(--text-2); border-radius: var(--r-md); cursor: pointer; transition: background 0.12s, color 0.12s; }
+.side-group .icon { color: var(--text-3); }
+.side-group:hover { background: var(--surface-2); color: var(--text); }
+.side-group.active { font-weight: 700; color: var(--text); background: var(--accent-soft); }
+.side-group.active .icon { color: var(--accent); }
+.side-group .side-chev { width: 17px; height: 17px; margin-left: auto; transition: transform 0.15s; }
+.side-group[aria-expanded='false'] .side-chev { transform: rotate(-90deg); }
+.side-panels { display: grid; gap: 2px; margin-bottom: 6px; padding-left: 34px; }
+.side-panels a { min-height: 38px; padding: 0 12px; font-size: 14px; gap: 8px; }
 .side-panels a b { font-weight: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.side-panels .side-add { color: var(--accent-text); font-weight: 600; } .side-panels .side-add .icon { color: inherit; }
+.side-panels .side-add { color: var(--accent-text); font-weight: 600; } .side-panels .side-add .icon { width: 16px; height: 16px; color: inherit; }
 
 /* ---------- Painéis e DNS ---------- */
 .pn-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
