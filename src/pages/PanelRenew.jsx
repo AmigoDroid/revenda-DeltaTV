@@ -8,6 +8,7 @@ const PERIODS = [[1, '1 mês'], [3, '3 meses'], [6, '6 meses'], [12, '12 meses']
 const PLACEHOLDER = {
   xui: 'http://painel.com:8080/CodigoDeAcesso/', xtream: 'http://painel.com:25500', sigma: 'https://painel.com',
   chatbot: 'https://painel.com/api/…/renovar', client_api: 'https://painel.com/api', activation: 'https://painel.com/api/api.php',
+  neey: 'https://painel.neeyimports.sbs',
   custom: 'https://painel.com/api/renovar?user={username}&meses={months}&token=SEU_TOKEN',
 };
 const LATE = 'O painel demorou para responder. Confira no painel IPTV se o cliente foi renovado antes de tentar de novo.';
@@ -74,11 +75,13 @@ export default function PanelRenew({ provider, current, types, close, onSaved })
         </Field>
         {!f.type && <Callout>Não sabe qual escolher? Procure no seu painel por “API”, “Integrações”, “Chatbot” ou “Webhook”, ou pergunte a quem te vendeu o painel: “tem API ou link para <b>renovar</b> cliente?”.</Callout>}
         {def && <Callout>{def.help}</Callout>}
+        {f.type === 'neey' && <Field label={def.labels.userId}><input value={f.userId} onChange={set('userId')} required spellCheck={false} autoCapitalize="none" autoComplete="off" maxLength={80} /></Field>}
+        {f.type === 'neey' && <Field label={def.labels.apiKey} hint={keep('apiKey')}><input type="password" value={f.apiKey} onChange={set('apiKey')} required={!kept.apiKey} autoComplete="new-password" /></Field>}
         {has('url') && <Field label={def.labels.url} hint={kept.url ? `Salvo: ${saved.host}. Deixe em branco para manter.` : undefined}>
-          <input value={f.url} onChange={set('url')} placeholder={PLACEHOLDER[f.type]} required={!kept.url} spellCheck={false} maxLength={1000} /></Field>}
-        {has('apiKey') && <Field label={def.labels.apiKey} hint={keep('apiKey')}><input type="password" value={f.apiKey} onChange={set('apiKey')} required={!kept.apiKey} autoComplete="new-password" /></Field>}
+          <input value={f.url} onChange={set('url')} placeholder={PLACEHOLDER[f.type]} required={!kept.url && !def.defaultUrl} spellCheck={false} maxLength={1000} /></Field>}
+        {has('apiKey') && f.type !== 'neey' && <Field label={def.labels.apiKey} hint={keep('apiKey')}><input type="password" value={f.apiKey} onChange={set('apiKey')} required={!kept.apiKey} autoComplete="new-password" /></Field>}
         {has('secret') && <Field label={def.labels.secret} hint={keep('secret')}><input type="password" value={f.secret} onChange={set('secret')} required={!kept.secret} autoComplete="new-password" /></Field>}
-        {has('userId') && <Field label={def.labels.userId}><input value={f.userId} onChange={set('userId')} required spellCheck={false} maxLength={80} /></Field>}
+        {has('userId') && f.type !== 'neey' && <Field label={def.labels.userId}><input value={f.userId} onChange={set('userId')} required spellCheck={false} maxLength={80} /></Field>}
         {has('packages') && (
           <div className="tg-grid" role="group" aria-label="ID do pacote de cada período">
             {PERIODS.map(([m, label]) => <Field key={m} label={`Pacote de ${label}${def.packagesRequired ? '' : ' (opcional)'}`}>
@@ -108,6 +111,7 @@ export default function PanelRenew({ provider, current, types, close, onSaved })
           <div className="btn-row"><button type="button" className="btn" onClick={show} disabled={!!busy || !line.username.trim()}>{busy === 'preview' ? 'Consultando…' : 'Ver antes'}</button></div>
           {preview && (
             <div className="tg-check">
+              {preview.login && <span><strong>Login no painel: certo.</strong>{preview.trial ? ' Este cliente ainda é teste no painel.' : ''}</span>}
               <span>{preview.known ? (preview.currentUntil ? <>Vencimento hoje no servidor: <strong>{day(preview.currentUntil)}</strong></> : 'O servidor não informou o vencimento desta linha: a renovação não poderá ser conferida sozinha.') : 'Nenhuma TV sua neste DNS usa esse usuário.'}</span>
               <span>Será enviado para <strong>{preview.host}</strong> ({preview.method}).</span>
               {preview.body && <details><summary>Ver o conteúdo enviado</summary><pre>{preview.body}</pre></details>}

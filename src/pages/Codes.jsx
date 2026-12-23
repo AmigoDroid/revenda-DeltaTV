@@ -5,6 +5,7 @@ import { Icon } from '../icons.jsx';
 import { Badge, CopyButton, Page, RowActions, Table, useLoad, useUi } from '../ui.jsx';
 import TrialGenerator from './TrialGenerator.jsx';
 import PanelRenew from './PanelRenew.jsx';
+import PanelClients from './PanelClients.jsx';
 import TrialHistory from './TrialHistory.jsx';
 
 /** No Revenda Pro cada DNS tem um código: tudo numa tabela só. */
@@ -57,6 +58,8 @@ export default function Codes() {
     body: ({ close }) => <PanelRenew provider={r.provider} current={r.renew} types={panelsRef.current?.renewTypes} close={close} onSaved={list.reload} />,
   });
 
+  const panelClients = (r) => openDrawer({ kicker: 'Clientes do painel IPTV', title: r.provider.name, meta: 'Lista lida agora do painel.', body: () => <PanelClients provider={r.provider} /> });
+
   const codeFields = (c) => [
     { name: 'label', label: 'Apelido (opcional)', value: c?.label || '', maxLength: 120 },
     { name: 'maxActivations', label: 'Limite de ativações (vazio = sem limite)', type: 'number', min: 1, step: 1, value: c?.maxActivations ?? '' },
@@ -104,13 +107,14 @@ export default function Codes() {
           ? <button type="button" className="btn small ghost" onClick={() => trialSetup(r)}>{r.trial.lastError ? <Badge tone="bad">Com erro</Badge> : r.trial.enabled ? <Badge tone="ok">{r.trial.hours} h · ligado</Badge> : <Badge>Desligado</Badge>}</button>
           : <button type="button" className="btn small" onClick={() => trialSetup(r)}><Icon name="zap" />Configurar</button>],
         ['Renovar no painel', (r) => !r.provider ? '—' : r.renew?.configured
-          ? <button type="button" className="btn small ghost" onClick={() => renewSetup(r)}><Badge tone="ok">Automático</Badge></button>
+          ? <span className="pc-cell"><button type="button" className="btn small ghost" onClick={() => renewSetup(r)}><Badge tone="ok">Automático</Badge></button>{r.renew.type === 'neey' && <button type="button" className="btn small" onClick={() => panelClients(r)}><Icon name="users" />Clientes</button>}</span>
           : <button type="button" className="btn small" onClick={() => renewSetup(r)}><Icon name="history" />Configurar</button>],
         ['Ações', (r) => <RowActions items={[
           r.provider && { label: 'Editar DNS', onClick: () => editServer(r.provider) },
           r.code && { label: 'Editar código', onClick: () => editCode(r.code) },
           r.provider && { label: 'Gerador de teste', onClick: () => trialSetup(r) },
           r.provider && { label: 'Renovação no painel IPTV', onClick: () => renewSetup(r) },
+          r.provider && r.renew?.type === 'neey' && { label: 'Clientes do painel IPTV', onClick: () => panelClients(r) },
           r.code && { label: 'Excluir código', danger: true, onClick: () => removeCode(r.code) },
           r.provider && { label: 'Excluir DNS', danger: true, onClick: () => removeServer(r.provider) },
         ]} />],

@@ -17,7 +17,10 @@ function ActivateForm({ close, mac: fixedMac = '', client = null, linkTo = null 
     // Teste grátis: só DNS com gerador ligado e com código.
     const gens = (trial?.generators || []).filter((g) => g.enabled && live.some((c) => c.providerId === g.providerId))
       .map((g) => ({ providerId: g.providerId, hours: g.hours, name: names.get(g.providerId) }));
-    return { codes: live.map((c) => [c.code, `${names.get(c.providerId)} (código ${c.code})`]), gens };
+    // Cliente novo criado no painel IPTV: só DNS com o painel Neey Imports configurado e com código.
+    const makers = (trial?.generators || []).filter((g) => g.renew?.type === 'neey' && live.some((c) => c.providerId === g.providerId))
+      .map((g) => ({ providerId: g.providerId, name: names.get(g.providerId) }));
+    return { makers, codes: live.map((c) => [c.code, `${names.get(c.providerId)} (código ${c.code})`]), gens };
   });
   const [f, setF] = useState({
     mac: fixedMac, code: '', username: '', password: '',
@@ -36,6 +39,7 @@ function ActivateForm({ close, mac: fixedMac = '', client = null, linkTo = null 
   const bind = (k) => ({ value: f[k], onChange: (e) => setF((s) => ({ ...s, [k]: e.target.value })) });
   const codes = load.data?.codes || [];
   const gens = load.data?.gens || [];
+  const makers = fixedMac || linkTo ? [] : load.data?.makers || [];
   const [tab, setTab] = useState(null);
   const mode = tab || (gens.length && !fixedMac && !linkTo ? 'trial' : 'manual');
   const [trialDns, setTrialDns] = useState('');
@@ -109,7 +113,8 @@ function ActivateForm({ close, mac: fixedMac = '', client = null, linkTo = null 
     {!fixedMac && <button type="button" className="btn qr-btn" onClick={() => setScanning(true)}><Icon name="tv" className="icon--sm" />Ler QR Code da TV</button>}
     {scanning && <QrScan onClose={() => setScanning(false)} onMac={(mac) => { setF((s) => ({ ...s, mac })); setScanning(false); toast(`MAC lido: ${mac}`); }} />}
   </>;
-  const tabs = gens.length ? <><Tabs tabs={[['trial', 'Teste grátis'], ['manual', 'Usuário e senha']]} value={mode} onChange={(k) => { setTab(k); setError(''); }} /><div style={{ height: 14 }} /></> : null;
+  const tabs = gens.length || makers.length ? <><Tabs tabs={[...(gens.length ? [['trial', 'Teste grátis']] : []), ...(makers.length ? [['create', 'Cliente novo']] : []), ['manual', 'Usuário e senha']]} value={mode} onChange={(k) => { setTab(k); setError(''); }} /><div style={{ height: 14 }} /></> : null;
+  if (mode === 'create' && makers.length) return <PanelClient makers={makers} f={f} bind={bind} tabs={tabs} macField={macField} close={close} />;
   if (mode === 'trial' && gens.length) return (
     <form onSubmit={trial} autoComplete="off">
       {tabs}
@@ -167,6 +172,61 @@ function ActivateForm({ close, mac: fixedMac = '', client = null, linkTo = null 
         <button className="btn ghost" type="button" onClick={close}>Cancelar</button>
         {owner === 'existing' && picked && <button className="btn" type="button" disabled={busy || f.mac.trim().length < 12} onClick={linkOnly} title="Liga o MAC ao cliente sem mandar a lista agora">Só vincular</button>}
         <button className="btn primary" type="submit" disabled={busy || !codes.length || (owner === 'existing' && !picked)}><Icon name="upload" />{busy ? 'Ativando…' : 'Ativar'}</button>
+      </div>
+    </form>
+  );
+}
+
+const PERIODS = [[1, '1 mês'], [2, '2 meses'], [3, '3 meses'], [6, '6 meses'], [12, '12 meses']];
+/** Cliente novo (não é teste): cria no painel IPTV, ativa a TV e cadastra a ficha. */
+function PanelClient({ makers, f, bind, tabs, macField, close }) {
+  const { toast } = useUi();
+  const [dns, setDns] = useState(makers[0].providerId);
+  const [pkg, setPkg] = useState('');
+  const [screens, setScreens] = useState('1');
+  const [months, setMonths] = useState('1');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [made, setMade] = useState(null);
+  const packs = useLoad(() => rp(`/trial-generators/${dns}/panel-packages`), [dns]);
+  const list = packs.data?.packages || [];
+  const submit = async (e) => {
+    e.preventDefault(); setError(''); setBusy(true);
+    try {
+      setMade(await rp('/mac/panel-client', { method: 'POST', body: { mac: f.mac.trim(), providerId: dns, name: f.name.trim(), phone: f.phone.trim() || null, packageName: pkg,
+        connections: Number(screens), months: Number(months), priceCents: f.price === '' ? null : Math.round(Number(f.price) * 100) } }));
+      notifyChanged();
+    } catch (ex) { setError(ex.message); } finally { setBusy(false); }
+  };
+  if (made) return (
+    <div className="trial-done">
+      <Icon name={made.ok ? 'circle-check' : 'info'} className="icon--xl" />
+      <h3>{made.ok ? 'Cliente criado e TV ativada!' : 'Cliente criado, mas a TV não ativou'}</h3>
+      <p>Usuário <b className="mono">{made.username}</b> · senha <b className="mono">{made.password}</b><br />Vence em <b>{made.dueDate.split('-').reverse().join('/')}</b> no DNS <b>{made.provider}</b>.</p>
+      {made.tvError && <Callout>{made.tvError} Não crie de novo: use a aba “Usuário e senha” com os dados acima.</Callout>}
+      {made.clientError && <Callout>A ficha do cliente não foi salva: {made.clientError}</Callout>}
+      <div className="btn-row"><button type="button" className="btn" onClick={() => navigator.clipboard?.writeText(`Usuário: ${made.username}\nSenha: ${made.password}`).then(() => toast('Copiado.'), () => toast('Não foi possível copiar.', 'bad'))}>Copiar acesso</button><button type="button" className="btn primary" onClick={close}>Fechar</button></div>
+    </div>
+  );
+  return (
+    <form onSubmit={submit} autoComplete="off">
+      {tabs}
+      <p className="muted" style={{ margin: '0 0 12px' }}>Cria o cliente no painel IPTV, ativa a TV e cadastra a ficha. Não é teste.</p>
+      {macField}
+      {makers.length > 1 && <Field label="Servidor" icon="server"><select value={dns} onChange={(e) => { setDns(e.target.value); setPkg(''); }}>{makers.map((m) => <option key={m.providerId} value={m.providerId}>{m.name}</option>)}</select></Field>}
+      <Field label="Nome do cliente" icon="user"><input required autoComplete="off" maxLength={120} {...bind('name')} /></Field>
+      <Field label="WhatsApp do cliente" icon="phone"><input type="tel" autoComplete="off" maxLength={30} {...bind('phone')} /></Field>
+      {packs.error ? <LoadError load={packs} /> : <Field label="Pacote" hint={packs.data ? (list.length ? 'Pacotes que seus clientes já usam no painel.' : 'Digite o nome igual ao do painel.') : 'Buscando no painel…'}>
+        {packs.data && !list.length ? <input required maxLength={120} value={pkg} onChange={(e) => setPkg(e.target.value)} />
+          : <select required disabled={!packs.data} value={pkg} onChange={(e) => setPkg(e.target.value)}><option value="">Escolha…</option>{list.map((p) => <option key={p}>{p}</option>)}</select>}
+      </Field>}
+      <Field label="Período"><select value={months} onChange={(e) => setMonths(e.target.value)}>{PERIODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+      <Field label="Telas"><input type="number" min="1" max="10" required value={screens} onChange={(e) => setScreens(e.target.value)} /></Field>
+      <Field label="Valor mensal (R$)"><input type="number" min="0" step="0.01" {...bind('price')} /></Field>
+      {error && <p className="error" role="alert" style={{ marginTop: 12 }}>{error}</p>}
+      <div className="drawer-foot" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn ghost" type="button" onClick={close}>Cancelar</button>
+        <button className="btn primary" type="submit" disabled={busy || !packs.data || !f.mac.trim()}><Icon name="user" />{busy ? 'Criando…' : 'Criar e ativar'}</button>
       </div>
     </form>
   );
