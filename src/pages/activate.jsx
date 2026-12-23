@@ -105,7 +105,7 @@ function ActivateForm({ close, mac: fixedMac = '', client = null, linkTo = null 
   if (load.data && !codes.length) return (
     <div className="stack">
       <Callout>Primeiro cadastre um DNS e crie o código dele.</Callout>
-      <a className="btn primary" href="#/codigos" onClick={close}><Icon name="server" />Ir para Painéis e DNS</a>
+      <a className="btn primary" href="#/codigos" onClick={close}><Icon name="server" />Ir para DNS e códigos</a>
     </div>
   );
   const macField = <>

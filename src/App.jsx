@@ -12,6 +12,7 @@ import Broadcast from './pages/Broadcast.jsx';
 import Resellers from './pages/Resellers.jsx';
 import Credits from './pages/Credits.jsx';
 import Account from './pages/Account.jsx';
+import Panels from './pages/Panels.jsx';
 import Disabled from './pages/Disabled.jsx';
 import Apps from './pages/Apps.jsx';
 import Store from './pages/Store.jsx';
@@ -26,9 +27,10 @@ import { Callout } from './ui.jsx';
 const PAGES = [
   { id: 'painel', icon: 'layout-dashboard', label: 'Painel', page: Home },
   { id: 'clientes', icon: 'users', label: 'Clientes e TVs', page: Clients },
-  { id: 'clientes-painel', icon: 'layers', label: 'Clientes do painel', page: PanelClientsPage, hidden: true }, // cada painel tem o próprio item no menu lateral
+  { id: 'paineis', icon: 'layers', label: 'Painéis', page: Panels }, // no menu, a lista dos painéis cadastrados fica embaixo
+  { id: 'clientes-painel', icon: 'layers', label: 'Clientes do painel', page: PanelClientsPage, hidden: true }, // cada painel tem o próprio item, dentro de Painéis
   { id: 'revendas', icon: 'briefcase', label: 'Minhas revendas', page: Resellers, network: true },
-  { id: 'codigos', icon: 'server', label: 'Painéis e DNS', page: Dns },
+  { id: 'codigos', icon: 'server', label: 'DNS e códigos', page: Dns },
   { id: 'whatsapp', icon: 'phone', label: 'WhatsApp', page: WhatsApp },
   { id: 'comunicado', icon: 'megaphone', label: 'Comunicado', page: Broadcast },
   { id: 'creditos', icon: 'shopping-cart', label: 'Créditos', resellerLabel: 'Renovar painel', page: Credits, whenDisabled: true },
@@ -64,7 +66,7 @@ export default function App() {
   // Link de convite: #cadastro?convite=rv_...
   if (hash.startsWith('#cadastro')) return <Signup token={new URLSearchParams(hash.split('?')[1]).get('convite') || ''} />;
   if (!session) return <Login />;
-  return <Panel key={session.user.id} route={hash.replace(/^#\/?/, '').replace(/^dispositivos/, 'clientes').replace(/^saude-dns/, 'codigos/saude')} />;
+  return <Panel key={session.user.id} route={hash.replace(/^#\/?/, '').replace(/^dispositivos/, 'clientes').replace(/^saude-dns/, 'codigos/saude').replace(/^codigos\/novo-painel/, 'paineis/novo-painel')} />;
 }
 
 function Panel({ route }) {
@@ -85,9 +87,9 @@ function Panel({ route }) {
     return () => { clearInterval(timer); window.removeEventListener('focus', reload); window.removeEventListener('data-changed', reload); };
   }, [reload]);
 
-  // Os painéis IPTV ficam no menu lateral. Confere de novo ao salvar/remover e ao entrar ou sair de Painéis e DNS.
+  // Os painéis IPTV ficam no menu lateral. Confere de novo ao salvar/remover e ao entrar ou sair de Painéis e de DNS e códigos.
   const [panels, setPanels] = useState([]);
-  const inDns = route.startsWith('codigos');
+  const inDns = /^(codigos|paineis)/.exec(route)?.[0] || '';
   const live = !!me && me.state !== 'disabled';
   useEffect(() => {
     if (!live) return undefined;

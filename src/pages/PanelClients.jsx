@@ -49,7 +49,7 @@ export default function PanelClients({ panel }) {
       try { packs = (await rp(`/panels/${panel.id}/packages`)).packages.filter((p) => p.months); } catch (ex) { toast(ex.message, 'bad'); return; }
       if (!packs.length) { toast('Sua conta não tem pacotes pagos com período em meses.', 'bad'); return; }
     }
-    if (!packs && !caps.months.length) { toast('Informe os IDs dos pacotes em Painéis e DNS → Editar e testar.', 'bad'); return; }
+    if (!packs && !caps.months.length) { toast('Informe os IDs dos pacotes em Painéis → Editar e testar.', 'bad'); return; }
     if (await form({
       title: `Renovar ${c.name || c.username}`, submit: 'Renovar',
       text: `${c.trial ? 'Este cliente é teste e vira oficial. ' : ''}${c.expired || c.trial ? 'O período conta a partir de hoje.' : `O período soma ao vencimento atual (${br(c.until)}).`} Renova de verdade no painel IPTV.`,
@@ -102,7 +102,7 @@ export default function PanelClients({ panel }) {
   };
 
   const activate = async (c) => {
-    if (!panel.dns.length) { toast('Este painel ainda não tem DNS. Coloque um em Painéis e DNS.', 'bad'); return; }
+    if (!panel.dns.length) { toast('Este painel ainda não tem DNS. Coloque um em Painéis.', 'bad'); return; }
     if (await form({
       title: `Ativar ${c.name || c.username} numa TV`, submit: 'Ativar',
       text: 'Abra o DeltaTV na TV: o MAC aparece na tela. A ficha do cliente é criada com o vencimento do painel.',
@@ -168,7 +168,7 @@ export default function PanelClients({ panel }) {
         {tab === 'trash' && trash?.length > 0 && <button type="button" className="btn danger" onClick={emptyTrash}><Icon name="trash-2" className="icon--sm" />Esvaziar lixeira ({trash.length})</button>}
       </div>
       {load.error && <LoadError load={load} />}
-      {!rows.length && <Empty title="Nenhum cliente aqui" text={tab === 'trash' ? 'A lixeira está vazia.' : clients.length ? 'Mude o filtro ou a busca.' : caps.source === 'local' && !panel.dns.length ? 'Coloque um DNS neste painel, em Painéis e DNS.' : 'Este painel ainda não tem clientes.'} />}
+      {!rows.length && <Empty title="Nenhum cliente aqui" text={tab === 'trash' ? 'A lixeira está vazia.' : clients.length ? 'Mude o filtro ou a busca.' : caps.source === 'local' && !panel.dns.length ? 'Coloque um DNS neste painel, em Painéis.' : 'Este painel ainda não tem clientes.'} />}
       <div className="cl-list">
         {rows.slice(0, shown).map((c) => (tab === 'trash'
           ? <TrashItem key={c.id} c={c} onPurge={() => purgeIt(c)} />
@@ -294,9 +294,9 @@ export function PanelClientsPage({ sub }) {
   const panel = list.find((p) => p.id === sub) || list[0];
   return (
     <Page title={panel?.name || 'Clientes do painel'} sub={panel ? `Clientes do painel ${panel.label}, lidos na hora.` : 'Os clientes dos seus painéis IPTV.'}
-      actions={panel && <a className="btn" href="#/codigos"><Icon name="settings" />Painéis e DNS</a>}>
+      actions={panel && <a className="btn" href="#/paineis"><Icon name="settings" />Painéis</a>}>
       {load.error && <LoadError load={load} />}
-      {load.data && !panel && <><Empty icon="layers" title="Nenhum painel por aqui" text="Adicione um painel IPTV para ver os clientes dele." /><a className="btn primary" href="#/codigos/novo-painel"><Icon name="plus" />Adicionar painel</a></>}
+      {load.data && !panel && <><Empty icon="layers" title="Nenhum painel por aqui" text="Adicione um painel IPTV para ver os clientes dele." /><a className="btn primary" href="#/paineis/novo-painel"><Icon name="plus" />Adicionar painel</a></>}
       {panel && <PanelClients key={panel.id} panel={panel} />}
     </Page>
   );

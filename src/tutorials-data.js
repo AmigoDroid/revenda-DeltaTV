@@ -11,13 +11,13 @@ export const PANEL_GUIDES = [
     s('Cadastre o cliente junto', 'Digite o nome do cliente: aparecem WhatsApp, vencimento e valor mensal, e o cadastro sai pronto na mesma hora. Se não quiser cadastrar agora, deixe o nome vazio.'),
     s('Escolha o servidor e o login', 'Selecione o servidor, digite o usuário e a senha do cliente e toque em Ativar.'),
   ] },
-  { slug: 'paineis-iptv', category: 'Comece aqui', title: 'Adicionar seus painéis IPTV', summary: 'O DeltaTV renova o cliente no painel quando o Pix é pago.', go: 'codigos', goLabel: 'Abrir Painéis e DNS', steps: [
-    s('Toque em Adicionar painel', 'Fica no topo de Painéis e DNS. Escolha o tipo do seu painel e preencha o acesso uma vez só. Você pode ter vários.'),
+  { slug: 'paineis-iptv', category: 'Comece aqui', title: 'Adicionar seus painéis IPTV', summary: 'O DeltaTV renova o cliente no painel quando o Pix é pago.', go: 'paineis', goLabel: 'Abrir Painéis', steps: [
+    s('Toque em Adicionar painel', 'Fica no topo de Painéis. Escolha o tipo do seu painel e preencha o acesso uma vez só. Você pode ter vários.'),
     s('Marque os DNS dele', 'Na mesma tela, marque quais DNS são desse painel. Para um DNS novo, use "Adicionar DNS neste painel".'),
     s('Teste com um cliente', 'Digite o usuário de um cliente seu e toque em "Ver antes": mostra o vencimento atual sem gastar nada.'),
   ] },
-  { slug: 'dns-e-codigo', category: 'Comece aqui', title: 'Cadastrar seu DNS e criar o código', summary: 'Precisa ser feito uma vez antes da primeira ativação.', go: 'codigos', goLabel: 'Abrir Painéis e DNS', steps: [
-    s('Abra Painéis e DNS', 'Fica no menu.'),
+  { slug: 'dns-e-codigo', category: 'Comece aqui', title: 'Cadastrar seu DNS e criar o código', summary: 'Precisa ser feito uma vez antes da primeira ativação.', go: 'codigos', goLabel: 'Abrir DNS e códigos', steps: [
+    s('Abra DNS e códigos', 'Fica no menu.'),
     s('Toque em Novo DNS', 'Dê um nome e informe o endereço do seu servidor.', 'Confira se o endereço está completo, com http ou https e a porta quando houver.'),
     s('Crie o código', 'Toque em "Criar código" no DNS cadastrado. Deixe o campo do código vazio para gerar automático.'),
     s('Passe para o cliente', 'No aplicativo ele digita o código, o usuário e a senha.'),
@@ -60,7 +60,7 @@ export const PANEL_GUIDES = [
     s('Acompanhe', 'Em "Envios recentes" veja quantas TVs já exibiram e quantas aguardam. "Cancelar pendentes" impede que chegue às TVs que ainda não receberam.'),
   ] },
   { slug: 'saude-da-dns', category: 'TVs', title: 'Ver a saúde do seu DNS', summary: 'Saiba se o servidor está online, lento ou fora do ar.', go: 'codigos/saude', goLabel: 'Abrir Saúde da DNS', steps: [
-    s('Abra Painéis e DNS › Saúde da DNS', 'Cada servidor seu aparece com a situação: Online, Lento ou Fora do ar. A tela se atualiza sozinha a cada 30 segundos.'),
+    s('Abra DNS e códigos › Saúde da DNS', 'Cada servidor seu aparece com a situação: Online, Lento ou Fora do ar. A tela se atualiza sozinha a cada 30 segundos.'),
     s('Leia a latência e a disponibilidade', 'A latência é o tempo de resposta. A disponibilidade mostra a porcentagem de tempo online nas últimas 24 horas, 7 e 30 dias.'),
     s('Veja o último erro', 'Mostra o motivo da falha mais recente (por exemplo, tempo esgotado). Ajuda a explicar o problema ao dono do servidor.'),
     s('Histórico', 'Em "Ações > Histórico" veja quando o servidor caiu e voltou.', 'Se vários clientes reclamarem ao mesmo tempo, confira aqui antes de mexer nas TVs.'),

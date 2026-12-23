@@ -187,7 +187,7 @@ function Renew({ d, onChange }) {
         {d.appRenew?.enabled && <Callout icon="tv">Sua rede tem a <b>renovação pelo app</b>: perto do vencimento, a TV do cliente pergunta “Deseja renovar seu pacote hoje?”, mostra primeiro o valor do cadastro dele e depois os períodos desta tabela, e ele paga com o QR na tela, direto na sua conta. Basta deixar o pagamento (Mercado Pago ou InfinitePay) conectado aqui. Funciona mesmo com o WhatsApp desconectado.</Callout>}
         {d.bot?.status !== 'connected' && <Callout icon="info">Você já pode deixar preços e pagamento prontos. A renovação começa a funcionar quando o número do WhatsApp estiver conectado.</Callout>}
         <p className="muted wa-note">O cliente manda <b>5</b> (ou “renovar”), escolhe o período e recebe o pagamento <b>na sua conta</b>: Pix copia e cola do <b>Mercado Pago</b> ou link de pagamento da <b>InfinitePay</b> (Pix ou cartão). Quando o Pix cai, o DeltaTV renova o vencimento sozinho e avisa o cliente.
-          A linha no painel IPTV renova sozinha se o DNS estiver num <b>painel</b> (em <a href="#/codigos">Painéis e DNS</a>); se não tiver, você recebe o aviso no sino para renovar no painel.</p>
+          A linha no painel IPTV renova sozinha se o DNS estiver num <b>painel</b> (em <a href="#/paineis">Painéis</a>); se não tiver, você recebe o aviso no sino para renovar no painel.</p>
         <div className="wa-renew-grid">
           <div className="wa-col">
             <span className="wa-renew-label">Preços</span>
@@ -404,7 +404,7 @@ function Settings({ d, onSaved }) {
           <label className="wa-switch" title="Vale na hora, sem precisar salvar"><input type="checkbox" checked={f.enabled} disabled={busy} onChange={(e) => toggle(e.target.checked)} /> Bot ligado</label>
           <button className="btn primary small" type="submit" disabled={busy || !dirty}>{busy ? 'Salvando…' : dirty ? 'Salvar mudanças' : 'Salvo'}</button>
         </div></div>
-      {!gens.length && <div style={{ padding: '0 20px' }}><Callout tone="danger" icon="circle-alert">Para a opção <b>1 – Teste grátis</b> funcionar, configure o gerador de teste em <a href="#/codigos">Painéis e DNS</a>.</Callout></div>}
+      {!gens.length && <div style={{ padding: '0 20px' }}><Callout tone="danger" icon="circle-alert">Para a opção <b>1 – Teste grátis</b> funcionar, configure o gerador de teste em <a href="#/codigos">DNS e códigos</a>.</Callout></div>}
       <div className="wa-ed">
         <nav className="wa-steps" aria-label="Mensagens">
           {groups.map((g) => (

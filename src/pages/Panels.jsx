@@ -64,8 +64,8 @@ export default function Panels({ sub }) {
   });
   const findDns = (panel) => openDrawer({ kicker: 'DNS do painel', title: panel.name, meta: panel.label, body: () => <PanelDns panel={panel} onAdd={(preset) => editServer(null, panel, preset)} onChanged={changed} /> });
   const dropPanel = async (panel) => { if (await removePanel(form, panel)) { toast('Painel removido.'); list.reload(); } };
-  // Atalho vindo de outras telas: #/codigos/novo-painel
-  useEffect(() => { if (sub === 'novo-painel' && list.data) { window.history.replaceState(null, '', '#/codigos'); panelForm(); } }, [sub, !!list.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Atalho vindo de outras telas: #/paineis/novo-painel
+  useEffect(() => { if (sub === 'novo-painel' && list.data) { window.history.replaceState(null, '', '#/paineis'); panelForm(); } }, [sub, !!list.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const removeServer = async (p) => {
     const info = await run(() => rp(`/providers/${p.id}/deletion-preview`));
@@ -143,7 +143,7 @@ export default function Panels({ sub }) {
   );
 
   return (
-    <Page title="Painéis e DNS" sub="Cadastre seus painéis IPTV e, dentro de cada um, os DNS dele."
+    <Page title="Painéis" sub="Cadastre seus painéis IPTV e, dentro de cada um, os DNS dele."
       actions={<>
         <button type="button" className="btn" onClick={() => openDrawer({ kicker: 'Testes', title: 'Histórico de testes', body: () => <TrialHistory /> })}><Icon name="history" />Histórico de testes</button>
         <button type="button" className="btn" disabled={!list.data} onClick={() => editServer()}><Icon name="server" />Novo DNS</button>
