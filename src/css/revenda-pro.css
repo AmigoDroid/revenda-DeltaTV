@@ -320,12 +320,15 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .link-btn { background: none; border: 0; padding: 0; color: var(--accent-text); font-weight: 700; text-decoration: underline; cursor: pointer; font: inherit; }
 
 /* ---------- Gerador de teste ---------- */
-.tg { display: grid; gap: 12px; }
+.tg { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.tg .field { grid-template-columns: minmax(0, 1fr); }
+.tg :is(.field, .control, input, select, textarea) { min-width: 0; max-width: 100%; }
+.tg .control :is(input, select, textarea) { width: 100%; }
 .tg .field + .field { margin-top: 0; }
 .tg-intro { margin: 0; font-size: 13.5px; }
 .tg select, .tg textarea { width: 100%; }
 .tg textarea { font-family: var(--font-mono); font-size: 12.5px; padding: 8px 0; background: transparent; border: 0; outline: 0; resize: vertical; color: var(--text); }
-.tg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .tg-note { margin: -4px 0 0; font-size: 12px; }
 .tg-switch { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 13.5px; }
 .tg-switch input { accent-color: var(--accent); width: 16px; height: 16px; }

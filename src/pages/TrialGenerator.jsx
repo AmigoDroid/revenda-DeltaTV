@@ -15,9 +15,7 @@ export default function TrialGenerator({ provider, current, panels, close, onSav
     method: current?.method || 'auto', message: current?.message || '', headers: '', body: current?.body || '',
     hours: current?.hours ?? 4, maxConnections: current?.maxConnections ?? 1, dailyLimit: current?.dailyLimit ?? 20,
     cooldownDays: current?.cooldownDays ?? 30, enabled: current?.enabled ?? true,
-    renewUrl: '', renewMethod: current?.renew?.method || '', renewBody: current?.renew?.body || '', renewHeaders: '',
   });
-  const [showRenew, setShowRenew] = useState(!!current?.renew?.configured);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [check, setCheck] = useState(null);
@@ -37,16 +35,11 @@ export default function TrialGenerator({ provider, current, panels, close, onSav
     if (has('message')) b.message = f.message.trim();
     if (has('headers') && f.headers.trim()) b.headers = f.headers.trim();
     if (has('body')) b.body = f.body;
-    if (showRenew) {
-      if (f.renewUrl.trim()) b.renewUrl = f.renewUrl.trim();
-      b.renewMethod = f.renewMethod; b.renewBody = f.renewBody;
-      if (f.renewHeaders.trim()) b.renewHeaders = f.renewHeaders.trim();
-    }
     return b;
   };
   const save = async (e) => {
     e?.preventDefault(); setError(''); setBusy('save');
-    try { const g = await rp(`/trial-generators/${provider.id}`, { method: 'PUT', body: body() }); setSaved(g); setF((s) => ({ ...s, url: '', apiKey: '', headers: '', renewUrl: '', renewHeaders: '' })); toast('Gerador salvo.'); onSaved?.(); notifyChanged(); return g; }
+    try { const g = await rp(`/trial-generators/${provider.id}`, { method: 'PUT', body: body() }); setSaved(g); setF((s) => ({ ...s, url: '', apiKey: '', headers: '' })); toast('Gerador salvo.'); onSaved?.(); notifyChanged(); return g; }
     catch (ex) { setError(ex.message); return null; }
     finally { setBusy(''); }
   };
@@ -105,18 +98,7 @@ export default function TrialGenerator({ provider, current, panels, close, onSav
       {(f.panelType === 'chatbot') && <p className="muted tg-note">Duração e telas valem para XUI e Xtream UI. No link de teste quem decide é o seu painel; aqui fica só para o aviso ao cliente.</p>}
       <label className="tg-switch"><input type="checkbox" checked={f.enabled} onChange={set('enabled')} /> Gerador ligado</label>
 
-      <details className="tg-renew" open={showRenew} onToggle={(e) => setShowRenew(e.currentTarget.open)}>
-        <summary>Renovação da linha pelo WhatsApp (opcional){saved?.renew?.configured ? ` · configurado (${saved.renew.host})` : ''}</summary>
-        <p className="muted tg-note">Quando o cliente paga a renovação pelo bot, o DeltaTV chama este link para estender a linha no painel IPTV. Se o seu painel não tiver API de renovação, deixe em branco: você recebe o aviso no sino para renovar à mão.</p>
-        <Field label="Link de renovação" hint={saved?.renew?.configured ? `Salvo: ${saved.renew.host}. Deixe em branco para manter.` : 'Variáveis: {username} {password} {months} {days} {exp} {mac} {phone}'}>
-          <input value={f.renewUrl} onChange={set('renewUrl')} placeholder="https://painel.com/api/renovar?user={username}&meses={months}&token=SEU_TOKEN" spellCheck={false} />
-        </Field>
-        <div className="tg-grid">
-          <Field label="Método"><select value={f.renewMethod} onChange={set('renewMethod')}><option value="">Automático</option><option>GET</option><option>POST</option><option>PUT</option></select></Field>
-        </div>
-        <Field label="Corpo (opcional)" hint="Ex.: {&quot;username&quot;: &quot;{username}&quot;, &quot;months&quot;: {months}}"><textarea rows={2} value={f.renewBody} onChange={set('renewBody')} spellCheck={false} /></Field>
-        <Field label="Cabeçalhos em JSON (opcional)" hint={saved?.renew?.hasHeaders ? 'Já salvos. Deixe em branco para manter.' : 'Ex.: {"Authorization": "Bearer SEU_TOKEN"}'}><textarea rows={2} value={f.renewHeaders} onChange={set('renewHeaders')} spellCheck={false} /></Field>
-      </details>
+      <p className="muted tg-note">A renovação do cliente no painel IPTV agora fica em <b>DNS e códigos → Renovar no painel</b>.</p>
 
       {saved?.lastError && !check && <Callout tone="danger" icon="circle-alert">Último erro: {saved.lastError}</Callout>}
       {saved?.lastOkAt && !saved?.lastError && !check && <p className="muted tg-note">Funcionou pela última vez {ago(saved.lastOkAt)}.</p>}

@@ -4,6 +4,7 @@ import { day } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, CopyButton, Page, RowActions, Table, useLoad, useUi } from '../ui.jsx';
 import TrialGenerator from './TrialGenerator.jsx';
+import PanelRenew from './PanelRenew.jsx';
 import TrialHistory from './TrialHistory.jsx';
 
 /** No Revenda Pro cada DNS tem um código: tudo numa tabela só. */
@@ -14,8 +15,8 @@ export default function Codes() {
     const [providers, codes, trial] = await Promise.all([rp('/providers'), rp('/codes'), rp('/trial-generators').catch(() => null)]);
     const live = codes.data.filter((c) => c.status !== 'revoked' && !c.revokedAt);
     const gens = new Map((trial?.generators || []).map((g) => [g.providerId, g]));
-    panelsRef.current = trial ? { panels: trial.panels } : null;
-    const rows = providers.data.map((p) => ({ id: p.id, provider: p, code: live.find((c) => c.providerId === p.id), trial: gens.get(p.id) || null }));
+    panelsRef.current = trial ? { panels: trial.panels, renewTypes: trial.renewTypes } : null;
+    const rows = providers.data.map((p) => ({ id: p.id, provider: p, code: live.find((c) => c.providerId === p.id), trial: gens.get(p.id)?.trialConfigured === false ? null : gens.get(p.id) || null, renew: gens.get(p.id)?.renew || null }));
     // Códigos que ficaram sem DNS (servidor excluído sem substituto) continuam visíveis para exclusão.
     const orphans = live.filter((c) => !providers.data.some((p) => p.id === c.providerId)).map((c) => ({ id: c.id, provider: null, code: c }));
     return [...rows, ...orphans];
@@ -49,6 +50,11 @@ export default function Codes() {
   const trialSetup = (r) => openDrawer({
     kicker: 'Gerador de teste', title: r.provider.name, meta: r.provider.baseUrl,
     body: ({ close }) => <TrialGenerator provider={r.provider} current={r.trial} panels={panelsRef.current?.panels} close={close} onSaved={list.reload} />,
+  });
+
+  const renewSetup = (r) => openDrawer({
+    kicker: 'Renovação no painel IPTV', title: r.provider.name, meta: r.provider.baseUrl,
+    body: ({ close }) => <PanelRenew provider={r.provider} current={r.renew} types={panelsRef.current?.renewTypes} close={close} onSaved={list.reload} />,
   });
 
   const codeFields = (c) => [
@@ -97,10 +103,14 @@ export default function Codes() {
         ['Teste grátis', (r) => !r.provider ? '—' : r.trial
           ? <button type="button" className="btn small ghost" onClick={() => trialSetup(r)}>{r.trial.lastError ? <Badge tone="bad">Com erro</Badge> : r.trial.enabled ? <Badge tone="ok">{r.trial.hours} h · ligado</Badge> : <Badge>Desligado</Badge>}</button>
           : <button type="button" className="btn small" onClick={() => trialSetup(r)}><Icon name="zap" />Configurar</button>],
+        ['Renovar no painel', (r) => !r.provider ? '—' : r.renew?.configured
+          ? <button type="button" className="btn small ghost" onClick={() => renewSetup(r)}><Badge tone="ok">Automático</Badge></button>
+          : <button type="button" className="btn small" onClick={() => renewSetup(r)}><Icon name="history" />Configurar</button>],
         ['Ações', (r) => <RowActions items={[
           r.provider && { label: 'Editar DNS', onClick: () => editServer(r.provider) },
           r.code && { label: 'Editar código', onClick: () => editCode(r.code) },
           r.provider && { label: 'Gerador de teste', onClick: () => trialSetup(r) },
+          r.provider && { label: 'Renovação no painel IPTV', onClick: () => renewSetup(r) },
           r.code && { label: 'Excluir código', danger: true, onClick: () => removeCode(r.code) },
           r.provider && { label: 'Excluir DNS', danger: true, onClick: () => removeServer(r.provider) },
         ]} />],

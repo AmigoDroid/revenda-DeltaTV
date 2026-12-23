@@ -171,6 +171,12 @@ function Renew({ d, onChange }) {
       setF((x) => ({ ...x, token: '', ipKey: '' })); onChange();
     } catch (ex) { toast(ex.message, 'bad'); } finally { setBusy(false); }
   };
+  const lineRetry = async (x) => {
+    setBusy(true);
+    try { const r = await rp(`/whatsapp/renewals/${x.id}/line-retry`, { method: 'POST', body: {} }); toast(r.message, r.status === 'renewed' ? undefined : 'bad'); }
+    catch (ex) { toast(ex.status === 0 ? 'O painel demorou. Confira no painel IPTV se renovou antes de tentar de novo.' : ex.message, 'bad'); }
+    finally { setBusy(false); onChange(); }
+  };
   const lineDone = async (x) => { if (await run(() => rp(`/whatsapp/renewals/${x.id}/line-done`, { method: 'POST', body: {} }), 'Marcado como renovado no painel.')) onChange(); };
 
   return (
@@ -252,7 +258,7 @@ function Renew({ d, onChange }) {
                     {x.provider === 'infinitepay' && <Badge tone="muted">InfinitePay</Badge>}
                     <Badge tone={tone}>{label}</Badge>
                     {x.status === 'paid' && (x.lineStatus === 'renewed' ? <Badge tone="ok">Linha renovada</Badge>
-                      : <button type="button" className="btn small" onClick={() => lineDone(x)}>Já renovei no painel</button>)}
+                      : <><button type="button" className="btn small" onClick={() => lineRetry(x)} disabled={busy} title="Confere no servidor antes: se já renovou, não gasta crédito">Tentar de novo</button><button type="button" className="btn small ghost" onClick={() => lineDone(x)} disabled={busy}>Já renovei no painel</button></>)}
                   </div>
                 </li>
               );
