@@ -42,12 +42,12 @@ export default function PanelRenew({ provider, current, types, close, onSaved })
       if (has('packages')) body.packages = Object.fromEntries(PERIODS.map(([m]) => [m, String(f.packages[m] || '').trim()]));
       setSaved(await rp(`/trial-generators/${provider.id}/renewal`, { method: 'PUT', body }));
       setF((s) => ({ ...s, url: '', apiKey: '', secret: '', headers: '' }));
-      toast('Renovação salva. Agora faça um teste com um cliente seu.'); onSaved?.();
+      toast('Renovação salva. Agora faça um teste com um cliente seu.'); onSaved?.(); window.dispatchEvent(new Event('panel-config'));
     } catch (ex) { setError(ex.message); } finally { setBusy(''); }
   };
   const remove = async () => {
     setBusy('remove');
-    try { await rp(`/trial-generators/${provider.id}/renewal`, { method: 'DELETE' }); toast('Renovação no painel removida.'); onSaved?.(); close(); }
+    try { await rp(`/trial-generators/${provider.id}/renewal`, { method: 'DELETE' }); toast('Renovação no painel removida.'); onSaved?.(); window.dispatchEvent(new Event('panel-config')); close(); }
     catch (ex) { setError(ex.message); } finally { setBusy(''); }
   };
   const body = () => ({ username: line.username.trim(), months: Number(line.months) });

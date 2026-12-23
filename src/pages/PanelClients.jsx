@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { rp } from '../api.js';
 import { Icon } from '../icons.jsx';
-import { Badge, Callout, Empty, LoadError, Tabs, notifyChanged, useLoad, useUi } from '../ui.jsx';
+import { Badge, Callout, Empty, Field, LoadError, Page, Tabs, notifyChanged, useLoad, useUi } from '../ui.jsx';
 
 const br = (d) => (d ? d.split('-').reverse().join('/') : 'sem data');
 const plain = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -18,7 +18,7 @@ export default function PanelClients({ provider }) {
   const [tab, setTab] = useState('live');
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
-  const load = useLoad(() => rp(`/trial-generators/${provider.id}/panel-clients`));
+  const load = useLoad(() => rp(`/trial-generators/${provider.id}/panel-clients`), [provider.id], { live: false }); // cada leitura entra no painel IPTV: só ao abrir, ao agir ou em Atualizar
   if (load.error && !load.data) return <LoadError load={load} />;
   if (!load.data) return <p className="muted">Buscando no painel…</p>;
   const { clients, trash } = load.data;
@@ -98,5 +98,28 @@ export default function PanelClients({ provider }) {
         </article>
       ))}
     </div>
+  );
+}
+
+/** DNS com o painel Neey Imports configurado. */
+export async function neeyProviders() {
+  const [providers, trial] = await Promise.all([rp('/providers'), rp('/trial-generators')]);
+  const ids = new Set((trial.generators || []).filter((g) => g.renew?.type === 'neey').map((g) => g.providerId));
+  return providers.data.filter((p) => ids.has(p.id));
+}
+
+/** Tela "Clientes Painel" do menu (só aparece no menu quando o painel Neey Imports está configurado em algum DNS). */
+export function PanelClientsPage() {
+  const load = useLoad(neeyProviders, [], { live: false });
+  const [id, setId] = useState('');
+  const list = load.data || [];
+  const provider = list.find((p) => p.id === id) || list[0];
+  return (
+    <Page title="Clientes Painel" sub="Os clientes que estão no seu painel IPTV, lidos na hora.">
+      {load.error && <LoadError load={load} />}
+      {load.data && !provider && <><Empty icon="server" title="Painel não configurado" text="Configure o Neey Imports em DNS e códigos → Renovar no painel." /><a className="btn primary" href="#/codigos">Ir para DNS e códigos</a></>}
+      {list.length > 1 && <div className="pc-dns"><Field label="Servidor" icon="server"><select value={provider.id} onChange={(e) => setId(e.target.value)}>{list.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field></div>}
+      {provider && <PanelClients key={provider.id} provider={provider} />}
+    </Page>
   );
 }

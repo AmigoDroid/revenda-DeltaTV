@@ -188,7 +188,7 @@ function PanelClient({ makers, f, bind, tabs, macField, close }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [made, setMade] = useState(null);
-  const packs = useLoad(() => rp(`/trial-generators/${dns}/panel-packages`), [dns]);
+  const packs = useLoad(() => rp(`/trial-generators/${dns}/panel-packages`), [dns], { live: false });
   const list = packs.data?.packages || [];
   const submit = async (e) => {
     e.preventDefault(); setError(''); setBusy(true);

@@ -112,7 +112,8 @@ export const Field = ({ label, hint, icon, action, children }) => (
 );
 
 /** Carrega dados e recarrega quando `deps` muda. Respostas atrasadas são ignoradas. */
-export function useLoad(fn, deps = []) {
+/** `live: false`: não recarrega a cada aviso de tempo real (telas que consultam um servidor de fora, como o painel IPTV). */
+export function useLoad(fn, deps = [], { live = true } = {}) {
   const [state, setState] = useState({ data: null, error: '', loading: true });
   const sequence = useRef(0);
   const latest = useRef(fn);
@@ -127,7 +128,7 @@ export function useLoad(fn, deps = []) {
     }
   }, []);
   useEffect(() => { reload(); return () => { sequence.current += 1; }; }, deps); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { window.addEventListener('data-changed', reload); return () => window.removeEventListener('data-changed', reload); }, [reload]);
+  useEffect(() => { if (!live) return undefined; window.addEventListener('data-changed', reload); return () => window.removeEventListener('data-changed', reload); }, [reload, live]);
   return { ...state, reload };
 }
 export const notifyChanged = () => window.dispatchEvent(new Event('data-changed'));

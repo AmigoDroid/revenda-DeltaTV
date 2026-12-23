@@ -5,6 +5,7 @@ import { date } from './format.js';
 import { Login, ResetPassword, Signup } from './pages/Auth.jsx';
 import Home from './pages/Home.jsx';
 import Clients from './pages/Clients.jsx';
+import { PanelClientsPage, neeyProviders } from './pages/PanelClients.jsx';
 import Dns from './pages/Dns.jsx';
 import WhatsApp from './pages/WhatsApp.jsx';
 import Broadcast from './pages/Broadcast.jsx';
@@ -25,6 +26,7 @@ import { Callout } from './ui.jsx';
 const PAGES = [
   { id: 'painel', icon: 'layout-dashboard', label: 'Painel', page: Home },
   { id: 'clientes', icon: 'users', label: 'Clientes e TVs', page: Clients },
+  { id: 'clientes-painel', icon: 'monitor-smartphone', label: 'Clientes Painel', page: PanelClientsPage, needsPanel: true }, // só com o Neey Imports configurado
   { id: 'revendas', icon: 'briefcase', label: 'Minhas revendas', page: Resellers, network: true },
   { id: 'codigos', icon: 'server', label: 'DNS e códigos', page: Dns },
   { id: 'whatsapp', icon: 'phone', label: 'WhatsApp', page: WhatsApp },
@@ -83,6 +85,18 @@ function Panel({ route }) {
     return () => { clearInterval(timer); window.removeEventListener('focus', reload); window.removeEventListener('data-changed', reload); };
   }, [reload]);
 
+  // "Clientes Painel" aparece no menu quando algum DNS tem o Neey Imports. Confere de novo ao salvar/remover e ao entrar ou sair de DNS e códigos.
+  const [hasPanel, setHasPanel] = useState(false);
+  const inDns = route.startsWith('codigos');
+  const live = !!me && me.state !== 'disabled';
+  useEffect(() => {
+    if (!live) return undefined;
+    let on = true;
+    const check = () => neeyProviders().then((l) => { if (on) setHasPanel(l.length > 0); }, () => {});
+    check(); window.addEventListener('panel-config', check);
+    return () => { on = false; window.removeEventListener('panel-config', check); };
+  }, [live, inDns]);
+
   if (!me) return (
     <main className="login">
       <div className="login-side" style={{ minHeight: '100vh' }}>
@@ -96,6 +110,7 @@ function Panel({ route }) {
 
   const disabled = me.state === 'disabled';
   const pages = PAGES.filter((p) => (!p.network || me.canBuyCredits) && (!disabled || p.whenDisabled))
+    .map((p) => (p.needsPanel ? { ...p, hidden: !hasPanel } : p))
     .map((p) => (!me.canBuyCredits && p.resellerLabel ? { ...p, label: p.resellerLabel } : p));
   const [section, subRoute] = route.split('/');
   const current = pages.find((p) => p.id === section) || (disabled ? null : pages[0]);

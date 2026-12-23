@@ -141,6 +141,7 @@ export default function Shell({ me, nav, route, children, badges = {} }) {
   const dueTone = dueToday ? 'is-late is-today' : me.daysLeft <= 3 ? 'is-late' : me.daysLeft <= 7 ? 'is-near' : 'is-ok';
   const dueLabel = dueToday ? 'Vence hoje' : me.daysLeft < 0 || me.state === 'grace' || disabled ? 'Venceu' : 'Vence';
   const brand = useBrand(me.brand);
+  const panelPage = nav.find((p) => p.needsPanel && !p.hidden);
 
   return (
     <div className="shell">
@@ -194,9 +195,10 @@ export default function Shell({ me, nav, route, children, badges = {} }) {
         </header>
         <main className="content">{children}</main>
         {!disabled && (
-          <nav className="bottom-nav" aria-label="Atalhos">
+          <nav className={`bottom-nav${panelPage ? ' bottom-nav--6' : ''}`} aria-label="Atalhos">
             <a href="#/painel" className={route === 'painel' ? 'active' : undefined}><Icon name="layout-dashboard" /><span>Painel</span></a>
             <a href="#/clientes" className={route === 'clientes' ? 'active' : undefined}><Icon name="users" /><span>Clientes</span></a>
+            {panelPage && <a href={`#/${panelPage.id}`} className={route === panelPage.id ? 'active' : undefined}><Icon name={panelPage.icon} /><span>{panelPage.label}</span></a>}
             <button type="button" className="bottom-main" onClick={() => { setMenu(false); activate(); }}><i><Icon name="plus" className="icon--lg" /></i><span>Ativar</span></button>
             {master
               ? <a href="#/revendas" className={route === 'revendas' ? 'active' : undefined}><Icon name="briefcase" /><span>Revendas</span></a>
