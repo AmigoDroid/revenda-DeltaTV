@@ -154,8 +154,8 @@ export default function ClientCard({ c, latest, selected, onSelect, actions, tvB
   );
 }
 
-/** Uma TV de um cliente com várias: estado, app, lista e os controles dela. */
-function TvRow({ t, latest, row }) {
+/** Cartão de uma TV: estado, app, lista e os controles dela. `children`: linha extra (ex.: de quem é a ficha). */
+export function TvRow({ t, latest, row, children }) {
   const d = t.device;
   const live = d || t.tv;
   const [stText, stTone] = d ? STATUS[d.status] || [d.status, 'muted'] : [];
@@ -173,6 +173,7 @@ function TvRow({ t, latest, row }) {
             {d?.username && <span>Usuário <Copyable text={d.username} label="Usuário" /></span>}
             {d?.playing && <span>Assistindo: <b>{d.playing}</b></span>}
           </span>
+          {children}
         </div>
         <RowActions items={row.items} />
       </div>

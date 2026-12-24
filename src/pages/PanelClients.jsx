@@ -4,7 +4,9 @@ import { money, whatsapp } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, Callout, CopyButton, Empty, Field, LoadError, Page, RowActions, Tabs, copyText, notifyChanged, useLoad, useUi } from '../ui.jsx';
 import { NewPanelClient } from './activate.jsx';
-import { hueOf, initials } from './ClientCard.jsx';
+import { hueOf, initials, TvRow } from './ClientCard.jsx';
+import { useDetails } from './details.jsx';
+import { useTvMenu } from './tvMenu.jsx';
 import { PanelStats, rememberStats } from './PanelStats.jsx';
 
 const br = (d) => (d ? d.split('-').reverse().join('/') : 'sem data');
@@ -21,18 +23,35 @@ const FILTERS = {
 };
 
 /** Clientes de um painel IPTV, cruzados com as TVs do Revenda Pro. `caps` (do servidor) diz o que aquele tipo de painel permite; o resto nem aparece. */
-export default function PanelClients({ panel }) {
+export default function PanelClients({ panel, me }) {
   const { form, toast, openDrawer } = useUi();
   const [shown, setShown] = useState(PAGE);
   const [tab, setTab] = useState('live');
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
   const load = useLoad(() => rp(`/panels/${panel.id}/clients`), [panel.id], { live: false }); // cada leitura entra no painel IPTV: só ao abrir, ao agir ou em Atualizar
+  // TVs do DeltaTV com o usuário da lista de cada uma: só dados daqui, então atualiza em tempo real sem entrar no painel IPTV.
+  const tvLoad = useLoad(() => rp(`/panels/${panel.id}/tvs`), [panel.id]);
+  useEffect(() => { window.addEventListener('tv-presence', tvLoad.reload); return () => window.removeEventListener('tv-presence', tvLoad.reload); }, [tvLoad.reload]);
+  const tv = useTvMenu(notifyChanged);
+  const details = useDetails();
   useEffect(() => { if (load.data?.account) rememberStats(panel.id, { ...load.data.account, clients: load.data.clients.length }); }, [load.data, panel.id]);
   if (load.error && !load.data) return <LoadError load={load} />;
   if (!load.data) return <div className="cl-list" aria-busy="true" aria-label="Buscando no painel">{[1, 2, 3].map((i) => <div key={i} className="cl-card cl-skel"><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>)}</div>;
-  const { clients, trash, caps, account, options } = load.data;
-  const match = (c) => !q.trim() || plain(`${c.name} ${c.username} ${c.phone}`).includes(plain(q.trim()));
+  const { trash, caps, account, options } = load.data;
+  const byUser = tvLoad.data && tvLoad.data.tvs.reduce((m, r) => m.set(r.username, [...(m.get(r.username) || []), r]), new Map());
+  const clients = !byUser ? load.data.clients : load.data.clients.map((c) => ({ ...c, tvs: (byUser.get(c.username) || []).map((row) => ({ mac: row.mac, clientId: row.clientId, client: row.name, dueDate: row.dueDate, row })) }));
+  const match = (c) => !q.trim() || plain(`${c.name} ${c.username} ${c.phone} ${c.tvs.map((t) => t.mac).join(' ')}`).includes(plain(q.trim()));
+  // Os mesmos menus de "Clientes e TVs". Numa ficha com várias TVs, cobrar e editar valem para a ficha inteira.
+  const tvRow = (r) => {
+    const t = r.devices?.find((x) => x.mac === r.mac); const card = r.clientId ? { ...r, clientId: r.groupId || r.clientId } : r;
+    const own = t ? tv.deviceRow(r, t) : { buttons: tv.tvButtons(r), items: tv.items(r) };
+    return { buttons: [me?.appRenew?.enabled && r.clientId && r.device?.status === 'active' && { label: 'Cobrar na TV', icon: 'qr-code', title: 'A TV do cliente abre o QR do Pix', onClick: () => tv.chargeOnTv(card) }, ...own.buttons].filter(Boolean),
+      items: [{ label: 'Ver detalhes', onClick: () => details.record({ mac: r.mac, deviceId: r.device?.id, title: r.name || r.mac, kicker: 'Cliente e TV' }) },
+        r.isTrial && r.clientId && { label: 'Virou cliente', onClick: () => tv.convert(card) }, t && { label: 'Editar cliente', onClick: () => tv.edit(card) },
+        // Aqui também existe o cliente do painel IPTV: deixa claro o que é apagado.
+        ...own.items.map((i) => (i.label === 'Excluir' ? { ...i, label: 'Excluir do DeltaTV' } : i))] };
+  };
   const rows = (tab === 'trash' && caps.trash ? trash || [] : clients.filter(FILTERS[filter][1])).filter(match);
 
   const base = `/panels/${panel.id}/clients`;
@@ -163,16 +182,17 @@ export default function PanelClients({ panel }) {
       </div>}
       {tab === 'trash' && <Callout>{trash ? 'O painel guarda aqui os clientes apagados. Para renovar um deles, restaure antes no painel.' : 'Não consegui ler a lixeira do painel agora.'}</Callout>}
       <div className="pc-search">
-        <span className="control"><Icon name="search" /><input type="search" aria-label="Buscar cliente do painel" placeholder="Nome, usuário ou WhatsApp" value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} /></span>
+        <span className="control"><Icon name="search" /><input type="search" aria-label="Buscar cliente do painel" placeholder="Nome, usuário, WhatsApp ou MAC" value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} /></span>
         <button type="button" className="btn" onClick={load.reload}><Icon name="refresh-cw" className="icon--sm" />Atualizar</button>
         {tab === 'trash' && trash?.length > 0 && <button type="button" className="btn danger" onClick={emptyTrash}><Icon name="trash-2" className="icon--sm" />Esvaziar lixeira ({trash.length})</button>}
       </div>
       {load.error && <LoadError load={load} />}
+      {tvLoad.error && <LoadError load={tvLoad} />}
       {!rows.length && <Empty title="Nenhum cliente aqui" text={tab === 'trash' ? 'A lixeira está vazia.' : clients.length ? 'Mude o filtro ou a busca.' : caps.source === 'local' && !panel.dns.length ? 'Coloque um DNS neste painel, em Painéis.' : 'Este painel ainda não tem clientes.'} />}
       <div className="cl-list">
         {rows.slice(0, shown).map((c) => (tab === 'trash'
           ? <TrashItem key={c.id} c={c} onPurge={() => purgeIt(c)} />
-          : <Item key={c.id} c={c} caps={caps} on={{ renew, edit, access, activate, useDate, block, trash: trashIt, purge: purgeIt }} />))}
+          : <Item key={c.id} c={c} caps={caps} latest={tvLoad.data?.latestVersions} on={{ tvRow, card: tv.edit, renew, edit, access, activate, useDate, block, trash: trashIt, purge: purgeIt }} />))}
       </div>
       {rows.length > shown && <button type="button" className="btn pc-more" onClick={() => setShown(shown + PAGE)}>Mostrar mais ({rows.length - shown})</button>}
     </div>
@@ -186,11 +206,12 @@ function UserCopy({ text }) {
 }
 
 /** Um cliente do painel, no mesmo desenho dos cartões de "Clientes e TVs". */
-function Item({ c, caps, on }) {
+function Item({ c, caps, latest, on }) {
   const tone = toneOf(c);
   const name = c.name || 'Sem nome';
   const canEdit = caps.edit.length > 0;
   const wa = whatsapp(c.phone);
+  const onNow = c.tvs.filter((t) => t.row?.device?.online).length;
   const differs = c.until && c.tvs.some((t) => t.clientId && t.dueDate !== c.until);
   return (
     <article className={`cl-card pc-card tone-${tone}`} aria-label={name}>
@@ -239,12 +260,24 @@ function Item({ c, caps, on }) {
         </section>
         <section className="cl-box">
           <span className="cl-k"><Icon name="tv" className="icon--xs" />TV no DeltaTV</span>
-          {c.tvs.length ? <><b className="cl-v">{c.tvs.length === 1 ? c.tvs[0].client || 'Sem ficha' : `${c.tvs.length} TVs`}</b>
-            {c.tvs.slice(0, 3).map((t) => <span key={t.mac} className="cl-s mono">{t.mac}</span>)}
+          {c.tvs.length ? <><b className="cl-v">{c.tvs.length === 1 ? '1 TV' : `${c.tvs.length} TVs`}</b>
+            <span className="cl-s">{onNow ? `${onNow} ligada${onNow > 1 ? 's' : ''} agora` : 'Nenhuma ligada agora'}</span>
             {differs && <button type="button" className="cl-link pc-warn" onClick={() => on.useDate(c)}>Ficha vence {br(c.tvs.find((t) => t.clientId && t.dueDate !== c.until).dueDate)}. Corrigir</button>}</>
             : <><b className="cl-v muted">Nenhuma</b>{!c.expired && <button type="button" className="cl-link" onClick={() => on.activate(c)}>Ativar numa TV</button>}</>}
         </section>
       </div>
+      {c.tvs.length > 0 && (
+        <section className="cl-tvs" aria-label={`TVs de ${name}`}>
+          <div className="cl-sep"><span><Icon name="tv" className="icon--xs" />{c.tvs.length === 1 ? 'TV deste cliente' : `${c.tvs.length} TVs deste cliente`}</span></div>
+          {c.tvs.map((t) => (t.row
+            ? <TvRow key={t.mac} t={t.row} latest={latest} row={on.tvRow(t.row)}>
+                <span className="cl-tv-meta">{t.clientId
+                  ? <span><Icon name="user" className="icon--xs" />{t.client}{t.dueDate ? ` · ficha vence ${br(t.dueDate)}` : ' · ficha sem vencimento'}</span>
+                  : <><span>Sem ficha no DeltaTV</span><button type="button" className="cl-link" onClick={() => on.card(t.row)}>Cadastrar</button></>}</span>
+              </TvRow>
+            : <div key={t.mac} className="cl-tv mono">{t.mac}</div>))}
+        </section>
+      )}
       {c.notes && c.notes !== c.name && <p className="cl-notes"><Icon name="pencil" className="icon--xs" />{c.notes}</p>}
     </article>
   );
@@ -288,7 +321,7 @@ export async function clientPanels() {
 }
 
 /** Clientes de um painel: cada painel tem o próprio item no menu lateral. */
-export function PanelClientsPage({ sub }) {
+export function PanelClientsPage({ sub, me }) {
   const load = useLoad(clientPanels, [], { live: false });
   const list = load.data || [];
   const panel = list.find((p) => p.id === sub) || list[0];
@@ -297,7 +330,7 @@ export function PanelClientsPage({ sub }) {
       actions={panel && <a className="btn" href="#/paineis"><Icon name="settings" />Painéis</a>}>
       {load.error && <LoadError load={load} />}
       {load.data && !panel && <><Empty icon="layers" title="Nenhum painel por aqui" text="Adicione um painel IPTV para ver os clientes dele." /><a className="btn primary" href="#/paineis/novo-painel"><Icon name="plus" />Adicionar painel</a></>}
-      {panel && <PanelClients key={panel.id} panel={panel} />}
+      {panel && <PanelClients key={panel.id} panel={panel} me={me} />}
     </Page>
   );
 }

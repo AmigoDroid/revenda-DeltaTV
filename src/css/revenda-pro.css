@@ -708,6 +708,12 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .cl-tv-meta > span { display: inline-flex; align-items: center; gap: 5px; }
 .cl-tv-actions { padding-left: 50px; }
 @media (max-width: 720px) { .cl-tv-actions { padding-left: 0; } }
+@media (max-width: 560px) {
+  .cl-tv-main { align-items: flex-start; }
+  .cl-tv-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .cl-tv-actions .cl-act, .cl-tv-actions .cl-act:not(.is-danger) + .cl-act.is-danger, .cl-tv-actions .cl-act.is-danger:first-of-type { margin-left: 0; min-width: 0; height: auto; min-height: 38px; padding: 4px 9px; }
+  .cl-tv-actions .cl-act span { white-space: normal; text-align: left; line-height: 1.15; }
+}
 
 /* Ativar: cliente novo ou existente */
 .act-owner { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 12px; background: var(--surface-2, rgba(127,127,127,.08)); margin: 4px 0 14px; }
