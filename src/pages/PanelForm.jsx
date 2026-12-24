@@ -56,6 +56,7 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
   const [saved, setSaved] = useState(panel || null);
   const [name, setName] = useState(panel?.name || '');
   const [picked, setPicked] = useState(() => new Set(panel ? panel.dns.map((d) => d.id) : startDns));
+  const [added, setAdded] = useState([]); // DNS cadastrados aqui mesmo, sem sair da tela
   const [login, setLogin] = useState(null);
   const [ownUrl, setOwnUrl] = useState(false); // tipo com endereço pronto: mostra o campo só se a revenda quiser outro
   const [f, setF] = useState({ type: panel?.type || '', url: '', apiKey: '', secret: '', headers: '', userId: panel?.userId || '',
@@ -69,10 +70,23 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
   const kept = saved?.type === f.type ? saved.saved || {} : {};
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
   // `dns` é a lista de quando a tela abriu: soma os que entraram depois.
-  const shownDns = [...dns, ...(saved?.dns || []).filter((d) => !dns.some((x) => x.id === d.id))];
+  const shownDns = [...new Map([...(saved?.dns || []), ...added, ...dns].map((d) => [d.id, d])).values()];
   const ownerOf = (id) => panels.find((p) => p.id !== saved?.id && p.dns.some((d) => d.id === id));
   const keep = (k) => (kept[k] ? 'Já salvo. Deixe em branco para manter.' : undefined);
   const pick = (type) => { setF((s) => ({ ...s, type })); setLogin(null); setError(''); setOwnUrl(false); setStep('access'); };
+
+  // Cadastra um DNS novo e já deixa marcado. Ele entra no painel junto com os outros, ao salvar.
+  const newDns = async () => {
+    let made;
+    if (await form({
+      title: 'Novo DNS', submit: 'Cadastrar',
+      fields: [{ name: 'name', label: 'Nome', required: true, minLength: 2, maxLength: 120, placeholder: 'Servidor 1' }, { name: 'baseUrl', label: 'Endereço (DNS)', required: true, maxLength: 500, placeholder: 'http://servidor.com:8080' }],
+      onSubmit: async (v) => { const body = { name: v.name.trim(), baseUrl: v.baseUrl.trim() }; made = { ...body, ...(await rp('/providers', { method: 'POST', body })) }; },
+    })) {
+      setAdded((s) => [...s, { id: made.id, name: made.name, baseUrl: made.baseUrl }]); setPicked((s) => new Set([...s, made.id]));
+      onSaved?.();
+    }
+  };
 
   // Confere o acesso na hora, sem mudar nada no painel.
   const tryLogin = async (id) => {
@@ -127,15 +141,16 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
     ? <p className="pf-fixed"><Icon name="link" className="icon--sm" /><span>{def.defaultUrl.replace(/^https?:\/\//, '')}</span><button type="button" className="cl-link" onClick={() => setOwnUrl(true)}>Usar outro endereço</button></p>
     : <Field label={def.labels.url.replace(/ \(só se mudar\)$/, '')} icon="link" hint={kept.url ? `Salvo: ${saved.host}. Deixe em branco para manter.` : undefined}>
         <input value={f.url} onChange={set('url')} placeholder={PLACEHOLDER[f.type]} required={!kept.url && !def.defaultUrl} spellCheck={false} autoCapitalize="none" maxLength={1000} /></Field>);
-  const lateDns = !panel && def.caps?.domains && !picked.size; // o painel informa os DNS dele depois de conectar
+  const lateDns = !panel && def.caps?.domains && !startDns.length; // o painel informa os DNS dele depois de conectar
   const dnsList = (
     <div className="pn-pick">
-      {!shownDns.length && <p className="muted tg-note">Você ainda não tem DNS. Dá para adicionar logo depois de conectar.</p>}
+      {!shownDns.length && <p className="muted tg-note">Você ainda não tem DNS. Cadastre aqui, ou logo depois de conectar.</p>}
       {shownDns.map((d) => {
         const other = ownerOf(d.id);
         return <label key={d.id} className={picked.has(d.id) ? 'is-on' : ''}><input type="checkbox" checked={picked.has(d.id)} onChange={() => setPicked((s) => { const n = new Set(s); if (n.has(d.id)) n.delete(d.id); else n.add(d.id); return n; })} />
           <span><b>{d.name}</b><small>{other ? `Hoje está em ${other.name}` : d.baseUrl}</small></span></label>;
       })}
+      <button type="button" className="pn-add" onClick={newDns} disabled={busy}><Icon name="plus" className="icon--sm" />Cadastrar novo DNS</button>
     </div>
   );
 
@@ -172,7 +187,7 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
         {has('headers') && <Field label="Cabeçalhos em JSON (opcional)" hint={keep('headers') || 'Ex.: {"Authorization": "Bearer SEU_TOKEN"}'}><textarea rows={2} value={f.headers} onChange={set('headers')} spellCheck={false} /></Field>}
         <Field label="Nome na sua lista (opcional)" icon="tag"><input value={name} onChange={(e) => setName(e.target.value)} placeholder={shortLabel(def)} minLength={2} maxLength={60} /></Field>
 
-        {lateDns ? <details className="pf-more"><summary>Escolher os DNS agora (opcional)</summary><p className="muted tg-note">Ao conectar, o painel informa os DNS dele, e os que você já tem entram sozinhos.</p>{dnsList}</details>
+        {lateDns ? <details className="pf-more"><summary>Escolher ou cadastrar os DNS agora (opcional)</summary><p className="muted tg-note">Ao conectar, o painel informa os DNS dele, e os que você já tem entram sozinhos.</p>{dnsList}</details>
           : <fieldset className="pf-group"><legend>DNS deste painel</legend>{dnsList}</fieldset>}
 
         {error && <div className="tg-check bad" role="alert"><b><Icon name="circle-alert" />{error}</b></div>}
