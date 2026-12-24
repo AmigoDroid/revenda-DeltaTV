@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Icon } from '../icons.jsx';
 import { rp } from '../api.js';
 import { Callout, Field, LoadError, Tabs, notifyChanged, useLoad, useUi } from '../ui.jsx';
-import QrScan from './QrScan.jsx';
+import MacScan from './MacScan.jsx';
 
 /**
  * Ativar dispositivo (gaveta lateral): o cliente entra com o código do seu DNS + usuário e senha dele.
@@ -35,7 +35,6 @@ function ActivateForm({ close, mac: fixedMac = '', client = null, linkTo = null 
   const [same, setSame] = useState(''); // id da ativação de outra TV do cliente cujo acesso será copiado
   const tvsOf = (c) => (c?.devices?.length ? c.devices : c ? [{ clientId: c.clientId, mac: c.mac, device: c.device }] : []);
   const accesses = tvsOf(picked).filter((t) => t.device?.status === 'active' && t.device?.username);
-  const [scanning, setScanning] = useState(false);
   const bind = (k) => ({ value: f[k], onChange: (e) => setF((s) => ({ ...s, [k]: e.target.value })) });
   const codes = load.data?.codes || [];
   const gens = load.data?.gens || [];
@@ -110,8 +109,7 @@ function ActivateForm({ close, mac: fixedMac = '', client = null, linkTo = null 
   );
   const macField = <>
     <Field label="MAC da TV" icon="tv"><input required placeholder="AA:BB:CC:DD:EE:FF" readOnly={!!fixedMac} spellCheck={false} {...bind('mac')} /></Field>
-    {!fixedMac && <button type="button" className="btn qr-btn" onClick={() => setScanning(true)}><Icon name="tv" className="icon--sm" />Ler QR Code da TV</button>}
-    {scanning && <QrScan onClose={() => setScanning(false)} onMac={(mac) => { setF((s) => ({ ...s, mac })); setScanning(false); toast(`MAC lido: ${mac}`); }} />}
+    {!fixedMac && <MacScan onMac={(mac) => setF((s) => ({ ...s, mac }))} />}
   </>;
   const tabs = gens.length || makers.length ? <><Tabs tabs={[...(gens.length ? [['trial', 'Teste grátis']] : []), ...(makers.length ? [['create', 'Criar no painel']] : []), ['manual', 'Usuário e senha']]} value={mode} onChange={(k) => { setTab(k); setError(''); }} /><div style={{ height: 14 }} /></> : null;
   if (mode === 'create' && makers.length) return <PanelClient makers={makers} f={f} bind={bind} tabs={tabs} macField={macField} close={close} />;
@@ -180,14 +178,11 @@ function ActivateForm({ close, mac: fixedMac = '', client = null, linkTo = null 
 const PERIODS = [[1, '1 mês'], [2, '2 meses'], [3, '3 meses'], [6, '6 meses'], [12, '12 meses']];
 /** O mesmo cadastro, aberto da tela de clientes do painel: aqui a TV é opcional. */
 export function NewPanelClient({ panel, caps, close, onCreated }) {
-  const { toast } = useUi();
   const [f, setF] = useState({ mac: '', name: '', phone: '', price: '' });
-  const [scanning, setScanning] = useState(false);
   const bind = (k) => ({ value: f[k], onChange: (e) => setF((s) => ({ ...s, [k]: e.target.value })) });
   const macField = <>
     <Field label="MAC da TV (opcional)" icon="tv" hint="Em branco, cria só no painel. A TV pode ser ativada depois."><input placeholder="AA:BB:CC:DD:EE:FF" spellCheck={false} {...bind('mac')} /></Field>
-    <button type="button" className="btn qr-btn" onClick={() => setScanning(true)}><Icon name="tv" className="icon--sm" />Ler QR Code da TV</button>
-    {scanning && <QrScan onClose={() => setScanning(false)} onMac={(mac) => { setF((s) => ({ ...s, mac })); setScanning(false); toast(`MAC lido: ${mac}`); }} />}
+    <MacScan onMac={(mac) => setF((s) => ({ ...s, mac }))} />
   </>;
   return <PanelClient makers={panel.dns.length ? panel.dns.map((d) => ({ panelId: panel.id, caps, providerId: d.id, name: d.name })) : [{ panelId: panel.id, caps, providerId: '', name: panel.name }]} f={f} bind={bind} macField={panel.dns.length ? macField : null} close={close} macOptional onCreated={onCreated} />;
 }

@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Fragment, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
+import MacScan from './pages/MacScan.jsx';
 
 const Ui = createContext(null);
 export const useUi = () => useContext(Ui);
@@ -76,14 +77,15 @@ function Dialog({ title, text, fields = [], submit = 'Salvar', cancel = 'Cancela
     catch (ex) { setError(ex.message); setBusy(false); }
   };
   return (
-    <dialog ref={ref} className="modal" onCancel={(e) => { e.preventDefault(); if (!busy) close(null); }}>
+    <dialog ref={ref} className="modal" onCancel={(e) => { if (e.target !== e.currentTarget) return; /* desistir de escolher a foto do QR não fecha a janela */ e.preventDefault(); if (!busy) close(null); }}>
       <form className="modal-card" onSubmit={send}>
         <div className="modal-head"><h2>{title}</h2></div>
         <div className="modal-body">
           {text && <p style={{ marginBottom: 12 }}>{text}</p>}
           {/* `value` é só o valor inicial: fica fora de `input`, senão a escolha da lista não aparece na tela. */}
           {fields.map(({ name, label, hint, options, value: _initial, ...input }) => (
-            <Field key={name} label={label} hint={hint}>
+            <Fragment key={name}>
+            <Field label={label} hint={hint}>
               {options
                 ? <select value={values[name]} onChange={(e) => setValues({ ...values, [name]: e.target.value })} {...input}>
                     {options.map(([value, option]) => <option key={value} value={value}>{option}</option>)}
@@ -92,6 +94,9 @@ function Dialog({ title, text, fields = [], submit = 'Salvar', cancel = 'Cancela
                   ? <textarea {...input} type={undefined} value={values[name]} onChange={(e) => setValues({ ...values, [name]: e.target.value })} />
                   : <input {...input} value={values[name]} onChange={(e) => setValues({ ...values, [name]: e.target.value })} />}
             </Field>
+            {/* Todo formulário que pede o MAC da TV também lê o QR Code dela. */}
+            {name === 'mac' && !input.readOnly && <MacScan onMac={(mac) => setValues((v) => ({ ...v, mac }))} />}
+            </Fragment>
           ))}
           {error && <p className="error" role="alert" style={{ marginTop: 12 }}>{error}</p>}
         </div>

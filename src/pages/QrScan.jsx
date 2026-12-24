@@ -130,7 +130,7 @@ export default function QrScan({ onMac, onClose }) {
   };
 
   return (
-    <dialog ref={dialog} className="modal qr-modal" onCancel={(e) => { e.preventDefault(); onClose(); }}>
+    <dialog ref={dialog} className="modal qr-modal" onCancel={(e) => { if (e.target !== e.currentTarget) return; /* desistiu só da foto */ e.preventDefault(); onClose(); }}>
       <div className="modal-card">
         <div className="modal-head"><h2>Ler QR Code da TV</h2></div>
         <div className="modal-body">
