@@ -79,7 +79,7 @@ function Connection({ status, bot, onChange }) {
         {status === 'connected' && !qr ? (
           <>
             <div className="wa-number"><b>{phoneLabel(bot?.phone)}</b>{bot?.profileName && <span className="muted">{bot.profileName}</span>}</div>
-            <p className="muted">{bot?.enabled ? 'O bot está respondendo as mensagens deste número.' : 'O bot está desligado (veja abaixo).'}{bot?.lastEventAt ? ` Última mensagem ${ago(bot.lastEventAt)}.` : ''}</p>
+            <p className="muted">{bot?.enabled ? 'O bot está respondendo as mensagens deste número.' : 'O bot está desligado (veja abaixo).'}{bot?.lastMessageAt ? ` Última mensagem de cliente: ${ago(bot.lastMessageAt)}.` : ' Nenhuma mensagem de cliente recebida ainda.'}</p>
             <div className="btn-row"><button type="button" className="btn ghost danger" onClick={stop}>Desconectar</button></div>
           </>
         ) : qr ? (
