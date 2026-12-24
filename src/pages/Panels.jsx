@@ -61,13 +61,13 @@ export default function Panels({ sub }) {
     })) { toast('DNS atualizado.'); changed(); }
   };
   const panelForm = (panel = null, startDns = []) => openDrawer({
-    kicker: panel ? 'Editar painel' : 'Novo painel', title: panel?.name || 'Adicionar painel', meta: panel ? panel.label : 'Escolha o tipo e preencha o acesso uma vez só.',
-    body: ({ close }) => <PanelForm panel={panel} types={list.data.types} dns={list.data.providers} panels={panels} startDns={startDns} close={close} onSaved={list.reload} onAddDns={(x, preset) => editServer(null, x, preset)} />,
+    kicker: panel ? 'Editar painel' : 'Novo painel', title: panel?.name || 'Adicionar painel', meta: panel ? panel.label : '',
+    body: ({ close }) => <PanelForm key={panel?.id || 'novo'} panel={panel} types={list.data.types} dns={list.data.providers} panels={panels} startDns={startDns} close={close} onSaved={list.reload} onAddDns={(x, preset) => editServer(null, x, preset)} />,
   });
   const findDns = (panel) => openDrawer({ kicker: 'DNS do painel', title: panel.name, meta: panel.label, body: () => <PanelDns panel={panel} onAdd={(preset) => editServer(null, panel, preset)} onChanged={changed} /> });
   const dropPanel = async (panel) => { if (await removePanel(form, panel)) { toast('Painel removido.'); list.reload(); } };
   // Atalho vindo de outras telas: #/paineis/novo-painel
-  useEffect(() => { if (sub === 'novo-painel' && list.data) { window.history.replaceState(null, '', '#/paineis'); panelForm(); } }, [sub, !!list.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (sub === 'novo-painel' && list.data) { window.history.replaceState(null, '', '#/paineis'); window.dispatchEvent(new Event('hashchange')); /* sem isto o atalho só abre uma vez */ panelForm(); } }, [sub, !!list.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const removeServer = async (p) => { if (await removeDns({ form, run, toast }, p)) changed(); };
 
