@@ -1,6 +1,6 @@
 import { Icon } from '../icons.jsx';
 import { Badge } from '../ui.jsx';
-import { initials } from './ClientCard.jsx';
+import PanelIcon from './PanelIcon.jsx';
 
 // O que a revenda precisa ter em mãos para cada tipo. A ordem é a da tela.
 const GROUPS = [
@@ -12,9 +12,6 @@ const GROUPS = [
 const known = new Set(GROUPS.flatMap(([, , items]) => Object.keys(items)));
 export const shortLabel = (t) => String(t?.label || '').replace(/\s*\([^)]*\)\s*$/, '');
 const level = (caps) => (!caps ? null : caps.source === 'panel' ? ['ok', 'Completo'] : caps.create ? ['info', 'Cria e renova'] : ['muted', 'Só renova']);
-
-const HUE = { neey: 262, login: 330, xui: 45, xtream: 200, sigma: 160, activation: 24, client_api: 290, chatbot: 130, custom: 220 };
-export const TypeAvatar = ({ type, t }) => <span className="cl-avatar pf-avatar" style={{ '--h': HUE[type] ?? 220 }} aria-hidden="true">{initials(shortLabel(t))}</span>;
 
 /** Passo 1: qual é o painel. Cada opção diz o que ela pede e até onde o DeltaTV vai com ela. */
 export default function PanelTypes({ types, value, onPick }) {
@@ -32,7 +29,7 @@ export default function PanelTypes({ types, value, onPick }) {
                 const t = types[k]; const lv = level(t.caps);
                 return (
                   <button key={k} type="button" className={`pf-type${value === k ? ' is-on' : ''}`} aria-pressed={value === k} onClick={() => onPick(k)}>
-                    <TypeAvatar type={k} t={t} />
+                    <PanelIcon type={k} />
                     <span className="pf-type-text"><b>{shortLabel(t)}</b><small>{need}</small></span>
                     {lv && <Badge tone={lv[0]}>{lv[1]}</Badge>}
                     <Icon name="chevron-right" className="icon--sm" />

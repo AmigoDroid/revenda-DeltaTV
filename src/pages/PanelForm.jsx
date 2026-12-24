@@ -5,7 +5,8 @@ import { Callout, Field, useUi } from '../ui.jsx';
 import PanelDns from './PanelDns.jsx';
 import PanelRenewTest, { PERIODS } from './PanelRenewTest.jsx';
 import { forgetStats, PanelStats, rememberStats } from './PanelStats.jsx';
-import PanelTypes, { shortLabel, TypeAvatar } from './PanelTypes.jsx';
+import PanelIcon from './PanelIcon.jsx';
+import PanelTypes, { shortLabel } from './PanelTypes.jsx';
 
 const PLACEHOLDER = {
   xui: 'http://painel.com:8080/CodigoDeAcesso/', xtream: 'http://painel.com:25500', sigma: 'https://painel.com',
@@ -101,7 +102,7 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
     <div className="pf" ref={top}>
       <Steps at={3} />
       <div className="pf-done" role="status">
-        <span><Icon name="check" className="icon--xl" /></span>
+        <span className="pf-done-icon"><PanelIcon type={saved.type} size={72} /><i><Icon name="check" className="icon--sm" /></i></span>
         <h3>{saved.name} {login?.ok ? 'está conectado' : 'foi adicionado'}</h3>
         <p>{login?.ok ? 'O acesso entrou certo. ' : ''}{saved.dns.length ? 'Quando um cliente deste painel pagar o Pix, o DeltaTV renova sozinho.' : 'Falta pôr um DNS neste painel, para o DeltaTV saber quais clientes renovar.'}</p>
       </div>
@@ -136,7 +137,7 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
   return (
     <div className="pf" ref={top}>
       {!panel && <Steps at={2} />}
-      <div className="pf-chosen"><TypeAvatar type={f.type} t={def} /><b>{shortLabel(def)}</b>
+      <div className="pf-chosen"><PanelIcon type={f.type} /><b>{shortLabel(def)}</b>
         <button type="button" className="btn small" onClick={() => setStep('type')} disabled={busy}>Trocar</button><p>{def.help}</p></div>
       <form id="panel-form" className="pf-form tg" onSubmit={save} autoComplete="off">
         {urlField}

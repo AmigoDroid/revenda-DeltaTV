@@ -426,6 +426,11 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .pn-empty > span { display: grid; place-items: center; width: 60px; height: 60px; border-radius: 18px; background: var(--accent-soft); color: var(--accent-text); }
 .pn-empty h2 { margin: 0; font-size: 19px; } .pn-empty p { margin: 0 0 6px; max-width: 52ch; color: var(--text-2); }
 .pn-orphan { margin-left: 8px; background: none; border: 0; padding: 0; color: var(--danger); font: inherit; cursor: pointer; }
+.pi { display: inline-grid; place-items: center; width: var(--pi); height: var(--pi); flex: none; overflow: hidden; border-radius: calc(var(--pi) * .27); }
+.pi img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pi-drawn { color: #fff; background: linear-gradient(145deg, hsl(var(--h) 72% 56%), hsl(calc(var(--h) + 18) 74% 40%)); }
+.pi-drawn .icon, .side-panels .pi-drawn .icon { width: calc(var(--pi) * .5); height: calc(var(--pi) * .5); color: #fff; } .pi-drawn b { font-size: calc(var(--pi) * .55); font-weight: 700; line-height: 1; }
+.pi-title { display: inline-flex; gap: 12px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
 .pf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; scroll-margin-top: 20px; }
 .pf-steps { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; font-weight: 600; color: var(--text-3); }
 .pf-steps li { display: flex; flex: 1; gap: 7px; align-items: center; padding-top: 10px; border-top: 3px solid var(--line); }
@@ -440,7 +445,6 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .pf-type:hover { background: var(--surface-2); } .pf-type:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pf-type.is-on { background: var(--accent-soft); }
 .pf-type > .icon { flex: none; color: var(--text-3); } .pf-type .badge { flex: none; }
-.pf-avatar { width: 40px; height: 40px; flex: none; font-size: 13px; cursor: inherit; }
 .pf-type-text { display: grid; flex: 1; gap: 2px; min-width: 0; } .pf-type-text b { font-size: 14.5px; font-weight: 700; } .pf-type-text small { color: var(--text-2); font-size: 12.5px; line-height: 1.4; }
 .pf-help summary, .pf-more summary { display: flex; gap: 7px; align-items: center; min-height: 40px; cursor: pointer; color: var(--accent-text); font-size: 13.5px; font-weight: 600; }
 .pf-help p { margin: 0 0 8px; color: var(--text-2); font-size: 13px; }
@@ -453,11 +457,11 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .pf-foot { position: sticky; bottom: -20px; z-index: 1; display: flex; gap: 8px; align-items: center; margin: 4px -22px -20px; padding: 14px 22px; border-top: 1px solid var(--line); background: var(--surface); }
 .pf-foot > :first-child { margin-right: auto; }
 .pf-done { display: grid; justify-items: center; gap: 6px; padding: 8px 0 4px; text-align: center; }
-.pf-done > span { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 6px; border-radius: 50%; color: var(--ok); background: var(--ok-soft); }
+.pf-done-icon { position: relative; margin-bottom: 8px; } .pf-done-icon i { position: absolute; right: -8px; bottom: -8px; display: grid; place-items: center; width: 28px; height: 28px; border: 3px solid var(--surface); border-radius: 50%; color: #fff; background: var(--ok); }
 .pf-done h3 { margin: 0; font-size: 19px; font-weight: 800; overflow-wrap: anywhere; } .pf-done p { max-width: 38ch; margin: 0; color: var(--text-2); font-size: 14px; }
 .pf .ps-tiles { grid-template-columns: 1fr 1fr; }
 .pn-pick .is-on { border-color: var(--accent-line); background: var(--accent-soft); }
-@media (max-width: 480px) { .pf-type { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px; } .pf-type .pf-avatar { grid-row: 1 / span 2; } .pf-type .badge { grid-column: 2; grid-row: 2; justify-self: start; } .pf-type > .icon { grid-column: 3; grid-row: 1 / span 2; } .pf-foot .btn { padding: 0 14px; } }
+@media (max-width: 480px) { .pf-type { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px; } .pf-type .pi { grid-row: 1 / span 2; } .pf-type .badge { grid-column: 2; grid-row: 2; justify-self: start; } .pf-type > .icon { grid-column: 3; grid-row: 1 / span 2; } .pf-foot .btn { padding: 0 14px; } }
 .pn-pick { margin: 0; padding: 0; border: 0; display: grid; gap: 6px; }
 .pn-pick label { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--r-md, 12px); cursor: pointer; }
 .pn-pick label input { accent-color: var(--accent); width: 17px; height: 17px; flex: none; }

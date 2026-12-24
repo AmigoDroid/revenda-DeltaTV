@@ -6,6 +6,7 @@ import { Badge, Callout, CopyButton, Empty, Field, LoadError, Page, RowActions, 
 import { NewPanelClient } from './activate.jsx';
 import { hueOf, initials, TvRow } from './ClientCard.jsx';
 import { useDetails } from './details.jsx';
+import PanelIcon from './PanelIcon.jsx';
 import { useTvMenu } from './tvMenu.jsx';
 import { PanelStats, rememberStats } from './PanelStats.jsx';
 
@@ -326,7 +327,7 @@ export function PanelClientsPage({ sub, me }) {
   const list = load.data || [];
   const panel = list.find((p) => p.id === sub) || list[0];
   return (
-    <Page title={panel?.name || 'Clientes do painel'} sub={panel ? `Clientes do painel ${panel.label}, lidos na hora.` : 'Os clientes dos seus painéis IPTV.'}
+    <Page title={panel ? <span className="pi-title"><PanelIcon type={panel.type} size={40} />{panel.name}</span> : 'Clientes do painel'} sub={panel ? `Clientes do painel ${panel.label}, lidos na hora.` : 'Os clientes dos seus painéis IPTV.'}
       actions={panel && <a className="btn" href="#/paineis"><Icon name="settings" />Painéis</a>}>
       {load.error && <LoadError load={load} />}
       {load.data && !panel && <><Empty icon="layers" title="Nenhum painel por aqui" text="Adicione um painel IPTV para ver os clientes dele." /><a className="btn primary" href="#/paineis/novo-painel"><Icon name="plus" />Adicionar painel</a></>}
