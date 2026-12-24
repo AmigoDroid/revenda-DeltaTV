@@ -184,8 +184,8 @@ function Renew({ d, onChange }) {
       <div className="wa-renew-body">
         {d.appRenew?.enabled && <Callout icon="tv">Sua rede tem a <b>renovação pelo app</b>: perto do vencimento, a TV do cliente pergunta “Deseja renovar seu pacote hoje?”, mostra primeiro o valor do cadastro dele e depois os períodos desta tabela, e ele paga com o QR na tela, direto na sua conta. Basta ter uma conta conectada em <a href="#/recebimentos">Recebimentos</a>. Funciona mesmo com o WhatsApp desconectado.</Callout>}
         {d.bot?.status !== 'connected' && <Callout icon="info">Você já pode deixar os preços prontos. A renovação começa a funcionar quando o número do WhatsApp estiver conectado.</Callout>}
-        <p className="muted wa-note">O cliente manda <b>5</b> (ou “renovar”), escolhe o período e recebe o pagamento <b>na sua conta</b>: Pix copia e cola do <b>Mercado Pago</b> ou link de pagamento da <b>InfinitePay</b> (Pix ou cartão). Quando o Pix cai, o DeltaTV renova o vencimento sozinho e avisa o cliente.
-          A linha no painel IPTV renova sozinha se o DNS estiver num <b>painel</b> (em <a href="#/paineis">Painéis</a>); se não tiver, você recebe o aviso no sino para renovar no painel.</p>
+        <p className="muted wa-note">O cliente manda <b>5</b> (ou “renovar”, “assinar”), escolhe o período e recebe o pagamento <b>na sua conta</b>: Pix copia e cola do <b>Mercado Pago</b> ou link de pagamento da <b>InfinitePay</b> (Pix ou cartão). Quando o Pix cai, o DeltaTV renova o vencimento sozinho e avisa o cliente.
+          A linha no painel IPTV renova sozinha se o DNS estiver num <b>painel</b> (em <a href="#/paineis">Painéis</a>); se não tiver, você recebe o aviso no sino para renovar no painel.<br /><b>Quem está em teste também paga:</b> o cliente manda <b>5</b> (ou assina pela TV) e continua com o mesmo usuário. Se o painel não conseguir oficializar o teste, o bot não cobra e chama você.</p>
         <div className="wa-renew-grid">
           <div className="wa-col">
             <span className="wa-renew-label">Preços</span>
