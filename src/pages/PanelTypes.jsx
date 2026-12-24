@@ -5,7 +5,7 @@ import PanelIcon from './PanelIcon.jsx';
 // O que a revenda precisa ter em mãos para cada tipo. A ordem é a da tela.
 const GROUPS = [
   ['Com usuário e senha', 'O jeito mais fácil', { neey: 'O endereço já vem pronto', login: 'Endereço, usuário e senha do seu painel' }],
-  ['Com chave de API', 'O painel precisa liberar uma chave', { xui: 'Endereço da API e API Key', xtream: 'Só o endereço, com o IP do DeltaTV liberado', sigma: 'Token de integração e ID do usuário',
+  ['Com chave de API', 'O painel precisa liberar uma chave', { xui: 'Endereço da API e API Key', xtream: 'Só o endereço, com o IP do DeltaTV liberado', sigma: 'Endereço e token da API de Revenda',
     activation: 'Endereço da API e API Key de revenda', client_api: 'URL, token e chave secreta (renew_client)' }],
   ['Com link', 'Para painéis que só têm um link de renovação', { chatbot: 'Link só de renovar, não o de teste', custom: 'Você monta com a documentação do painel' }],
 ];

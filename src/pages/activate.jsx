@@ -235,11 +235,11 @@ function PanelClient({ makers, f, bind, tabs = null, macField, close, macOptiona
       <Field label="WhatsApp do cliente" icon="phone"><input type="tel" autoComplete="off" maxLength={30} {...bind('phone')} /></Field>
       {packs.error ? <LoadError load={packs} /> : caps.packages && <Field label="Pacote" hint={packs.data ? (list.length ? undefined : 'Digite o nome igual ao do painel.') : 'Buscando no painel…'}>
         {packs.data && !list.length ? <input required maxLength={120} value={pkg} onChange={(e) => setPkg(e.target.value)} />
-          : <select required disabled={!packs.data} value={pkg} onChange={(e) => setPkg(e.target.value)}><option value="">Escolha…</option>{list.map((p) => <option key={p.id} value={p.id}>{packText(p)}</option>)}</select>}
+          : <select required disabled={!packs.data} value={pkg} onChange={(e) => { setPkg(e.target.value); const p = list.find((x) => x.id === e.target.value); if (p?.screens) setScreens(String(p.screens)); }}><option value="">Escolha…</option>{list.map((p) => <option key={p.id} value={p.id}>{packText(p)}</option>)}</select>}
       </Field>}
       {vods.length > 1 && <Field label="Filmes e séries"><select value={vod} onChange={(e) => setVod(e.target.value)}><option value="">Padrão do painel</option>{vods.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>}
       {!byPackage && <Field label="Período"><select value={months} onChange={(e) => setMonths(e.target.value)}>{PERIODS.filter(([v]) => caps.months.includes(v)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>}
-      {caps.screens && !byPackage && <Field label="Telas" hint={packs.data?.maxScreens ? `Sua conta permite até ${maxScreens}.` : undefined}><input type="number" min="1" max={maxScreens} required value={screens} onChange={(e) => setScreens(e.target.value)} /></Field>}
+      {caps.screens && (!byPackage || packs.data?.screens) && <Field label="Telas" hint={packs.data?.maxScreens ? `Sua conta permite até ${maxScreens}.` : undefined}><input type="number" min="1" max={maxScreens} required value={screens} onChange={(e) => setScreens(e.target.value)} /></Field>}
       <Field label="Valor mensal (R$)"><input type="number" min="0" step="0.01" {...bind('price')} /></Field>
       {macOptional && macField}
       {error && <p className="error" role="alert" style={{ marginTop: 12 }}>{error}</p>}

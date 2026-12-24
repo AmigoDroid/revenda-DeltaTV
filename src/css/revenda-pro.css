@@ -448,6 +448,9 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .pf-type-text { display: grid; flex: 1; gap: 2px; min-width: 0; } .pf-type-text b { font-size: 14.5px; font-weight: 700; } .pf-type-text small { color: var(--text-2); font-size: 12.5px; line-height: 1.4; }
 .pf-help summary, .pf-more summary { display: flex; gap: 7px; align-items: center; min-height: 40px; cursor: pointer; color: var(--accent-text); font-size: 13.5px; font-weight: 600; }
 .pf-help p { margin: 0 0 8px; color: var(--text-2); font-size: 13px; }
+.pf-scopes { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 6px 14px; font-size: 12.5px; }
+.pf-scopes li { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+.pf-scopes span { color: var(--text-3); }
 .pf-more { display: block; } .pf-more[open] summary { margin-bottom: 6px; } .pf-more > .tg-note { margin: 0 0 8px; }
 .pf-chosen { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 12px; align-items: center; padding: 14px; border-radius: var(--r-lg); background: var(--surface-2); } .pf-chosen b { font-size: 15px; font-weight: 700; }
 .pf-chosen p { grid-column: 1 / -1; margin: 0; color: var(--text-2); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }

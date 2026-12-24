@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { rp } from '../api.js';
 import { Icon } from '../icons.jsx';
-import { Callout, Field, Secret, useUi } from '../ui.jsx';
+import { Callout, Field, LoadError, Secret, useLoad, useUi } from '../ui.jsx';
 import PanelDns from './PanelDns.jsx';
 import PanelRenewTest, { PERIODS } from './PanelRenewTest.jsx';
 import { forgetStats, PanelStats, rememberStats } from './PanelStats.jsx';
@@ -9,7 +9,7 @@ import PanelIcon from './PanelIcon.jsx';
 import PanelTypes, { shortLabel } from './PanelTypes.jsx';
 
 const PLACEHOLDER = {
-  xui: 'http://painel.com:8080/CodigoDeAcesso/', xtream: 'http://painel.com:25500', sigma: 'https://painel.com',
+  xui: 'http://painel.com:8080/CodigoDeAcesso/', xtream: 'http://painel.com:25500', sigma: 'https://seupainel.sigmab.pro',
   chatbot: 'https://painel.com/api/…/renovar', client_api: 'https://painel.com/api', activation: 'https://painel.com/api/api.php',
   neey: 'https://painel.neeyimports.sbs', login: 'https://painel.exemplo.com',
   custom: 'https://painel.com/api/renovar?user={username}&meses={months}&token=SEU_TOKEN',
@@ -23,6 +23,21 @@ export async function removePanel(form, panel) {
   });
   if (ok) window.dispatchEvent(new Event('panel-config'));
   return ok;
+}
+
+/** Só faz falta quando há mais de um pacote do mesmo período: o DeltaTV já repete o pacote atual do cliente. */
+function SigmaPackages({ panel, value, onChange }) {
+  const load = useLoad(() => rp(`/panels/${panel.id}/packages`), [panel.id], { live: false });
+  const list = load.data?.packages || [];
+  return (
+    <details className="pf-more"><summary>Qual pacote usar ao renovar (opcional)</summary>
+      <p className="muted tg-note">O DeltaTV renova no pacote que o cliente já tem. Escolha aqui só para quando ele pagar um período diferente e houver mais de um pacote.</p>
+      {load.error ? <LoadError load={load} /> : <div className="tg-grid">
+        {PERIODS.map(([m, label]) => <Field key={m} label={label}><select value={value[m] || ''} disabled={!load.data} onChange={(e) => onChange({ ...value, [m]: e.target.value })}>
+          <option value="">Automático</option>{list.filter((p) => p.months === m).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>)}
+      </div>}
+    </details>
+  );
 }
 
 const Steps = ({ at }) => (
@@ -136,9 +151,14 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
         {has('secret') && <Secret label={def.labels.secret} hint={keep('secret')} value={f.secret} onChange={set('secret')} required={!kept.secret} />}
         {f.type === 'login' && (f.url ? /^http:/i.test(f.url.trim()) : saved?.insecure) && <Callout>Este endereço usa http, sem cadeado: a sua senha do painel vai sem proteção pela internet. Se o painel abrir com https://, use esse.</Callout>}
         {has('bouquets') && <Field label={def.labels.bouquets} hint="Ex.: 1, 2, 5. São os canais que um cliente criado por aqui recebe."><input value={f.bouquets} onChange={set('bouquets')} spellCheck={false} maxLength={300} /></Field>}
-        {has('packages') && (
+        {f.type === 'sigma' && !saved?.legacy && <details className="pf-more"><summary>Permissões do token</summary>
+          <p className="muted tg-note">Ao criar o token no Sigma, marque estas. Deixe <b>sem restrição de IP</b>, ou libere só o IP da VPS do DeltaTV.</p>
+          <ul className="pf-scopes">{def.scopes.map(([k, what]) => <li key={k}><code>{k}</code><span>{what}</span></li>)}</ul></details>}
+        {f.type === 'sigma' && saved?.legacy && <Callout icon="info">Este painel ainda usa o token de integração antigo, que só renova. Cole aqui um token da <b>API de Revenda</b> para também ver, criar e editar os clientes.</Callout>}
+        {has('packages') && f.type === 'sigma' && saved?.type === 'sigma' && !saved.legacy && <SigmaPackages panel={saved} value={f.packages} onChange={(packages) => setF((s) => ({ ...s, packages }))} />}
+        {has('packages') && (f.type !== 'sigma' || saved?.legacy) && (
           <fieldset className="pf-group">
-            <legend>Pacote de cada período{def.packagesRequired ? '' : ' (opcional)'}</legend>
+            <legend>Pacote de cada período{def.packagesRequired || saved?.legacy ? '' : ' (opcional)'}</legend>
             <div className="tg-grid">
               {PERIODS.map(([m, label]) => <Field key={m} label={label}>
                 <input value={f.packages[m] || ''} onChange={(e) => setF((s) => ({ ...s, packages: { ...s.packages, [m]: e.target.value } }))} placeholder="ID do pacote" spellCheck={false} maxLength={60} /></Field>)}

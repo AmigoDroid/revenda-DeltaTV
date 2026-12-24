@@ -66,15 +66,15 @@ export default function PanelClients({ panel, me }) {
   const renew = async (c) => {
     let r; let packs = null;
     if (caps.period === 'package') {
-      try { packs = (await rp(`/panels/${panel.id}/packages`)).packages.filter((p) => p.months); } catch (ex) { toast(ex.message, 'bad'); return; }
-      if (!packs.length) { toast('Sua conta não tem pacotes pagos com período em meses.', 'bad'); return; }
+      try { packs = (await rp(`/panels/${panel.id}/packages`)).packages.filter((p) => p.months && (!p.serverId || p.serverId === c.serverId)); } catch (ex) { toast(ex.message, 'bad'); return; }
+      if (!packs.length) { toast('Não há pacote pago, com período em meses, para este cliente.', 'bad'); return; }
     }
     if (!packs && !caps.months.length) { toast('Informe os IDs dos pacotes em Painéis → Editar e testar.', 'bad'); return; }
     if (await form({
       title: `Renovar ${c.name || c.username}`, submit: 'Renovar',
-      text: `${c.trial ? 'Este cliente é teste e vira oficial. ' : ''}${c.expired || c.trial ? 'O período conta a partir de hoje.' : `O período soma ao vencimento atual (${br(c.until)}).`} Renova de verdade no painel IPTV.`,
+      text: `${c.trial ? 'Este cliente é teste e vira oficial. ' : ''}${c.expired || c.trial ? 'O período conta a partir de hoje.' : `O período soma ao vencimento atual (${br(c.until)}).`} Renova de verdade no painel IPTV.${caps.spends && c.screens > 1 ? ` São ${c.screens} telas: o painel pode cobrar mais créditos.` : ''}`,
       fields: [packs
-        ? { name: 'pack', label: 'Pacote', value: (packs.find((p) => p.name === c.package) || packs[0]).id, options: packs.map((p) => [p.id, `${p.name} · ${p.months === 1 ? '1 mês' : `${p.months} meses`}${p.credits ? ` · ${p.credits} crédito${p.credits === 1 ? '' : 's'}` : ''}`]) }
+        ? { name: 'pack', label: 'Pacote', value: (packs.find((p) => p.id === c.packageId) || packs.find((p) => p.name === c.package) || packs[0]).id, options: packs.map((p) => [p.id, `${p.name} · ${p.months === 1 ? '1 mês' : `${p.months} meses`}${p.credits ? ` · ${p.credits} crédito${p.credits === 1 ? '' : 's'}` : ''}`]) }
         : { name: 'months', label: 'Período', value: caps.months[0], options: PERIODS.filter(([m]) => caps.months.includes(m)) }, ...cardField(c)],
       onSubmit: async (v) => { const p = packs?.find((x) => x.id === v.pack); r = await rp(`${base}/renew`, { method: 'POST', body: { username: c.username, months: p ? p.months : Number(v.months), ...(p ? { packageId: p.id } : {}), syncCard: v.card === 'yes', confirm: true } }); },
     })) done(r.until ? `Renovado: vence em ${br(r.until)}.` : 'O painel confirmou a renovação, mas não informou a nova data. Confira uma vez no painel.');
@@ -82,12 +82,16 @@ export default function PanelClients({ panel, me }) {
 
   const edit = async (c) => {
     let saved;
+    // Painel com pacotes por servidor: só os do servidor deste cliente, escolhidos pelo ID.
+    const own = options?.packs?.filter((p) => p.serverId === c.serverId);
+    const packNow = own ? c.packageId : c.package;
+    const packList = own ? [...(own.some((p) => p.id === c.packageId) ? [] : [[c.packageId, c.package || 'Pacote atual']]), ...own.map((p) => [p.id, p.months ? `${p.name} · ${p.months === 1 ? '1 mês' : `${p.months} meses`}` : p.name])] : packages.map((p) => [p, p]);
     if (await form({
-      title: `Editar ${c.name || c.username}`,
+      title: `Editar ${c.name || c.username}`, text: caps.spends ? 'Trocar o pacote ou aumentar as telas pode gastar crédito no painel.' : undefined,
       fields: [
         { name: 'name', label: 'Nome', value: c.name, required: true, minLength: 2, maxLength: 120 },
         { name: 'phone', label: 'WhatsApp', value: c.phone, type: 'tel', maxLength: 30 },
-        { name: 'packageName', label: 'Pacote', value: c.package, options: packages.map((p) => [p, p]) },
+        { name: 'packageName', label: 'Pacote', value: packNow, options: packList },
         { name: 'connections', label: 'Telas', value: c.screens, type: 'number', min: 1, max: Math.max(options?.maxScreens || 10, c.screens), required: true },
         ...(vods.length > 1 ? [{ name: 'vodPackage', label: 'Filmes e séries', value: c.vod, options: [...(vods.some((v) => v.id === c.vod) ? [] : [[c.vod, c.vod || 'Não informado']]), ...vods.map((v) => [v.id, v.name])] }] : []),
         { name: 'until', label: 'Vencimento', value: c.until || '', type: 'date' },
@@ -100,7 +104,7 @@ export default function PanelClients({ panel, me }) {
         const patch = {}; const can = (k) => caps.edit.includes(k); const price = v.price === '' ? null : Math.round(Number(v.price) * 100);
         if (can('name') && v.name.trim() !== c.name.trim()) patch.name = v.name.trim();
         if (can('phone') && v.phone.trim() !== c.phone.trim()) patch.phone = v.phone.trim();
-        if (can('packageName') && v.packageName !== c.package) patch.packageName = v.packageName;
+        if (can('packageName') && v.packageName !== packNow) patch.packageName = v.packageName;
         if (can('vodPackage') && v.vodPackage && v.vodPackage !== c.vod) patch.vodPackage = v.vodPackage;
         if (can('connections') && Number(v.connections) !== c.screens) patch.connections = Number(v.connections);
         if (can('until') && v.until && v.until !== c.until) patch.until = v.until;
@@ -110,6 +114,22 @@ export default function PanelClients({ panel, me }) {
         saved = await rp(base, { method: 'PATCH', body: { panelClientId: c.id, username: c.username, patch, syncCard: v.card === 'yes' } });
       },
     })) { done('Cliente atualizado no painel.'); if (saved.warning) toast(saved.warning, 'bad'); }
+  };
+
+  const courtesy = async (c) => {
+    let r;
+    if (await form({
+      title: `Dias de cortesia para ${c.name || c.username}`, submit: 'Dar os dias',
+      text: `Soma dias grátis ao vencimento${c.until ? ` (${br(c.until)})` : ''} no painel IPTV. Não dá para desfazer por aqui.`,
+      fields: [{ name: 'days', label: 'Quantos dias', type: 'number', value: 1, min: 1, max: 365, required: true }, ...cardField(c)],
+      onSubmit: async (v) => { r = await rp(`${base}/courtesy`, { method: 'POST', body: { panelClientId: c.id, username: c.username, days: Number(v.days), syncCard: v.card === 'yes', confirm: true } }); },
+    })) done(`Pronto: vence em ${br(r.until)}.`);
+  };
+  const resync = async (c) => {
+    if (await form({
+      title: `Sincronizar ${c.name || c.username}?`, submit: 'Sincronizar', text: 'Use quando o cliente está certo no painel, mas a lista não abre. O painel manda o cadastro de novo para o servidor. O vencimento não muda.',
+      onSubmit: () => rp(`${base}/resync`, { method: 'POST', body: { panelClientId: c.id, username: c.username } }),
+    })) toast('Cadastro enviado de novo ao servidor.');
   };
 
   const access = (c) => openDrawer({ kicker: 'Acesso do cliente', title: c.name || c.username, meta: panel.name, body: () => <Access base={base} c={c} dns={panel.dns} /> });
@@ -193,7 +213,7 @@ export default function PanelClients({ panel, me }) {
       <div className="cl-list">
         {rows.slice(0, shown).map((c) => (tab === 'trash'
           ? <TrashItem key={c.id} c={c} onPurge={() => purgeIt(c)} />
-          : <Item key={c.id} c={c} caps={caps} latest={tvLoad.data?.latestVersions} on={{ tvRow, card: tv.edit, renew, edit, access, activate, useDate, block, trash: trashIt, purge: purgeIt }} />))}
+          : <Item key={c.id} c={c} caps={caps} latest={tvLoad.data?.latestVersions} on={{ tvRow, card: tv.edit, renew, edit, courtesy, resync, access, activate, useDate, block, trash: trashIt, purge: purgeIt }} />))}
       </div>
       {rows.length > shown && <button type="button" className="btn pc-more" onClick={() => setShown(shown + PAGE)}>Mostrar mais ({rows.length - shown})</button>}
     </div>
@@ -237,6 +257,8 @@ function Item({ c, caps, latest, on }) {
             { label: 'Ver usuário e senha', onClick: () => on.access(c) },
             !c.expired && { label: c.tvs.length ? 'Ativar em mais uma TV' : 'Ativar numa TV', onClick: () => on.activate(c) },
             differs && { label: 'Usar este vencimento na ficha', onClick: () => on.useDate(c) },
+            caps.courtesy && { label: 'Dar dias de cortesia', onClick: () => on.courtesy(c) },
+            caps.resync && { label: 'Sincronizar com o servidor', onClick: () => on.resync(c) },
             caps.block && { label: c.blocked ? 'Liberar' : 'Bloquear', danger: !c.blocked, onClick: () => on.block(c) },
             caps.trash && { label: 'Mover para a lixeira', danger: true, onClick: () => on.trash(c) },
             caps.purge && { label: 'Apagar de vez', danger: true, onClick: () => on.purge(c) },
@@ -252,11 +274,12 @@ function Item({ c, caps, latest, on }) {
         <section className="cl-box">
           <span className="cl-k"><Icon name="package" className="icon--xs" />Pacote</span>
           <b className="cl-v">{c.package || 'Não informado'}</b>
-          <span className="cl-s">{c.priceCents != null ? `${money(c.priceCents)}/mês` : 'Sem valor'}</span>
+          <span className="cl-s">{c.priceCents != null ? `${money(c.priceCents)}/mês` : c.server || 'Sem valor'}</span>
         </section>
         <section className="cl-box">
           <span className="cl-k"><Icon name="monitor" className="icon--xs" />Telas</span>
-          <b className="cl-v">{c.unread ? '—' : c.online} <small>{c.unread ? 'servidor não respondeu' : `em uso de ${c.screens}`}</small></b>
+          {c.online == null ? <b className="cl-v">{c.screens} <small>contratada{c.screens === 1 ? '' : 's'}</small></b>
+            : <b className="cl-v">{c.unread ? '—' : c.online} <small>{c.unread ? 'servidor não respondeu' : `em uso de ${c.screens}`}</small></b>}
           <span className="pc-dots" aria-hidden="true">{Array.from({ length: Math.min(c.screens, 10) }, (_, i) => <i key={i} className={i < c.online ? 'on' : ''} />)}</span>
         </section>
         <section className="cl-box">

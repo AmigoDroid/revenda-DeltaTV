@@ -14,10 +14,12 @@ const dateTone = (n) => (n < 0 ? 'bad' : n <= 5 ? 'warn' : '');
 /** Créditos, vencimento e clientes da conta da revenda num painel IPTV. Só aparece o que aquele painel informa. */
 export function PanelStats({ stats, action }) {
   const due = stats.dueDate ? daysTo(stats.dueDate) : null; const lic = stats.licenseUntil ? daysTo(stats.licenseUntil) : null;
+  const api = stats.apiUntil ? daysTo(stats.apiUntil) : null; // assinatura da API no Sigma: vencida, o DeltaTV para de renovar
   const tiles = [
-    stats.credits != null && { icon: 'wallet', label: 'Créditos', value: Number(stats.credits).toLocaleString('pt-BR'), note: stats.monthly ? 'conta mensal, não gasta crédito' : '', tone: !stats.monthly && stats.credits <= 0 ? 'bad' : '' },
-    due != null && { icon: 'calendar', label: 'Vencimento da conta', value: br(stats.dueDate), note: stats.late ? 'mensalidade atrasada' : leftText(due), tone: stats.late ? 'bad' : dateTone(due) },
+    stats.credits != null && { icon: 'wallet', label: 'Créditos', value: Number(stats.credits).toLocaleString('pt-BR'), note: stats.monthly ? 'conta mensal, não gasta crédito' : stats.member ? 'conta com mensalidade' : '', tone: !stats.monthly && !stats.member && stats.credits <= 0 ? 'bad' : '' },
+    due != null && { icon: 'calendar', label: 'Vencimento da conta', value: br(stats.dueDate), note: [stats.late ? 'mensalidade atrasada' : leftText(due), stats.dueCents > 0 && money(stats.dueCents)].filter(Boolean).join(' · '), tone: stats.late ? 'bad' : dateTone(due) },
     lic != null && { icon: 'calendar', label: 'Licença do painel', value: br(stats.licenseUntil), note: leftText(lic), tone: dateTone(lic) },
+    (api != null || stats.apiOff) && { icon: 'zap', label: 'API de Revenda', value: stats.apiOff ? 'Desligada' : br(stats.apiUntil), note: stats.apiOff ? 'ligue no painel para renovar sozinho' : leftText(api), tone: stats.apiOff ? 'bad' : dateTone(api) },
     stats.clients != null && { icon: 'users', label: 'Clientes', value: Number(stats.clients).toLocaleString('pt-BR'), note: stats.perClient > 0 ? `${money(Math.round(stats.perClient * 100))} por cliente ativo` : '' },
   ].filter(Boolean);
   return (
