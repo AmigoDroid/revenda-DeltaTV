@@ -30,12 +30,25 @@ function SigmaPackages({ panel, value, onChange }) {
   const load = useLoad(() => rp(`/panels/${panel.id}/packages`), [panel.id], { live: false });
   const list = load.data?.packages || [];
   return (
-    <details className="pf-more"><summary>Qual pacote usar ao renovar (opcional)</summary>
-      <p className="muted tg-note">O DeltaTV renova no pacote que o cliente já tem. Escolha aqui só para quando ele pagar um período diferente e houver mais de um pacote.</p>
+    <details className="pf-more"><summary>Qual pacote usar ao renovar ou recriar (opcional)</summary>
+      <p className="muted tg-note">O DeltaTV renova no pacote que o cliente já tem. Escolha aqui para quando ele pagar um período diferente, ou quando a lista dele foi apagada do painel e o DeltaTV precisar criar outra.</p>
       {load.error ? <LoadError load={load} /> : <div className="tg-grid">
         {PERIODS.map(([m, label]) => <Field key={m} label={label}><select value={value[m] || ''} disabled={!load.data} onChange={(e) => onChange({ ...value, [m]: e.target.value })}>
           <option value="">Automático</option>{list.filter((p) => p.months === m).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>)}
       </div>}
+    </details>
+  );
+}
+
+/** Streaming Pro e Activation: o pacote usado se a lista do cliente foi apagada do painel e ele pagar. */
+function NewPackage({ panel, value, onChange }) {
+  const load = useLoad(() => rp(`/panels/${panel.id}/packages`), [panel.id], { live: false });
+  const list = load.data?.packages || [];
+  return (
+    <details className="pf-more"><summary>Pacote para recriar lista apagada (opcional)</summary>
+      <p className="muted tg-note">Se você apagar a lista de um cliente no painel e ele pagar depois, o DeltaTV cria outra neste pacote e põe na TV dele. Sem escolher, ele chama você para finalizar{panel.type === 'activation' ? '' : ', a não ser que o cliente ainda esteja na lixeira do painel'}.</p>
+      {load.error ? <LoadError load={load} /> : <Field label="Pacote"><select value={value} disabled={!load.data} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Chamar a revenda</option>{value && !list.some((p) => p.id === value) && <option value={value}>{value}</option>}{list.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>}
     </details>
   );
 }
@@ -60,7 +73,7 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
   const [login, setLogin] = useState(null);
   const [ownUrl, setOwnUrl] = useState(false); // tipo com endereço pronto: mostra o campo só se a revenda quiser outro
   const [f, setF] = useState({ type: panel?.type || '', url: '', apiKey: '', secret: '', headers: '', userId: panel?.userId || '',
-    method: panel?.method || '', message: panel?.message || '', body: panel?.body || '', bouquets: panel?.bouquets || '', packages: panel?.packages || {} });
+    method: panel?.method || '', message: panel?.message || '', body: panel?.body || '', bouquets: panel?.bouquets || '', newPackage: panel?.newPackage || '', packages: panel?.packages || {} });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const top = useRef(null);
@@ -97,7 +110,7 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
     try {
       const body = { type: f.type };
       for (const k of ['url', 'apiKey', 'secret', 'headers']) if (has(k) && f[k].trim()) body[k] = f[k].trim();
-      for (const k of ['userId', 'method', 'message', 'body', 'bouquets']) if (has(k)) body[k] = f[k];
+      for (const k of ['userId', 'method', 'message', 'body', 'bouquets', 'newPackage']) if (has(k)) body[k] = f[k];
       if (has('packages')) body.packages = Object.fromEntries(PERIODS.map(([m]) => [m, String(f.packages[m] || '').trim()]));
       const next = await rp(saved ? `/panels/${saved.id}` : '/panels', { method: saved ? 'PATCH' : 'POST', body: { name: name.trim() || shortLabel(def).slice(0, 60), config: body, providerIds: [...picked] } });
       setSaved(next); setName(next.name); setF((s) => ({ ...s, url: '', apiKey: '', secret: '', headers: '' }));
@@ -181,6 +194,7 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
             {def.packagesRequired && <p className="muted tg-note">Período sem pacote não é renovado sozinho: você recebe o aviso para renovar à mão.</p>}
           </fieldset>
         )}
+        {has('newPackage') && saved?.type === f.type && <NewPackage panel={saved} value={f.newPackage} onChange={(newPackage) => setF((s) => ({ ...s, newPackage }))} />}
         {has('message') && <Field label="Mensagem enviada ao painel (opcional)" hint="Padrão: renovar {username} {months}"><input value={f.message} onChange={set('message')} placeholder="renovar {username} {months}" maxLength={200} /></Field>}
         {has('method') && <Field label="Como chamar"><select value={f.method} onChange={set('method')}><option value="">Automático (recomendado)</option><option>GET</option><option>POST</option>{f.type === 'custom' && <><option>PUT</option><option>PATCH</option></>}</select></Field>}
         {has('body') && <Field label="Corpo (opcional)" hint={'Ex.: {"username": "{username}", "months": {months}}'}><textarea rows={2} value={f.body} onChange={set('body')} spellCheck={false} /></Field>}
