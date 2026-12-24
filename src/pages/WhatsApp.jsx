@@ -122,7 +122,7 @@ function Activity({ d, onChange }) {
               <li key={c.id}>
                 <div><b>{c.name || 'Cliente'}</b><small className="muted">{phoneLabel(c.phone)} · {ago(c.wantsAt)}</small></div>
                 <div className="btn-row">{wa(c.phone) && <a className="btn small primary" href={wa(c.phone)} target="_blank" rel="noopener noreferrer">Responder</a>}
-                  <button type="button" className="btn small" onClick={() => close(c)} title="Manda a despedida e o bot fica quieto até o cliente mandar menu">Encerrar</button>
+                  <button type="button" className="btn small" onClick={() => close(c)} title="Manda a despedida. O bot volta a atender quando o cliente escolher uma opção ou mandar menu">Encerrar</button>
                   <button type="button" className="btn small ghost" onClick={() => resume(c)}>Devolver ao bot</button></div>
               </li>
             ))}
@@ -418,7 +418,7 @@ function Settings({ d, onSaved }) {
                 </Field>
               )}
               <div className="wa-nums">
-                <Field label="Depois de encerrar, o bot fica quieto por (horas)"><input type="number" min="1" max="168" value={f.closedHours} onChange={(e) => setVal('closedHours', e.target.value)} /></Field>
+                <Field label="Depois de encerrar, o bot não puxa assunto por (horas)" hint="Se o cliente mandar uma opção do menu, ele atende na hora."><input type="number" min="1" max="168" value={f.closedHours} onChange={(e) => setVal('closedHours', e.target.value)} /></Field>
                 <Field label="Quando você responde pelo celular, o bot fica quieto por (horas)"><input type="number" min="1" max="72" value={f.pauseHours} onChange={(e) => setVal('pauseHours', e.target.value)} /></Field>
               </div>
               <p className="muted wa-note">Nos dois casos o cliente volta ao bot mandando <b>menu</b>. Mensagens que o bot não entende recebem o menu no máximo 1 vez a cada 10 minutos.</p>
