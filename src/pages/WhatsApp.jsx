@@ -3,6 +3,7 @@ import { rp } from '../api.js';
 import { ago, dateTime, day, money } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, Callout, Field, LoadError, Page, useLoad, useUi } from '../ui.jsx';
+import TvLinks from './TvLinks.jsx';
 
 const phoneLabel = (p) => {
   const d = String(p || '').replace(/\D/g, '');
@@ -34,6 +35,7 @@ export default function WhatsApp() {
           <Activity d={d} onChange={load.reload} />
         </div>
       )}
+      {d?.configured && <TvLinks />}
       {d?.configured && <Renew d={d} onChange={load.reload} />}
       {d?.configured && <Settings d={d} onSaved={load.reload} />}
     </Page>

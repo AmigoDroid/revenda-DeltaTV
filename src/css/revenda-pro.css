@@ -513,6 +513,13 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .wa-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
 .wa-note { margin: -4px 0 0; font-size: 12.5px; }
 
+/* Links para ativar a TV */
+.wa-links { margin-bottom: 18px; }
+.wa-links-body { padding: 0 20px 20px; display: grid; gap: 12px; }
+.wa-links .wa-list li > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.wa-links .btn-row { align-items: center; justify-content: flex-end; }
+@media (max-width: 720px) { .wa-links .card-head { flex-wrap: wrap; } .wa-links .wa-list li { flex-direction: column; align-items: stretch; } .wa-links .btn-row { justify-content: flex-start; } }
+
 /* Renovação pelo WhatsApp */
 .wa-renew { margin-bottom: 18px; }
 .wa-renew-body { padding: 0 20px 20px; display: grid; gap: 14px; }
