@@ -537,6 +537,23 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .wa-prov-opt small { font-size: 12px; font-weight: 500; }
 .wa-prov-opt.on { border-color: var(--accent-line); background: var(--accent-soft); }
 
+/* Recebimentos: mesmo visual do recebimento do WhatsApp */
+.rec-prov { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
+.rec-uses li { justify-content: flex-start; }
+.rec-uses li > div { flex: 1; min-width: 0; }
+.rec-uses li > .icon:first-child, .rec-uses li > svg:first-child { color: var(--accent); }
+.rec-uses li.off { opacity: .62; }
+.wa-switch.rec-share { align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer; }
+.rec-share small { display: block; font-size: 12px; font-weight: 500; }
+.rec-stats { grid-template-columns: 1fr 1fr; }
+.rec-tip { margin: 0; font-size: 12.5px; }
+.rec-tip a, .wa-note a, .wa-renew-body .callout a { color: var(--accent); font-weight: 600; }
+.rec-note { margin: -12px 0 0; }
+.rec-foot { justify-content: flex-end; padding: 0 20px 20px; }
+.rec-contact { display: flex; align-items: flex-end; gap: 12px; padding: 16px 20px; }
+.rec-contact .field { flex: 1; }
+@media (max-width: 560px) { .rec-contact { flex-direction: column; align-items: stretch; } .rec-foot .btn { width: 100%; } .wa-mp { flex-wrap: wrap; } }
+
 /* Editor das mensagens do bot */
 .wa-ed { display: grid; grid-template-columns: 210px minmax(0, 1fr) 330px; gap: 18px; padding: 0 20px 20px; align-items: start; }
 .wa-steps { display: grid; gap: 12px; position: sticky; top: 76px; }

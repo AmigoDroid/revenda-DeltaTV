@@ -272,3 +272,13 @@ export function CopyButton({ text, label = 'Copiar', aria, done = 'Copiado.', cl
     </button>
   );
 }
+
+/** Campo de segredo (senha, token, chave) com o botão de mostrar. */
+export function Secret({ label, hint, icon = 'lock', ...input }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <Field label={label} hint={hint} icon={icon} action={<button type="button" className="btn small ghost icon-only" onClick={() => setShown(!shown)} aria-label={shown ? 'Esconder' : 'Mostrar'} aria-pressed={shown}><Icon name={shown ? 'eye-off' : 'eye'} className="icon--sm" /></button>}>
+      <input type={shown ? 'text' : 'password'} autoComplete="new-password" spellCheck={false} autoCapitalize="none" {...input} />
+    </Field>
+  );
+}

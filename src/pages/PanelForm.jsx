@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { rp } from '../api.js';
 import { Icon } from '../icons.jsx';
-import { Callout, Field, useUi } from '../ui.jsx';
+import { Callout, Field, Secret, useUi } from '../ui.jsx';
 import PanelDns from './PanelDns.jsx';
 import PanelRenewTest, { PERIODS } from './PanelRenewTest.jsx';
 import { forgetStats, PanelStats, rememberStats } from './PanelStats.jsx';
@@ -23,16 +23,6 @@ export async function removePanel(form, panel) {
   });
   if (ok) window.dispatchEvent(new Event('panel-config'));
   return ok;
-}
-
-/** Senha ou chave, com o botão de mostrar o que foi digitado. */
-function Secret({ label, hint, icon = 'lock', ...input }) {
-  const [shown, setShown] = useState(false);
-  return (
-    <Field label={label} hint={hint} icon={icon} action={<button type="button" className="btn small ghost icon-only" onClick={() => setShown(!shown)} aria-label={shown ? 'Esconder' : 'Mostrar'} aria-pressed={shown}><Icon name={shown ? 'eye-off' : 'eye'} className="icon--sm" /></button>}>
-      <input type={shown ? 'text' : 'password'} autoComplete="new-password" spellCheck={false} autoCapitalize="none" {...input} />
-    </Field>
-  );
 }
 
 const Steps = ({ at }) => (

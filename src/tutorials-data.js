@@ -33,10 +33,11 @@ export const PANEL_GUIDES = [
     s('Renove cada revenda', 'Cada mês liberado gasta 1 crédito seu.'),
     s('Repasse créditos', 'Use "Repassar créditos" para uma revenda montar a própria rede.', 'Se houver quantidade mínima, a janela de repasse mostra qual é.'),
   ] },
-  { slug: 'recebimentos', category: 'Minha rede', network: true, title: 'Receber pagamentos das suas revendas', summary: 'Configure sua forma de recebimento e confirme os pedidos.', go: 'recebimentos', goLabel: 'Abrir Recebimentos', steps: [
-    s('Escolha como receber', 'Em Recebimentos, escolha sua chave Pix, Mercado Pago ou InfinitePay, conforme o que aparecer para você.'),
-    s('Confira os pedidos', 'Com chave Pix, confira o dinheiro na sua conta antes de confirmar. Mercado Pago e InfinitePay confirmam sozinhos.'),
-    s('Tenha saldo de créditos', 'A liberação de quem comprou sai quando você tem créditos para entregar.'),
+  { slug: 'recebimentos', category: 'Pagamentos', title: 'Escolher onde o seu dinheiro cai', summary: 'Um lugar só para o pagamento dos clientes e da sua rede.', go: 'recebimentos', goLabel: 'Abrir Recebimentos', steps: [
+    s('Escolha a conta', 'Em Recebimentos, escolha Mercado Pago ou InfinitePay, preencha os dados e toque em "Salvar recebimento".', 'Essa conta vale para a renovação pelo WhatsApp, o "Cobrar na TV" e a renovação pelo app.'),
+    s('Coloque os preços', 'Os preços de cada período ficam em WhatsApp, no quadro Renovação pelo WhatsApp.'),
+    s('Se você é Master', 'Marque "Minha rede também paga nesta conta" para receber tudo no mesmo lugar, ou desmarque para a rede pagar em outra conta ou na sua chave Pix.', 'Com chave Pix, confira o dinheiro antes de confirmar. Mercado Pago e InfinitePay confirmam sozinhos.'),
+    s('Tenha saldo de créditos', 'A liberação de quem é da sua rede sai quando você tem créditos para entregar.'),
   ] },
   { slug: 'controle-remoto-tv', category: 'TVs', title: 'Controlar a TV do cliente pelo painel', summary: 'Atualizar catálogo, limpar cache e enviar mensagem sem ligar para o cliente.', go: 'clientes', goLabel: 'Abrir Clientes e TVs', steps: [
     s('Abra Clientes e TVs', 'Cada linha mostra o cliente, o vencimento e a TV dele: online ou offline e o que está assistindo.'),

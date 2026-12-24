@@ -34,7 +34,7 @@ const PAGES = [
   { id: 'whatsapp', icon: 'phone', label: 'WhatsApp', page: WhatsApp },
   { id: 'comunicado', icon: 'megaphone', label: 'Comunicado', page: Broadcast },
   { id: 'creditos', icon: 'shopping-cart', label: 'Créditos', resellerLabel: 'Renovar painel', page: Credits, whenDisabled: true },
-  { id: 'recebimentos', icon: 'wallet', label: 'Recebimentos', page: Receiving, network: true },
+  { id: 'recebimentos', icon: 'wallet', label: 'Recebimentos', page: Receiving },
   { id: 'aplicativos', icon: 'link', label: 'Aplicativos', page: Apps },
   { id: 'loja', icon: 'package', label: 'Loja de App', page: Store },
   { id: 'tutoriais', icon: 'list-video', label: 'Tutoriais', page: Tutorials },

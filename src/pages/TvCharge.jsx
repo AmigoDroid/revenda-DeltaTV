@@ -12,7 +12,7 @@ const STACK = { display: 'grid', gap: 14 };
 /**
  * "Cobrar na TV": a revenda escolhe o plano (1º o valor do cadastro) e a TV do cliente abre na hora a tela com o QR.
  * TV desligada: a cobrança aparece quando o cliente abrir o app (enquanto o Pix valer). O pagamento cai na conta da revenda
- * (Mercado Pago ou InfinitePay de WhatsApp → Renovação) e a renovação é automática, igual ao WhatsApp.
+ * (Mercado Pago ou InfinitePay de Recebimentos) e a renovação é automática, igual ao WhatsApp.
  */
 export default function TvCharge({ client, close }) {
   const { toast } = useUi();
@@ -75,7 +75,10 @@ export default function TvCharge({ client, close }) {
   if (!d.ready) return (
     <div style={STACK}>
       <Callout icon="info">{d.reason}</Callout>
-      <div className="btn-row"><button type="button" className="btn" onClick={close}>Fechar</button></div>
+      <div className="btn-row">
+        {/Recebimentos/.test(d.reason) && <a className="btn primary" href="#/recebimentos" onClick={close}><Icon name="wallet" />Abrir Recebimentos</a>}
+        <button type="button" className="btn" onClick={close}>Fechar</button>
+      </div>
     </div>
   );
 
