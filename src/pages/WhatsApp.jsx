@@ -269,7 +269,7 @@ const STEPS = [
     chat: [['in', '1'], ['out', '⏳ Gerando seu teste, só um instante…'], ['out', '@trialFail']] },
   { group: 'Ativar na TV', key: 'install', label: 'Ativar canais na TV', when: 'Opção 2, ou quando o cliente fala em instalar ou ativar. O seu texto vem antes da lista de aparelhos; o passo a passo de cada TV e o link para ativar vão sozinhos.', vars: [], rows: 4,
     chat: [['in', '2'], ['out', '@install\n\n*Qual é o seu aparelho?* Mande só o número:\n\n1️⃣ TV Box, Android TV ou Google TV\n2️⃣ Fire TV Stick\n3️⃣ TV Samsung\n4️⃣ TV LG\n5️⃣ TV Roku\n…'], ['in', '5'],
-      ['out', '📺 *TV Roku: passo a passo*\n\n*1.* Na TV, aperte o botão da *casinha*…'], ['out', '👇 *Último passo:* com o DeltaTV aberto na TV, toque neste link aqui no celular e *aponte a câmera para o QR Code* (ou digite o MAC):\n\nhttps://…/ativar/…', 'link']] },
+      ['out', '📺 *TV Roku: passo a passo*\n\n*1.* Na TV, aperte o botão da *casinha*…'], ['out', '👇 *Último passo:* com o DeltaTV aberto na TV, toque neste link aqui no celular e *aponte a câmera para o QR Code* (ou digite o MAC):\n\nhttps://ativar.deltatv.com.br/…', 'link']] },
   { group: 'Atendimento', key: 'attendant', label: 'Chamou atendente', when: 'Opção 3: o bot fica quieto na conversa e chama você no sino.', vars: [], rows: 3,
     chat: [['in', '3'], ['out', '@attendant']] },
   { group: 'Atendimento', key: 'close', label: 'Encerrar', when: 'Opção 4 ou quando você clica em Encerrar no painel.', vars: [], rows: 3,
