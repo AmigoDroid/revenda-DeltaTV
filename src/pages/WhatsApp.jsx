@@ -265,8 +265,9 @@ const STEPS = [
     chat: [['in', '1'], ['out', '⏳ Gerando seu teste, só um instante…'], ['out', '@trial']] },
   { group: 'Teste grátis', key: 'trialFail', label: 'Teste não saiu', when: 'Quando o painel IPTV recusa o teste. O bot passa a conversa para você e avisa no sino.', vars: [], rows: 3,
     chat: [['in', '1'], ['out', '⏳ Gerando seu teste, só um instante…'], ['out', '@trialFail']] },
-  { group: 'Instalar', key: 'install', label: 'Como instalar', when: 'Opção 2 ou quando o cliente fala em instalar, baixar ou aplicativo.', vars: [], rows: 8,
-    chat: [['in', '2'], ['out', '@install']] },
+  { group: 'Ativar na TV', key: 'install', label: 'Ativar canais na TV', when: 'Opção 2, ou quando o cliente fala em instalar ou ativar. O seu texto vem antes da lista de aparelhos; o passo a passo de cada TV e o link para ativar vão sozinhos.', vars: [], rows: 4,
+    chat: [['in', '2'], ['out', '@install\n\n*Qual é o seu aparelho?* Mande só o número:\n\n1️⃣ TV Box, Android TV ou Google TV\n2️⃣ Fire TV Stick\n3️⃣ TV Samsung\n4️⃣ TV LG\n5️⃣ TV Roku\n…'], ['in', '5'],
+      ['out', '📺 *TV Roku: passo a passo*\n\n*1.* Na TV, aperte o botão da *casinha*…'], ['out', '👇 *Último passo:* com o DeltaTV aberto na TV, toque neste link aqui no celular e *aponte a câmera para o QR Code* (ou digite o MAC):\n\nhttps://…/ativar/…', 'link']] },
   { group: 'Atendimento', key: 'attendant', label: 'Chamou atendente', when: 'Opção 3: o bot fica quieto na conversa e chama você no sino.', vars: [], rows: 3,
     chat: [['in', '3'], ['out', '@attendant']] },
   { group: 'Atendimento', key: 'close', label: 'Encerrar', when: 'Opção 4 ou quando você clica em Encerrar no painel.', vars: [], rows: 3,
@@ -368,7 +369,7 @@ function Settings({ d, onSaved }) {
   const groups = [...new Set(STEPS.map((x) => x.group))];
   const custom = (k) => f[k] !== d.defaults[k];
   const issues = step.key.startsWith('_') ? [] : problemsOf(step, f[cur]);
-  const resolve = (t) => (t.startsWith('@') ? t.slice(1).split('\n\n@').map((k) => sample(f[k])).join('\n\n') : t);
+  const resolve = (t) => t.replace(/(^|\n\n)@(\w+)/g, (all, gap, k) => gap + sample(f[k]));
 
   return (
     <form className="card wa-settings" onSubmit={save}>
