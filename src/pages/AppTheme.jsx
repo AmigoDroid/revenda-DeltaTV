@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { rp } from '../api.js';
+import { date } from '../format.js';
 import { CURSORS, PALETTE_GROUPS, colorProblem, mix, rgba } from '../app-theme.js';
 import { checkImageFile } from '../theme-image.js';
 import ImageEditor from './ImageEditor.jsx';
@@ -174,13 +175,20 @@ export default function AppTheme({ me }) {
     } catch (e) { toast(e.message, 'bad'); } finally { setBusy(''); }
   };
   const reset = async () => {
-    if (await form({ title: 'Voltar ao padrão?', text: 'O seu tema será apagado e os aplicativos dos seus clientes voltam ao visual padrão (ou ao da revenda acima de você, se ela tiver um).',
+    if (await form({ title: 'Voltar ao padrão?', text: 'Os aplicativos dos seus clientes voltam ao visual padrão (ou ao da revenda acima de você, se ela tiver um). O seu tema fica guardado por 30 dias, no botão Restaurar tema anterior.',
       submit: 'Voltar ao padrão', danger: true, onSubmit: async () => setFresh(await rp('/app-theme', { method: 'DELETE' })) })) { setDraft(null); toast('Tema removido.'); }
+  };
+  const restore = async () => {
+    const p = saved.previous;
+    if (await form({ title: 'Restaurar tema anterior?', submit: 'Restaurar',
+      text: `Volta o tema ${p.appName ? `"${p.appName}" ` : ''}que ficou em uso até ${date(p.at)}, com as imagens, as cores e os efeitos.${saved.active ? ' O tema de agora fica guardado no lugar dele, então dá para desfazer.' : ''}${draft ? ' O que você editou e não salvou será descartado.' : ''}`,
+      onSubmit: async () => setFresh(await rp('/app-theme/restore', { method: 'POST' })) })) { setDraft(null); toast('Tema restaurado. As TVs ligadas atualizam em instantes.'); }
   };
 
   return (
     <Page title="Personalizar Sistema" sub="Deixe o aplicativo dos seus clientes com a cara da sua revenda."
       actions={<>
+        {saved.previous && <button type="button" className="btn ghost" disabled={!!busy} onClick={restore}><Icon name="history" className="icon--sm" />Restaurar tema anterior</button>}
         {saved.active && <button type="button" className="btn ghost" disabled={!!busy} onClick={reset}>Voltar ao padrão</button>}
         {draft && <button type="button" className="btn" disabled={!!busy} onClick={() => setDraft(null)}>Descartar</button>}
         <button type="button" className="btn primary" disabled={!!busy || !draft || !!problem} onClick={save}>{busy === 'save' ? 'Salvando…' : 'Salvar tema'}</button>
