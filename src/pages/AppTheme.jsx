@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { rp } from '../api.js';
-import { CURSORS, PALETTE_GROUPS, colorProblem, mix, prepareThemeImage, rgba } from '../app-theme.js';
+import { CURSORS, PALETTE_GROUPS, colorProblem, mix, rgba } from '../app-theme.js';
+import { checkImageFile } from '../theme-image.js';
+import ImageEditor from './ImageEditor.jsx';
 import { Icon } from '../icons.jsx';
 import { Callout, Card, LoadError, Page, Tabs, useLoad, useUi } from '../ui.jsx';
 
@@ -28,9 +30,9 @@ function useImageSize(url) {
 function verdict(kind, size) {
   if (!size) return null;
   const text = `Enviada: ${size.w} × ${size.h}.`;
-  if (kind === 'logo') return (isWide(size) ? size.w < 300 : Math.max(size.w, size.h) < 200) ? ['warn', `${text} Pequena para a TV: pode ficar borrada.`] : ['ok', `${text} Boa para a TV.`];
+  if (kind === 'logo') return (isWide(size) ? size.w < 300 : Math.max(size.w, size.h) < 200) ? ['warn', `${text} Pequena para a TV: pode ficar borrada.`] : ['ok', `${text} Tamanho certo para a TV.`];
   if (size.h > size.w) return ['warn', `${text} Está em pé: na TV só aparece uma faixa do meio. Prefira uma deitada.`];
-  return size.w < 1280 ? ['warn', `${text} Pequena para a TV: pode ficar borrada.`] : ['ok', `${text} Boa para a TV.`];
+  return size.w < 1280 ? ['warn', `${text} Pequena para a TV: pode ficar borrada.`] : ['ok', `${text} Tamanho certo para a TV.`];
 }
 
 /** Alterações ainda não salvas: ficam nesta aba, para trocar de tela ou recarregar não perder nada. */
@@ -73,7 +75,7 @@ function Preview({ mode, name, logo, wide, background, colors: c, effects: fx })
   );
 }
 
-function ImageField({ kind, title, hint, url, size, busy, onPick, onRemove }) {
+function ImageField({ kind, title, hint, url, size, busy, onPick, onAdjust, onRemove }) {
   const note = verdict(kind, size);
   const input = useRef(null);
   return (
@@ -84,6 +86,7 @@ function ImageField({ kind, title, hint, url, size, busy, onPick, onRemove }) {
         {note && <small className={`apptheme-note is-${note[0]}`}>{note[1]}</small>}
         <div className="btn-row">
           <button type="button" className="btn small" disabled={!!busy} onClick={() => input.current?.click()}><Icon name="upload" className="icon--sm" />{busy === kind ? 'Enviando…' : url ? 'Trocar' : 'Enviar'}</button>
+          {url && <button type="button" className="btn small" disabled={!!busy} onClick={onAdjust}><Icon name="sliders-horizontal" className="icon--sm" />Ajustar</button>}
           {url && <button type="button" className="btn small ghost" disabled={!!busy} onClick={onRemove}><Icon name="x" className="icon--sm" />Remover</button>}
         </div>
       </div>
@@ -130,6 +133,8 @@ export default function AppTheme({ me }) {
   useEffect(() => store.write(draft), [store, draft]);
   const [busy, setBusy] = useState('');     // 'logo' | 'background' | 'save'
   const [mode, setMode] = useState('tv');
+  const [editing, setEditing] = useState(null); // { kind, src }
+  const originals = useRef({});
   const saved = fresh || load.data;
   const logoSize = useImageSize((draft?.urls || saved?.images)?.logo);
   const backSize = useImageSize((draft?.urls || saved?.images)?.background);
@@ -143,12 +148,20 @@ export default function AppTheme({ me }) {
   const name = (now.appName || '').trim();
   const problem = colorProblem(colors) || (name.length === 1 ? 'O nome precisa ter pelo menos 2 letras.' : null);
 
-  const pick = async (kind, file) => {
+  // Escolheu (ou tocou em Ajustar): abre o ajustador. A imagem original fica guardada nesta tela, para ajustar de novo sem perder qualidade.
+  const pick = (kind, file) => {
+    try { checkImageFile(file); setEditing({ kind, src: URL.createObjectURL(file) }); } catch (e) { toast(e.message, 'bad'); }
+  };
+  const adjust = (kind) => setEditing({ kind, src: originals.current[now.urls[kind]] || now.urls[kind] });
+  const upload = async ({ kind, src }, blob) => {
     setBusy(kind);
     try {
-      const image = await rp(`/app-theme/images/${kind}`, { method: 'POST', raw: await prepareThemeImage(file, kind) });
+      const image = await rp(`/app-theme/images/${kind}`, { method: 'POST', raw: blob });
+      originals.current[image.url] = src;
       setDraft((d) => { const base = d || { ...saved.config, urls: saved.images }; return { ...base, [kind]: image.name, urls: { ...base.urls, [kind]: image.url } }; });
-    } catch (e) { toast(e.message, 'bad'); } finally { setBusy(''); }
+      setEditing(null);
+      toast('Imagem ajustada. Confira na prévia e toque em Salvar tema.');
+    } finally { setBusy(''); }
   };
   const remove = (kind) => edit({ [kind]: null, urls: { ...now.urls, [kind]: null } });
   const save = async () => {
@@ -174,6 +187,7 @@ export default function AppTheme({ me }) {
       </>}>
       {saved.from === 'upline' && <Callout>Hoje os seus clientes veem o tema de <b>{saved.fromName}</b>. Salve o seu para usar a sua marca.</Callout>}
       {problem && <Callout tone="danger" icon="circle-alert">{problem}</Callout>}
+      {editing && <ImageEditor key={editing.src} kind={editing.kind} src={editing.src} onUse={(blob) => upload(editing, blob)} onClose={() => setEditing(null)} />}
       <div className="apptheme">
         <div className="apptheme-side">
           <Tabs tabs={[['tv', 'TV'], ['phone', 'Celular']]} value={mode} onChange={setMode} />
@@ -183,10 +197,10 @@ export default function AppTheme({ me }) {
         <div className="apptheme-form">
           <Card icon="tag" title="Marca"><div className="card-body apptheme-body">
             <label className="field"><span>Nome do app</span><span className="control"><input value={now.appName || ''} maxLength={24} placeholder="Delta TV" onChange={(e) => edit({ appName: e.target.value })} /></span></label>
-            <ImageField kind="logo" title="Logo" hint="Melhor na TV: 600 × 200 pixels (larga, com o nome) ou 400 × 400 (quadrada, só o símbolo). PNG com fundo transparente. Outros tamanhos o app ajusta sozinho." url={now.urls.logo} size={logoSize} busy={busy} onPick={(f) => pick('logo', f)} onRemove={() => remove('logo')} />
+            <ImageField kind="logo" title="Logo" hint="Melhor na TV: 600 × 200 pixels (larga, com o nome) ou 400 × 400 (quadrada, só o símbolo). PNG com fundo transparente. Outro tamanho? O ajustador encaixa para você." url={now.urls.logo} size={logoSize} busy={busy} onPick={(f) => pick('logo', f)} onAdjust={() => adjust('logo')} onRemove={() => remove('logo')} />
           </div></Card>
           <Card icon="monitor" title="Imagem de fundo"><div className="card-body apptheme-body">
-            <ImageField kind="background" title="Banner (imagem de fundo)" hint="Melhor na TV: 1920 × 1080 pixels, deitada. Deixe o importante no centro, porque as bordas podem ser cortadas." url={now.urls.background} size={backSize} busy={busy} onPick={(f) => pick('background', f)} onRemove={() => remove('background')} />
+            <ImageField kind="background" title="Banner (imagem de fundo)" hint="Melhor na TV: 1920 × 1080 pixels, deitada. Outro tamanho? O ajustador encaixa para você." url={now.urls.background} size={backSize} busy={busy} onPick={(f) => pick('background', f)} onAdjust={() => adjust('background')} onRemove={() => remove('background')} />
             <fieldset className="apptheme-fx" aria-label="Efeitos da imagem" disabled={!now.urls.background}>
               <Range label="Desfoque" max={100} value={now.effects.blur} onChange={(blur) => effects({ blur })} />
               <Range label="Escurecer" max={90} value={now.effects.dim} onChange={(dim) => effects({ dim })} />
