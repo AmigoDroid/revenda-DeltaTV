@@ -850,8 +850,23 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .apptheme-range { display: grid; gap: 6px; font-size: 13px; }
 .apptheme-range span { display: flex; justify-content: space-between; }
 .apptheme-range input { width: 100%; accent-color: var(--accent); }
-.apptheme-palettes { display: flex; flex-wrap: wrap; gap: 8px; }
-.apptheme-palettes i { width: 12px; height: 12px; border-radius: 50%; }
+.apptheme-group { display: grid; gap: 8px; }
+.apptheme-group > span, .apptheme-or { font-size: 13px; font-weight: 600; color: var(--text-3); }
+.apptheme-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.apptheme-gallery button { display: grid; gap: 6px; padding: 5px 5px 7px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text-2); font: inherit; font-size: 12px; line-height: 1.2; text-align: center; cursor: pointer; }
+.apptheme-gallery button:hover { border-color: var(--accent-line); }
+.apptheme-gallery button.is-on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); color: var(--text); font-weight: 700; }
+.apptheme-mini { position: relative; display: block; height: 50px; border-radius: 8px; overflow: hidden; }
+.apptheme-mini i { position: absolute; border-radius: 3px; }
+.apptheme-mini i:nth-child(1) { inset: 0 auto 0 0; width: 20%; border-radius: 0; }
+.apptheme-mini i:nth-child(2) { left: 30%; top: 8px; width: 34%; height: 9px; border-radius: 9px; }
+.apptheme-mini i:nth-child(3) { left: 31%; bottom: 7px; width: 22%; height: 20px; }
+.apptheme-mini i:nth-child(4) { left: 64%; bottom: 7px; width: 22%; height: 20px; }
+.apptheme-cursors { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.apptheme-cursors button { display: inline-flex; align-items: center; gap: 8px; padding: 4px; border: 1px solid var(--line-2); border-radius: 99px; background: var(--surface); color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }
+.apptheme-cursors .is-auto { padding-right: 12px; }
+.apptheme-cursors button.is-on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.apptheme-cursors i { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18); }
 .apptheme-color { display: flex; align-items: center; gap: 12px; }
 .apptheme-color input { flex: none; width: 44px; height: 34px; padding: 2px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--field); cursor: pointer; }
 .apptheme-color span { flex: 1; display: grid; min-width: 0; }

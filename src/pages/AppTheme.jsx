@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { rp } from '../api.js';
-import { PALETTES, colorProblem, mix, prepareThemeImage, rgba } from '../app-theme.js';
+import { CURSORS, PALETTE_GROUPS, colorProblem, mix, prepareThemeImage, rgba } from '../app-theme.js';
 import { Icon } from '../icons.jsx';
 import { Callout, Card, LoadError, Page, Tabs, useLoad, useUi } from '../ui.jsx';
 
-const COLOR_LABELS = [['accent', 'Destaque', 'Botões, cursor e item marcado'], ['background', 'Fundo', 'Aparece sem imagem e no escurecimento'],
+const COLOR_LABELS = [['accent', 'Destaque', 'Botões e item marcado'], ['background', 'Fundo', 'Aparece sem imagem e no escurecimento'],
   ['panel', 'Menu', 'Menu lateral e barra de baixo'], ['card', 'Cartões', 'Cartões, listas e campos'], ['text', 'Texto', 'Títulos e nomes']];
 const FILTERS = [['none', 'Nenhum'], ['pb', 'Preto e branco'], ['sepia', 'Sépia'], ['cor', 'Tingir com a cor de destaque']];
 const GRADIENTS = [['none', 'Nenhum'], ['bottom', 'Escurecer embaixo'], ['left', 'Escurecer à esquerda'], ['vignette', 'Escurecer as bordas']];
@@ -67,7 +67,7 @@ function Preview({ mode, name, logo, wide, background, colors: c, effects: fx })
         <strong>Bem-vindo ao {name || 'Delta TV'}</strong>
         <em style={{ background: c.accent }}>Assistir</em>
         <b className="apptheme-shelf">Continuar assistindo</b>
-        <div className="apptheme-cards">{[0, 1, 2, 3, 4].map((i) => <i key={i} style={{ background: c.card, outline: i ? undefined : `.6cqh solid ${light}` }} />)}</div>
+        <div className="apptheme-cards">{[0, 1, 2, 3, 4].map((i) => <i key={i} style={{ background: c.card, outline: i ? undefined : `.7cqh solid ${c.cursor || c.accent}`, boxShadow: i ? undefined : `0 0 3cqh ${c.cursor || c.accent}` }} />)}</div>
       </div>
     </div>
   );
@@ -96,6 +96,29 @@ const Range = ({ label, value, min = 0, max, onChange }) => (
   <label className="apptheme-range"><span>{label}<output>{value}%</output></span><input type="range" min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} /></label>
 );
 
+const COLOR_KEYS = ['accent', 'background', 'panel', 'card', 'text', 'cursor'];
+const sameColors = (a, b) => COLOR_KEYS.every((k) => (a[k] || null) === (b[k] || null));
+
+/** Paletas prontas, com uma miniatura do app em cada uma. */
+function Palettes({ value, defaults, onPick }) {
+  return PALETTE_GROUPS.map(([group, list]) => (
+    <div key={group} className="apptheme-group" role="group" aria-label={`Paletas: ${group}`}>
+      <span>{group}</span>
+      <div className="apptheme-gallery">
+        {list.map(([label, set]) => {
+          const c = Object.fromEntries(COLOR_KEYS.map((k) => [k, set[k] || defaults[k]])), on = sameColors(value, set);
+          return (
+            <button key={label} type="button" aria-pressed={on} aria-label={label} className={on ? 'is-on' : ''} onClick={() => onPick(set)}>
+              <span className="apptheme-mini" style={{ background: c.background }}>
+                <i style={{ background: c.panel }} /><i style={{ background: c.accent }} />
+                <i style={{ background: c.card, outline: `2px solid ${c.cursor || c.accent}` }} /><i style={{ background: c.card }} />
+              </span>{label}
+            </button>);
+        })}
+      </div>
+    </div>));
+}
+
 /** "Personalizar Sistema": tema dos aplicativos dos clientes. Salvou, as TVs ligadas trocam sozinhas; as outras, ao abrir o app. */
 export default function AppTheme({ me }) {
   const { toast, form } = useUi();
@@ -116,6 +139,7 @@ export default function AppTheme({ me }) {
   const edit = (patch) => setDraft((d) => ({ ...(d || { ...saved.config, urls: saved.images }), ...patch }));
   const effects = (patch) => edit({ effects: { ...now.effects, ...patch } });
   const colors = Object.fromEntries(Object.entries(saved.defaults.colors).map(([k, v]) => [k, now.colors[k] || v]));
+  colors.cursor = now.colors.cursor || null; // null = segue o destaque
   const name = (now.appName || '').trim();
   const problem = colorProblem(colors) || (name.length === 1 ? 'O nome precisa ter pelo menos 2 letras.' : null);
 
@@ -154,7 +178,7 @@ export default function AppTheme({ me }) {
         <div className="apptheme-side">
           <Tabs tabs={[['tv', 'TV'], ['phone', 'Celular']]} value={mode} onChange={setMode} />
           <Preview mode={mode} name={name} logo={now.urls.logo} wide={isWide(logoSize)} background={now.urls.background} colors={colors} effects={now.effects} />
-          <small className="muted">Prévia aproximada. Funciona no app Android a partir da versão 0.63. O ícone e o nome na tela inicial do aparelho continuam os do aplicativo instalado.</small>
+          <small className="muted">Prévia aproximada. Funciona no app Android a partir da versão 0.63 (cor do cursor: 0.65). O ícone e o nome na tela inicial do aparelho continuam os do aplicativo instalado.</small>
         </div>
         <div className="apptheme-form">
           <Card icon="tag" title="Marca"><div className="card-body apptheme-body">
@@ -172,9 +196,8 @@ export default function AppTheme({ me }) {
             </fieldset>
           </div></Card>
           <Card icon="palette" title="Cores"><div className="card-body apptheme-body">
-            <div className="apptheme-palettes" role="group" aria-label="Paletas prontas">
-              {PALETTES.map(([label, set]) => <button key={label} type="button" className="btn small" onClick={() => edit({ colors: set })}><i style={{ background: set.accent || saved.defaults.colors.accent }} />{label}</button>)}
-            </div>
+            <Palettes value={now.colors} defaults={saved.defaults.colors} onPick={(set) => edit({ colors: set })} />
+            <span className="apptheme-or">Ou escolha cada cor</span>
             {COLOR_LABELS.map(([key, label, hint]) => (
               <div key={key} className="apptheme-color">
                 <input type="color" aria-label={label} value={colors[key].toLowerCase()} onChange={(e) => edit({ colors: { ...now.colors, [key]: e.target.value.toUpperCase() } })} />
@@ -182,6 +205,17 @@ export default function AppTheme({ me }) {
                 {now.colors[key] ? <button type="button" className="btn small ghost" onClick={() => edit({ colors: { ...now.colors, [key]: null } })}>Usar padrão</button> : <small className="muted">Padrão</small>}
               </div>
             ))}
+          </div></Card>
+          <Card icon="tv" title="Cursor"><div className="card-body apptheme-body">
+            <small className="muted">O contorno que mostra o item escolhido com o controle remoto na TV.</small>
+            <div className="apptheme-cursors" role="group" aria-label="Cor do cursor">
+              <button type="button" aria-pressed={!colors.cursor} className={`is-auto ${colors.cursor ? '' : 'is-on'}`} onClick={() => edit({ colors: { ...now.colors, cursor: null } })}><i style={{ background: colors.accent }} />Igual ao destaque</button>
+              {CURSORS.map(([label, hex]) => <button key={hex} type="button" title={label} aria-label={label} aria-pressed={colors.cursor === hex} className={colors.cursor === hex ? 'is-on' : ''} onClick={() => edit({ colors: { ...now.colors, cursor: hex } })}><i style={{ background: hex }} /></button>)}
+            </div>
+            <div className="apptheme-color">
+              <input type="color" aria-label="Cursor" value={(colors.cursor || colors.accent).toLowerCase()} onChange={(e) => edit({ colors: { ...now.colors, cursor: e.target.value.toUpperCase() } })} />
+              <span><b>Outra cor</b><small className="muted">Escolha qualquer cor para o cursor</small></span>
+            </div>
           </div></Card>
         </div>
       </div>
