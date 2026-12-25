@@ -817,7 +817,13 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .apptheme-nav { flex: none; width: 23%; padding: 4cqh 1.4cqw; display: flex; flex-direction: column; gap: 1.2cqh; font-size: 3.6cqh; }
 .apptheme-nav span { padding: 1.4cqh 1.2cqw; border-radius: 1.6cqh; white-space: nowrap; }
 .apptheme-brand { display: flex; align-items: center; gap: 1cqw; margin-bottom: 3cqh; min-width: 0; }
-.apptheme-brand img { max-width: 100%; height: 8cqh; object-fit: contain; flex: 0 1 auto; min-width: 0; }
+.apptheme-brand { min-height: 9.3cqh; }
+/* espaço fixo da logo, igual ao do app: 50 x 50 (quadrada) ou 150 x 50 (larga), numa tela de 540 de altura */
+.apptheme-brand img { flex: none; width: 9.3cqh; height: 9.3cqh; object-fit: contain; }
+.apptheme-brand img.is-wide { width: 27.8cqh; max-width: 100%; object-position: left center; }
+.apptheme-note { font-weight: 600; }
+.apptheme-note.is-ok { color: var(--ok); }
+.apptheme-note.is-warn { color: var(--warn); }
 .apptheme-brand b { font-size: 4.4cqh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .apptheme-main { flex: 1; min-width: 0; padding: 9cqh 3cqw 0; display: flex; flex-direction: column; align-items: flex-start; }
 .apptheme-main small { font-size: 2.8cqh; font-weight: 700; letter-spacing: .04em; }

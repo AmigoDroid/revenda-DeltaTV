@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { rp } from '../api.js';
 import { PALETTES, colorProblem, mix, prepareThemeImage, rgba } from '../app-theme.js';
 import { Icon } from '../icons.jsx';
@@ -9,8 +9,41 @@ const COLOR_LABELS = [['accent', 'Destaque', 'Botões, cursor e item marcado'], 
 const FILTERS = [['none', 'Nenhum'], ['pb', 'Preto e branco'], ['sepia', 'Sépia'], ['cor', 'Tingir com a cor de destaque']];
 const GRADIENTS = [['none', 'Nenhum'], ['bottom', 'Escurecer embaixo'], ['left', 'Escurecer à esquerda'], ['vignette', 'Escurecer as bordas']];
 
+/** Logo larga (com o nome escrito) ou quadrada (vai ao lado do nome): a mesma regra do app. */
+const isWide = (size) => !!size && size.w > size.h * 1.6;
+/** Tamanho real de uma imagem já enviada. */
+function useImageSize(url) {
+  const [size, setSize] = useState(null);
+  useEffect(() => {
+    setSize(null);
+    if (!url) return undefined;
+    let on = true; const i = new Image();
+    i.onload = () => { if (on) setSize({ w: i.naturalWidth, h: i.naturalHeight }); };
+    i.src = url;
+    return () => { on = false; };
+  }, [url]);
+  return size;
+}
+/** Diz se a imagem enviada fica boa na TV. */
+function verdict(kind, size) {
+  if (!size) return null;
+  const text = `Enviada: ${size.w} × ${size.h}.`;
+  if (kind === 'logo') return (isWide(size) ? size.w < 300 : Math.max(size.w, size.h) < 200) ? ['warn', `${text} Pequena para a TV: pode ficar borrada.`] : ['ok', `${text} Boa para a TV.`];
+  if (size.h > size.w) return ['warn', `${text} Está em pé: na TV só aparece uma faixa do meio. Prefira uma deitada.`];
+  return size.w < 1280 ? ['warn', `${text} Pequena para a TV: pode ficar borrada.`] : ['ok', `${text} Boa para a TV.`];
+}
+
+/** Alterações ainda não salvas: ficam nesta aba, para trocar de tela ou recarregar não perder nada. */
+const draftStore = (account) => {
+  const key = `tema-rascunho:${account}`;
+  return {
+    read: () => { try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; } },
+    write: (v) => { try { if (v) sessionStorage.setItem(key, JSON.stringify(v)); else sessionStorage.removeItem(key); } catch { /* sem armazenamento: vale só nesta tela */ } },
+  };
+};
+
 /** Prévia: a mesma ordem de efeitos do app (desfoque, saturação, filtro, escurecimento e degradê). */
-function Preview({ mode, name, logo, background, colors: c, effects: fx }) {
+function Preview({ mode, name, logo, wide, background, colors: c, effects: fx }) {
   const filter = [`blur(${fx.blur * 0.0556}cqh)`, `saturate(${fx.saturation}%)`, fx.filter === 'sepia' ? 'sepia(1)' : '', /^(pb|cor)$/.test(fx.filter) ? 'grayscale(1)' : ''].join(' ');
   const strong = rgba(c.background, 0.9), clear = rgba(c.background, 0);
   const shade = { bottom: `linear-gradient(180deg, ${clear} 25%, ${strong})`, left: `linear-gradient(90deg, ${strong}, ${clear} 80%)`, vignette: `radial-gradient(circle, ${clear} 45%, ${strong} 100%)` }[fx.gradient];
@@ -26,7 +59,7 @@ function Preview({ mode, name, logo, background, colors: c, effects: fx }) {
         {shade && <i style={{ background: shade }} />}
       </div>}
       <div className="apptheme-nav" style={{ background: c.panel }}>
-        {!phone && <div className="apptheme-brand">{logo && <img src={logo} alt="" />}{(!logo || name) && <b>{name || 'DELTA TV'}</b>}</div>}
+        {!phone && <div className="apptheme-brand">{logo && <img src={logo} alt="" className={wide ? 'is-wide' : ''} />}{(!logo || (name && !wide)) && <b>{name || 'DELTA TV'}</b>}</div>}
         {nav.map((n, i) => <span key={n} style={i ? { opacity: 0.8 } : { color: light, background: phone ? undefined : mix(c.panel, c.text, 0.09), fontWeight: 700 }}>{n}</span>)}
       </div>
       <div className="apptheme-main">
@@ -40,13 +73,15 @@ function Preview({ mode, name, logo, background, colors: c, effects: fx }) {
   );
 }
 
-function ImageField({ kind, title, hint, url, busy, onPick, onRemove }) {
+function ImageField({ kind, title, hint, url, size, busy, onPick, onRemove }) {
+  const note = verdict(kind, size);
   const input = useRef(null);
   return (
     <div className="apptheme-image">
       <div className={`apptheme-thumb is-${kind}`}>{url ? <img src={url} alt="" /> : <Icon name={kind === 'logo' ? 'tag' : 'monitor'} />}</div>
       <div>
         <b>{title}</b><small className="muted">{hint}</small>
+        {note && <small className={`apptheme-note is-${note[0]}`}>{note[1]}</small>}
         <div className="btn-row">
           <button type="button" className="btn small" disabled={!!busy} onClick={() => input.current?.click()}><Icon name="upload" className="icon--sm" />{busy === kind ? 'Enviando…' : url ? 'Trocar' : 'Enviar'}</button>
           {url && <button type="button" className="btn small ghost" disabled={!!busy} onClick={onRemove}><Icon name="x" className="icon--sm" />Remover</button>}
@@ -62,13 +97,19 @@ const Range = ({ label, value, min = 0, max, onChange }) => (
 );
 
 /** "Personalizar Sistema": tema dos aplicativos dos clientes. Salvou, as TVs ligadas trocam sozinhas; as outras, ao abrir o app. */
-export default function AppTheme() {
+export default function AppTheme({ me }) {
   const { toast, form } = useUi();
-  const load = useLoad(() => rp('/app-theme'));
-  const [draft, setDraft] = useState(null); // null = nada alterado
+  // Sem recarregar por tempo real: uma resposta atrasada trocaria os valores no meio da edição. O que vale depois de salvar é `fresh`.
+  const load = useLoad(() => rp('/app-theme'), [], { live: false });
+  const [fresh, setFresh] = useState(null);
+  const [store] = useState(() => draftStore(me.loginEmail || me.email || me.name));
+  const [draft, setDraft] = useState(store.read); // null = nada alterado
+  useEffect(() => store.write(draft), [store, draft]);
   const [busy, setBusy] = useState('');     // 'logo' | 'background' | 'save'
   const [mode, setMode] = useState('tv');
-  const saved = load.data;
+  const saved = fresh || load.data;
+  const logoSize = useImageSize((draft?.urls || saved?.images)?.logo);
+  const backSize = useImageSize((draft?.urls || saved?.images)?.background);
   if (!saved) return <Page title="Personalizar Sistema">{load.error ? <LoadError load={load} /> : <p className="muted">Carregando…</p>}</Page>;
 
   const now = draft || { ...saved.config, urls: saved.images };
@@ -90,14 +131,14 @@ export default function AppTheme() {
     setBusy('save');
     try {
       const { urls: _urls, ...body } = now;
-      await rp('/app-theme', { method: 'PUT', body: { ...body, appName: name || null } });
-      await load.reload(); setDraft(null);
+      setFresh(await rp('/app-theme', { method: 'PUT', body: { ...body, appName: name || null } }));
+      setDraft((d) => (d === draft ? null : d)); // mexeu enquanto salvava: a alteração nova continua na tela
       toast('Tema salvo. As TVs ligadas atualizam em instantes; as outras, ao abrir o app.');
     } catch (e) { toast(e.message, 'bad'); } finally { setBusy(''); }
   };
   const reset = async () => {
     if (await form({ title: 'Voltar ao padrão?', text: 'O seu tema será apagado e os aplicativos dos seus clientes voltam ao visual padrão (ou ao da revenda acima de você, se ela tiver um).',
-      submit: 'Voltar ao padrão', danger: true, onSubmit: () => rp('/app-theme', { method: 'DELETE' }) })) { await load.reload(); setDraft(null); toast('Tema removido.'); }
+      submit: 'Voltar ao padrão', danger: true, onSubmit: async () => setFresh(await rp('/app-theme', { method: 'DELETE' })) })) { setDraft(null); toast('Tema removido.'); }
   };
 
   return (
@@ -112,16 +153,16 @@ export default function AppTheme() {
       <div className="apptheme">
         <div className="apptheme-side">
           <Tabs tabs={[['tv', 'TV'], ['phone', 'Celular']]} value={mode} onChange={setMode} />
-          <Preview mode={mode} name={name} logo={now.urls.logo} background={now.urls.background} colors={colors} effects={now.effects} />
+          <Preview mode={mode} name={name} logo={now.urls.logo} wide={isWide(logoSize)} background={now.urls.background} colors={colors} effects={now.effects} />
           <small className="muted">Prévia aproximada. Funciona no app Android a partir da versão 0.63. O ícone e o nome na tela inicial do aparelho continuam os do aplicativo instalado.</small>
         </div>
         <div className="apptheme-form">
           <Card icon="tag" title="Marca"><div className="card-body apptheme-body">
             <label className="field"><span>Nome do app</span><span className="control"><input value={now.appName || ''} maxLength={24} placeholder="Delta TV" onChange={(e) => edit({ appName: e.target.value })} /></span></label>
-            <ImageField kind="logo" title="Logo" hint="PNG com fundo transparente fica melhor. Quadrada ou larga." url={now.urls.logo} busy={busy} onPick={(f) => pick('logo', f)} onRemove={() => remove('logo')} />
+            <ImageField kind="logo" title="Logo" hint="Melhor na TV: 600 × 200 pixels (larga, com o nome) ou 400 × 400 (quadrada, só o símbolo). PNG com fundo transparente. Outros tamanhos o app ajusta sozinho." url={now.urls.logo} size={logoSize} busy={busy} onPick={(f) => pick('logo', f)} onRemove={() => remove('logo')} />
           </div></Card>
           <Card icon="monitor" title="Imagem de fundo"><div className="card-body apptheme-body">
-            <ImageField kind="background" title="Banner (imagem de fundo)" hint="Deitada, de preferência 1920 × 1080." url={now.urls.background} busy={busy} onPick={(f) => pick('background', f)} onRemove={() => remove('background')} />
+            <ImageField kind="background" title="Banner (imagem de fundo)" hint="Melhor na TV: 1920 × 1080 pixels, deitada. Deixe o importante no centro, porque as bordas podem ser cortadas." url={now.urls.background} size={backSize} busy={busy} onPick={(f) => pick('background', f)} onRemove={() => remove('background')} />
             <fieldset className="apptheme-fx" aria-label="Efeitos da imagem" disabled={!now.urls.background}>
               <Range label="Desfoque" max={100} value={now.effects.blur} onChange={(blur) => effects({ blur })} />
               <Range label="Escurecer" max={90} value={now.effects.dim} onChange={(dim) => effects({ dim })} />
