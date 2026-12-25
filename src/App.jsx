@@ -15,6 +15,7 @@ import Account from './pages/Account.jsx';
 import Panels from './pages/Panels.jsx';
 import Disabled from './pages/Disabled.jsx';
 import Apps from './pages/Apps.jsx';
+import AppTheme from './pages/AppTheme.jsx';
 import Store from './pages/Store.jsx';
 import Receiving from './pages/Receiving.jsx';
 import Tutorials from './pages/Tutorials.jsx';
@@ -36,6 +37,7 @@ const PAGES = [
   { id: 'creditos', icon: 'shopping-cart', label: 'Créditos', resellerLabel: 'Renovar painel', page: Credits, whenDisabled: true },
   { id: 'recebimentos', icon: 'wallet', label: 'Recebimentos', page: Receiving },
   { id: 'aplicativos', icon: 'link', label: 'Aplicativos', page: Apps },
+  { id: 'personalizar', icon: 'palette', label: 'Personalizar Sistema', page: AppTheme },
   { id: 'loja', icon: 'package', label: 'Loja de App', page: Store },
   { id: 'tutoriais', icon: 'list-video', label: 'Tutoriais', page: Tutorials },
   { id: 'suporte', icon: 'message-circle', label: 'Suporte', page: Support, whenDisabled: true },

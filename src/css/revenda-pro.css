@@ -803,3 +803,51 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .mg-main small { color: var(--muted, #8a94a6); font-size: 12px; }
 .mg-macs { display: flex; flex-wrap: wrap; gap: 4px; }
 .mg-macs span { font-size: 11.5px; padding: 2px 7px; border-radius: 6px; background: var(--surface-2, rgba(127,127,127,.1)); }
+
+/* ---------- Personalizar Sistema (tema dos aplicativos) ---------- */
+.apptheme { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.apptheme-side { position: sticky; top: calc(var(--top-h) + 16px); display: grid; gap: 12px; }
+.apptheme-form { display: grid; gap: 16px; min-width: 0; }
+.apptheme-body { display: grid; gap: 16px; }
+.apptheme-screen { container-type: size; position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; display: flex; border-radius: 14px; box-shadow: 0 0 0 1px var(--line-2); isolation: isolate; }
+.apptheme-screen.is-phone { width: min(280px, 100%); aspect-ratio: 9 / 18; justify-self: center; flex-direction: column-reverse; }
+.apptheme-bg, .apptheme-bg i { position: absolute; inset: 0; }
+.apptheme-bg { z-index: -1; isolation: isolate; overflow: hidden; }
+.apptheme-bg img { position: absolute; max-width: none; object-fit: cover; }
+.apptheme-nav { flex: none; width: 23%; padding: 4cqh 1.4cqw; display: flex; flex-direction: column; gap: 1.2cqh; font-size: 3.6cqh; }
+.apptheme-nav span { padding: 1.4cqh 1.2cqw; border-radius: 1.6cqh; white-space: nowrap; }
+.apptheme-brand { display: flex; align-items: center; gap: 1cqw; margin-bottom: 3cqh; min-width: 0; }
+.apptheme-brand img { max-width: 100%; height: 8cqh; object-fit: contain; flex: 0 1 auto; min-width: 0; }
+.apptheme-brand b { font-size: 4.4cqh; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apptheme-main { flex: 1; min-width: 0; padding: 9cqh 3cqw 0; display: flex; flex-direction: column; align-items: flex-start; }
+.apptheme-main small { font-size: 2.8cqh; font-weight: 700; letter-spacing: .04em; }
+.apptheme-main strong { font-size: 6.6cqh; line-height: 1.2; margin: 1cqh 0 3cqh; overflow-wrap: anywhere; }
+.apptheme-main em { font-style: normal; font-weight: 700; font-size: 3.6cqh; padding: 1.8cqh 2.4cqw; border-radius: 99px; }
+.apptheme-shelf { font-size: 4cqh; margin: 7cqh 0 2.4cqh; }
+.apptheme-cards { display: flex; gap: 1.6cqw; width: 100%; }
+.apptheme-cards i { flex: none; width: 13cqw; aspect-ratio: 2 / 3; border-radius: 1.6cqh; }
+.is-phone .apptheme-nav { width: 100%; flex-direction: row; justify-content: space-around; padding: 1.4cqh 0; font-size: 1.9cqh; }
+.is-phone .apptheme-main { padding: 14cqh 5cqw 0; }
+.is-phone .apptheme-main small { font-size: 1.8cqh; }
+.is-phone .apptheme-main strong { font-size: 3.6cqh; }
+.is-phone .apptheme-main em { font-size: 2.3cqh; padding: 1.1cqh 5cqw; }
+.is-phone .apptheme-shelf { font-size: 2.7cqh; margin: 6cqh 0 1.6cqh; }
+.is-phone .apptheme-cards { gap: 3cqw; }
+.is-phone .apptheme-cards i { width: 30cqw; }
+.apptheme-image { display: flex; gap: 14px; align-items: center; }
+.apptheme-image > div:last-of-type { display: grid; gap: 6px; }
+.apptheme-thumb { position: relative; flex: none; width: 112px; height: 64px; display: grid; place-items: center; overflow: hidden; border-radius: 10px; background: #14141c; color: #8b8ba0; }
+.apptheme-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.apptheme-thumb.is-logo img { object-fit: contain; padding: 6px; }
+.apptheme-fx { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+.apptheme-fx:disabled { opacity: .5; }
+.apptheme-range { display: grid; gap: 6px; font-size: 13px; }
+.apptheme-range span { display: flex; justify-content: space-between; }
+.apptheme-range input { width: 100%; accent-color: var(--accent); }
+.apptheme-palettes { display: flex; flex-wrap: wrap; gap: 8px; }
+.apptheme-palettes i { width: 12px; height: 12px; border-radius: 50%; }
+.apptheme-color { display: flex; align-items: center; gap: 12px; }
+.apptheme-color input { flex: none; width: 44px; height: 34px; padding: 2px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--field); cursor: pointer; }
+.apptheme-color span { flex: 1; display: grid; min-width: 0; }
+@media (max-width: 980px) { .apptheme { grid-template-columns: minmax(0, 1fr); } .apptheme-side { position: static; } }
+@media (max-width: 480px) { .apptheme-fx { grid-template-columns: 1fr; } }

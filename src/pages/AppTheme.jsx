@@ -1,0 +1,149 @@
+import { useRef, useState } from 'react';
+import { rp } from '../api.js';
+import { PALETTES, colorProblem, mix, prepareThemeImage, rgba } from '../app-theme.js';
+import { Icon } from '../icons.jsx';
+import { Callout, Card, LoadError, Page, Tabs, useLoad, useUi } from '../ui.jsx';
+
+const COLOR_LABELS = [['accent', 'Destaque', 'Botões, cursor e item marcado'], ['background', 'Fundo', 'Aparece sem imagem e no escurecimento'],
+  ['panel', 'Menu', 'Menu lateral e barra de baixo'], ['card', 'Cartões', 'Cartões, listas e campos'], ['text', 'Texto', 'Títulos e nomes']];
+const FILTERS = [['none', 'Nenhum'], ['pb', 'Preto e branco'], ['sepia', 'Sépia'], ['cor', 'Tingir com a cor de destaque']];
+const GRADIENTS = [['none', 'Nenhum'], ['bottom', 'Escurecer embaixo'], ['left', 'Escurecer à esquerda'], ['vignette', 'Escurecer as bordas']];
+
+/** Prévia: a mesma ordem de efeitos do app (desfoque, saturação, filtro, escurecimento e degradê). */
+function Preview({ mode, name, logo, background, colors: c, effects: fx }) {
+  const filter = [`blur(${fx.blur * 0.0556}cqh)`, `saturate(${fx.saturation}%)`, fx.filter === 'sepia' ? 'sepia(1)' : '', /^(pb|cor)$/.test(fx.filter) ? 'grayscale(1)' : ''].join(' ');
+  const strong = rgba(c.background, 0.9), clear = rgba(c.background, 0);
+  const shade = { bottom: `linear-gradient(180deg, ${clear} 25%, ${strong})`, left: `linear-gradient(90deg, ${strong}, ${clear} 80%)`, vignette: `radial-gradient(circle, ${clear} 45%, ${strong} 100%)` }[fx.gradient];
+  const light = mix(c.accent, '#FFFFFF', 0.52);
+  const phone = mode === 'phone';
+  const nav = ['Início', 'Ao vivo', 'Filmes', 'Séries', 'Busca'];
+  return (
+    <div className={`apptheme-screen ${phone ? 'is-phone' : ''}`} style={{ background: c.background, color: c.text }} role="img" aria-label="Prévia do aplicativo com este tema">
+      {background && <div className="apptheme-bg">
+        <img src={background} alt="" style={{ filter, inset: fx.blur ? '-4%' : 0, width: fx.blur ? '108%' : '100%', height: fx.blur ? '108%' : '100%' }} />
+        {fx.filter === 'cor' && <i style={{ background: c.accent, mixBlendMode: 'multiply' }} />}
+        <i style={{ background: rgba(c.background, fx.dim / 100) }} />
+        {shade && <i style={{ background: shade }} />}
+      </div>}
+      <div className="apptheme-nav" style={{ background: c.panel }}>
+        {!phone && <div className="apptheme-brand">{logo && <img src={logo} alt="" />}{(!logo || name) && <b>{name || 'DELTA TV'}</b>}</div>}
+        {nav.map((n, i) => <span key={n} style={i ? { opacity: 0.8 } : { color: light, background: phone ? undefined : mix(c.panel, c.text, 0.09), fontWeight: 700 }}>{n}</span>)}
+      </div>
+      <div className="apptheme-main">
+        <small style={{ color: light }}>{(name || 'Delta TV').toUpperCase()}</small>
+        <strong>Bem-vindo ao {name || 'Delta TV'}</strong>
+        <em style={{ background: c.accent }}>Assistir</em>
+        <b className="apptheme-shelf">Continuar assistindo</b>
+        <div className="apptheme-cards">{[0, 1, 2, 3, 4].map((i) => <i key={i} style={{ background: c.card, outline: i ? undefined : `.6cqh solid ${light}` }} />)}</div>
+      </div>
+    </div>
+  );
+}
+
+function ImageField({ kind, title, hint, url, busy, onPick, onRemove }) {
+  const input = useRef(null);
+  return (
+    <div className="apptheme-image">
+      <div className={`apptheme-thumb is-${kind}`}>{url ? <img src={url} alt="" /> : <Icon name={kind === 'logo' ? 'tag' : 'monitor'} />}</div>
+      <div>
+        <b>{title}</b><small className="muted">{hint}</small>
+        <div className="btn-row">
+          <button type="button" className="btn small" disabled={!!busy} onClick={() => input.current?.click()}><Icon name="upload" className="icon--sm" />{busy === kind ? 'Enviando…' : url ? 'Trocar' : 'Enviar'}</button>
+          {url && <button type="button" className="btn small ghost" disabled={!!busy} onClick={onRemove}><Icon name="x" className="icon--sm" />Remover</button>}
+        </div>
+      </div>
+      <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" aria-label={title} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onPick(f); }} />
+    </div>
+  );
+}
+
+const Range = ({ label, value, min = 0, max, onChange }) => (
+  <label className="apptheme-range"><span>{label}<output>{value}%</output></span><input type="range" min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} /></label>
+);
+
+/** "Personalizar Sistema": tema dos aplicativos dos clientes. Salvou, as TVs ligadas trocam sozinhas; as outras, ao abrir o app. */
+export default function AppTheme() {
+  const { toast, form } = useUi();
+  const load = useLoad(() => rp('/app-theme'));
+  const [draft, setDraft] = useState(null); // null = nada alterado
+  const [busy, setBusy] = useState('');     // 'logo' | 'background' | 'save'
+  const [mode, setMode] = useState('tv');
+  const saved = load.data;
+  if (!saved) return <Page title="Personalizar Sistema">{load.error ? <LoadError load={load} /> : <p className="muted">Carregando…</p>}</Page>;
+
+  const now = draft || { ...saved.config, urls: saved.images };
+  const edit = (patch) => setDraft((d) => ({ ...(d || { ...saved.config, urls: saved.images }), ...patch }));
+  const effects = (patch) => edit({ effects: { ...now.effects, ...patch } });
+  const colors = Object.fromEntries(Object.entries(saved.defaults.colors).map(([k, v]) => [k, now.colors[k] || v]));
+  const name = (now.appName || '').trim();
+  const problem = colorProblem(colors) || (name.length === 1 ? 'O nome precisa ter pelo menos 2 letras.' : null);
+
+  const pick = async (kind, file) => {
+    setBusy(kind);
+    try {
+      const image = await rp(`/app-theme/images/${kind}`, { method: 'POST', raw: await prepareThemeImage(file, kind) });
+      setDraft((d) => { const base = d || { ...saved.config, urls: saved.images }; return { ...base, [kind]: image.name, urls: { ...base.urls, [kind]: image.url } }; });
+    } catch (e) { toast(e.message, 'bad'); } finally { setBusy(''); }
+  };
+  const remove = (kind) => edit({ [kind]: null, urls: { ...now.urls, [kind]: null } });
+  const save = async () => {
+    setBusy('save');
+    try {
+      const { urls: _urls, ...body } = now;
+      await rp('/app-theme', { method: 'PUT', body: { ...body, appName: name || null } });
+      await load.reload(); setDraft(null);
+      toast('Tema salvo. As TVs ligadas atualizam em instantes; as outras, ao abrir o app.');
+    } catch (e) { toast(e.message, 'bad'); } finally { setBusy(''); }
+  };
+  const reset = async () => {
+    if (await form({ title: 'Voltar ao padrão?', text: 'O seu tema será apagado e os aplicativos dos seus clientes voltam ao visual padrão (ou ao da revenda acima de você, se ela tiver um).',
+      submit: 'Voltar ao padrão', danger: true, onSubmit: () => rp('/app-theme', { method: 'DELETE' }) })) { await load.reload(); setDraft(null); toast('Tema removido.'); }
+  };
+
+  return (
+    <Page title="Personalizar Sistema" sub="Deixe o aplicativo dos seus clientes com a cara da sua revenda."
+      actions={<>
+        {saved.active && <button type="button" className="btn ghost" disabled={!!busy} onClick={reset}>Voltar ao padrão</button>}
+        {draft && <button type="button" className="btn" disabled={!!busy} onClick={() => setDraft(null)}>Descartar</button>}
+        <button type="button" className="btn primary" disabled={!!busy || !draft || !!problem} onClick={save}>{busy === 'save' ? 'Salvando…' : 'Salvar tema'}</button>
+      </>}>
+      {saved.from === 'upline' && <Callout>Hoje os seus clientes veem o tema de <b>{saved.fromName}</b>. Salve o seu para usar a sua marca.</Callout>}
+      {problem && <Callout tone="danger" icon="circle-alert">{problem}</Callout>}
+      <div className="apptheme">
+        <div className="apptheme-side">
+          <Tabs tabs={[['tv', 'TV'], ['phone', 'Celular']]} value={mode} onChange={setMode} />
+          <Preview mode={mode} name={name} logo={now.urls.logo} background={now.urls.background} colors={colors} effects={now.effects} />
+          <small className="muted">Prévia aproximada. Funciona no app Android a partir da versão 0.63. O ícone e o nome na tela inicial do aparelho continuam os do aplicativo instalado.</small>
+        </div>
+        <div className="apptheme-form">
+          <Card icon="tag" title="Marca"><div className="card-body apptheme-body">
+            <label className="field"><span>Nome do app</span><span className="control"><input value={now.appName || ''} maxLength={24} placeholder="Delta TV" onChange={(e) => edit({ appName: e.target.value })} /></span></label>
+            <ImageField kind="logo" title="Logo" hint="PNG com fundo transparente fica melhor. Quadrada ou larga." url={now.urls.logo} busy={busy} onPick={(f) => pick('logo', f)} onRemove={() => remove('logo')} />
+          </div></Card>
+          <Card icon="monitor" title="Imagem de fundo"><div className="card-body apptheme-body">
+            <ImageField kind="background" title="Banner (imagem de fundo)" hint="Deitada, de preferência 1920 × 1080." url={now.urls.background} busy={busy} onPick={(f) => pick('background', f)} onRemove={() => remove('background')} />
+            <fieldset className="apptheme-fx" aria-label="Efeitos da imagem" disabled={!now.urls.background}>
+              <Range label="Desfoque" max={100} value={now.effects.blur} onChange={(blur) => effects({ blur })} />
+              <Range label="Escurecer" max={90} value={now.effects.dim} onChange={(dim) => effects({ dim })} />
+              <Range label="Saturação das cores" max={200} value={now.effects.saturation} onChange={(saturation) => effects({ saturation })} />
+              <label className="field"><span>Filtro</span><span className="control"><select value={now.effects.filter} onChange={(e) => effects({ filter: e.target.value })}>{FILTERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></span></label>
+              <label className="field"><span>Degradê</span><span className="control"><select value={now.effects.gradient} onChange={(e) => effects({ gradient: e.target.value })}>{GRADIENTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></span></label>
+            </fieldset>
+          </div></Card>
+          <Card icon="palette" title="Cores"><div className="card-body apptheme-body">
+            <div className="apptheme-palettes" role="group" aria-label="Paletas prontas">
+              {PALETTES.map(([label, set]) => <button key={label} type="button" className="btn small" onClick={() => edit({ colors: set })}><i style={{ background: set.accent || saved.defaults.colors.accent }} />{label}</button>)}
+            </div>
+            {COLOR_LABELS.map(([key, label, hint]) => (
+              <div key={key} className="apptheme-color">
+                <input type="color" aria-label={label} value={colors[key].toLowerCase()} onChange={(e) => edit({ colors: { ...now.colors, [key]: e.target.value.toUpperCase() } })} />
+                <span><b>{label}</b><small className="muted">{hint}</small></span>
+                {now.colors[key] ? <button type="button" className="btn small ghost" onClick={() => edit({ colors: { ...now.colors, [key]: null } })}>Usar padrão</button> : <small className="muted">Padrão</small>}
+              </div>
+            ))}
+          </div></Card>
+        </div>
+      </div>
+    </Page>
+  );
+}

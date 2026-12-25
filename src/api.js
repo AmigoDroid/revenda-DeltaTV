@@ -15,15 +15,15 @@ function setSession(value) {
 // Outra aba entrou, renovou a sessão ou saiu.
 window.addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { session = read(); window.dispatchEvent(new Event('session')); } });
 
-async function request(path, { method = 'GET', body, query, token } = {}) {
+async function request(path, { method = 'GET', body, raw, query, token } = {}) {
   const url = new URL(BASE + path);
   Object.entries(query || {}).forEach(([k, v]) => { if (v !== '' && v != null) url.searchParams.set(k, v); });
   let res;
   try {
     res = await fetch(url, {
-      method, cache: 'no-store', signal: AbortSignal.timeout(30000),
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
+      method, cache: 'no-store', signal: AbortSignal.timeout(raw ? 120000 : 30000), // raw = arquivo (Blob) enviado como está
+      headers: { 'Content-Type': raw ? 'application/octet-stream' : 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: raw || (body ? JSON.stringify(body) : undefined),
     });
   } catch {
     throw Object.assign(new Error('Não foi possível conectar ao servidor. Verifique a conexão e tente novamente.'), { status: 0 });
