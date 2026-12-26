@@ -92,7 +92,7 @@ function ResellerBody({ me, c }) {
         ['WhatsApp', <Phone phone={c.phone} />],
         ['Vence em', date(c.endsAt)],
         ['Situação', <Badge tone={STATE[c.state]?.[1]}>{STATE[c.state]?.[0]}</Badge>],
-        ['Criar revendas', c.role !== 'master' ? 'Bloqueado' : c.plan === 'trial' ? 'Após o teste' : 'Liberado'],
+        ['Criar revendas', c.role !== 'master' ? 'Bloqueado' : 'Liberado'],
         ['Clientes', c.clients],
       ]} />
       {me.canCreateResellers && <RowActions inline items={actions(c)} />}

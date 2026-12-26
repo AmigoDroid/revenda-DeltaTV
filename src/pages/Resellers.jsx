@@ -12,7 +12,7 @@ export function useResellerActions(me, done) {
   const { form, run, openDrawer } = useUi();
   const renew = async (c) => {
     const idempotencyKey = crypto.randomUUID(); // repetir o envio não cobra duas vezes
-    if (await form({ title: `Renovar ${c.name}`, submit: 'Renovar', text: `Gasta 1 crédito por mês. Seu saldo: ${me.credits}.`, fields: [months()],
+    if (await form({ title: `Renovar ${c.name}`, submit: 'Renovar', text: me.canRenewResellers === false ? 'Para renovar uma revenda, primeiro pague o seu painel e compre créditos, em Créditos no menu.' : `Gasta 1 crédito por mês. Seu saldo: ${me.credits}.`, fields: [months()],
       onSubmit: (v) => rp(`/resellers/${c.id}/renew`, { method: 'POST', body: { months: Number(v.months), idempotencyKey } }) })) done();
   };
   const transfer = async (c) => {
@@ -92,7 +92,7 @@ function Details({ id }) {
 export default function Resellers({ me, reload }) {
   if (!me.canCreateResellers) return (
     <Page title="Minhas revendas">
-      <Callout>{me.plan === 'trial' ? 'Revenda em teste não cria outras revendas. ' : ''}Renove o seu painel para criar revendas e ter o seu link de convite. <a href="#/creditos"><b>Renovar</b></a></Callout>
+      <Callout>Renove o seu painel para criar revendas e ter o seu link de convite. <a href="#/creditos"><b>Renovar</b></a></Callout>
     </Page>
   );
   return <Network me={me} reload={reload} />;
@@ -123,18 +123,19 @@ function Network({ me, reload }) {
     if (await form({ title: 'Gerar novo link', submit: 'Gerar novo', danger: true, text: 'O link atual para de funcionar. Quem já criou conta continua na sua rede.',
       onSubmit: () => rp('/invite/rotate', { method: 'POST' }) })) invite.reload();
   };
+  const free = me.canRenewResellers === false; // em teste: convida e cadastra de graça; renovar só com o painel pago e créditos
   const create = async () => {
     if (await form({
-      title: 'Cadastrar revenda', submit: 'Cadastrar', text: `Seu saldo: ${me.credits} crédito(s). Cada mês liberado gasta 1.`,
+      title: 'Cadastrar revenda', submit: 'Cadastrar', text: free ? 'A revenda começa em teste grátis. Não gasta crédito.' : `Seu saldo: ${me.credits} crédito(s). Cada mês liberado gasta 1.`,
       fields: [
         { name: 'name', label: 'Nome', required: true, minLength: 2, maxLength: 160 },
         { name: 'email', label: 'E-mail', type: 'email', required: true },
         { name: 'phone', label: 'WhatsApp (opcional)', type: 'tel', minLength: 8, maxLength: 40 },
         { name: 'password', label: 'Senha provisória (mínimo 8)', type: 'password', required: true, minLength: 8, maxLength: 128, autoComplete: 'new-password' },
-        months(0, 0),
+        ...(free ? [] : [months(0, 0)]),
       ],
       onSubmit: (v) => rp('/resellers', { method: 'POST', body: {
-        name: v.name.trim(), email: v.email.trim(), password: v.password, months: Number(v.months), ...(v.phone.trim() ? { phone: v.phone.trim() } : {}),
+        name: v.name.trim(), email: v.email.trim(), password: v.password, months: free ? 0 : Number(v.months), ...(v.phone.trim() ? { phone: v.phone.trim() } : {}),
       } }),
     })) done();
   };
@@ -147,9 +148,10 @@ function Network({ me, reload }) {
         <Stat label="Revendas diretas" value={list.data?.meta?.total ?? list.data?.data?.length} hint="sob sua gestão" />
         <Stat label="Seu saldo" value={me.credits} hint="créditos" href="#/creditos" />
       </div>
+      {free && <Callout icon="info">Você já pode convidar revendas, de graça. Só para <b>renovar</b> uma delas depois do teste é que você precisa pagar o seu painel e comprar créditos. <a href="#/creditos"><b>Ver como</b></a></Callout>}
       <Card icon="link" title="Seu link de convite">
         <div className="card-body">
-          <p className="muted">Quem abrir este link cria a conta já na sua rede, em teste grátis, e depois do teste pode montar a própria rede. Não gasta crédito.</p>
+          <p className="muted">Quem abrir este link cria a conta já na sua rede, em teste grátis, e também pode convidar outras. Não gasta crédito: ele só é usado quando você renova uma revenda.</p>
           {invite.error && <p className="error">{invite.error}</p>}
           {url && <>
             <p className="link-box">{url}</p>
@@ -174,7 +176,7 @@ function Network({ me, reload }) {
       </div>
       <Table load={list} rows={list.data?.data} emptyIcon="briefcase" emptyTitle={q || state ? 'Nenhuma revenda encontrada' : 'Nenhuma revenda na sua rede'} emptyText={q || state ? 'Tente outro nome ou limpe o filtro.' : 'Cadastre uma revenda ou envie o seu link de convite.'} columns={[
         ['Revenda', (c) => <div className="cell-person"><b>{c.name}</b><small>{c.email}</small>{c.note && <small className="muted" title={c.note}>📝 {c.note.slice(0, 40)}{c.note.length > 40 ? '…' : ''}</small>}{whatsapp(c.phone) && <small><a href={whatsapp(c.phone)} target="_blank" rel="noopener noreferrer">WhatsApp</a></small>}</div>],
-        ['Criar revendas', (c) => (c.role !== 'master' ? <Badge tone="bad">Bloqueado</Badge> : c.plan === 'trial' ? 'Após o teste' : 'Liberado')],
+        ['Criar revendas', (c) => (c.role !== 'master' ? <Badge tone="bad">Bloqueado</Badge> : 'Liberado')],
         ['Vence em', (c) => date(c.endsAt)],
         ['Situação', (c) => <Badge tone={STATE[c.state]?.[1]}>{STATE[c.state]?.[0]}</Badge>],
         ['Clientes', (c) => c.clients],

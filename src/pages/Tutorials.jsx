@@ -31,7 +31,7 @@ function Guide({ guide }) {
 
 export default function Tutorials({ me, sub }) {
   const load = useLoad(() => rp('/help'));
-  const panel = PANEL_GUIDES.filter((g) => !g.network || me.canBuyCredits);
+  const panel = PANEL_GUIDES.filter((g) => !g.network || me.canBuyCredits || me.canCreateResellers);
   const own = new Set(panel.map((g) => g.slug));
   // Os do servidor (TV Roku e o que o admin publicar) entram junto com os do painel.
   const server = (load.data?.data || []).filter((a) => !PARTNER_ONLY.has(a.slug) && !own.has(a.slug));

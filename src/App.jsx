@@ -115,7 +115,7 @@ function Panel({ route }) {
   );
 
   const disabled = me.state === 'disabled';
-  const pages = PAGES.filter((p) => (!p.network || me.canBuyCredits) && (!disabled || p.whenDisabled))
+  const pages = PAGES.filter((p) => (!p.network || me.canBuyCredits || me.canCreateResellers) && (!disabled || p.whenDisabled))
     .map((p) => (!me.canBuyCredits && p.resellerLabel ? { ...p, label: p.resellerLabel } : p));
   const [section, subRoute] = route.split('/');
   const current = pages.find((p) => p.id === section) || (disabled ? null : pages[0]);
