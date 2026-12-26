@@ -633,7 +633,7 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .brand-preview small { color: var(--muted); font-size: 12px; }
 .brand-chip { margin-top: 10px; padding: 6px 16px; border-radius: 999px; color: #fff; font-size: 13px; font-weight: 700; }
 .brand-form { display: grid; gap: 10px; }
-.brand-form .control span, .brand-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.brand-form .control span, .brand-label { font-size: 13px; font-weight: 600; color: var(--text-3); }
 .brand-colors { display: flex; flex-wrap: wrap; gap: 10px; }
 .brand-swatch { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--surface); box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
 .brand-swatch.is-on { box-shadow: 0 0 0 3px var(--text); }
@@ -881,3 +881,9 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .imgedit-frame.is-logo { background: repeating-conic-gradient(#1b1b26 0 25%, #262633 0 50%) 0 0 / 20px 20px; }
 .imgedit-frame.is-square { width: min(300px, 100%); }
 .imgedit-frame.is-full { width: min(100%, calc(52vh * 16 / 9)); }
+
+/* Créditos: quanto custa, por quanto vende e o lucro */
+.sell-line { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sell-line span { display: grid; gap: 4px; font-size: 12.5px; color: var(--text-3); }
+.sell-line b { font-size: 18px; color: var(--text); font-variant-numeric: tabular-nums; }
+.sell-line .is-ok { color: var(--ok); }

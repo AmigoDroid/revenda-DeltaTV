@@ -69,6 +69,56 @@ function PixBody({ charge, onChange }) {
   );
 }
 
+const percent = (value) => `${(value / 100).toLocaleString('pt-BR')}%`;
+const parse = (text) => { const n = Number(String(text).trim().replace(/\./g, (m, i, all) => (all.includes(',') ? '' : m)).replace(',', '.')); return Number.isFinite(n) && String(text).trim() ? Math.round(n * 100) : null; };
+const shown = (value) => (value / 100).toFixed(2).replace('.', ',').replace(/,00$/, '');
+
+/** Por quanto o crédito sai para as revendas logo abaixo e, se a administração liberou, o lucro desta conta. */
+function SellingCard({ selling, onSaved }) {
+  const { run } = useUi();
+  const start = selling.markup || (selling.rule.mode === 'off' ? { mode: 'fixed', value: 0 } : selling.rule);
+  const [mode, setMode] = useState(start.mode);
+  const [text, setText] = useState(shown(start.value));
+  const [busy, setBusy] = useState(false);
+  const { costCents: cost, sellCents: sell, capCents: cap, canEdit } = selling;
+  const value = parse(text);
+  const raw = value == null || value < 0 ? null : mode === 'fixed' ? cost + value : Math.round((cost * (10000 + value)) / 10000);
+  const over = raw != null && cap != null && raw > cap;
+  const save = async (markup) => {
+    setBusy(true);
+    const result = await run(() => rp('/credits/selling', { method: 'PUT', body: { markup } }), markup ? 'Seu lucro foi salvo.' : 'Voltou ao padrão da rede.');
+    setBusy(false);
+    if (!result) return;
+    if (!markup) { const r = result.rule.mode === 'off' ? { mode: 'fixed', value: 0 } : result.rule; setMode(r.mode); setText(shown(r.value)); }
+    onSaved();
+  };
+  return (
+    <Card icon="layers" title="Preço para as suas revendas">
+      <form className="buy-form" onSubmit={(e) => { e.preventDefault(); save({ mode, value }); }}>
+        <div className="sell-line">
+          <span>Você paga<b>{money(cost)}</b></span><span>Você vende por<b>{money(sell)}</b></span><span>Seu lucro<b className="is-ok">{money(Math.max(0, sell - cost))}</b></span>
+        </div>
+        <small className="muted">Valor de 1 crédito para as revendas logo abaixo de você.{selling.tiers.length > 0 && ` Por quantidade: ${selling.tiers.map((t) => `${t.min}+ sai por ${money(t.sellCents)}`).join(' · ')}.`}</small>
+        {canEdit ? <>
+          <Field label="Como você quer ganhar">
+            <select value={mode} onChange={(e) => setMode(e.target.value)}><option value="fixed">Valor fixo por crédito (R$)</option><option value="percent">Porcentagem por crédito (%)</option></select>
+          </Field>
+          <Field label={mode === 'fixed' ? 'Seu lucro por crédito (R$)' : 'Seu lucro por crédito (%)'}>
+            <input inputMode="decimal" required value={text} onChange={(e) => setText(e.target.value)} placeholder={mode === 'fixed' ? 'Ex.: 2,00' : 'Ex.: 10'} />
+          </Field>
+          <div className="buy-total"><span className="muted">Suas revendas vão pagar</span><b>{raw == null ? '—' : money(raw)}</b></div>
+          {over && <p className="error" role="alert">O preço máximo na sua rede é {money(cap)}. {cap > cost ? `O seu lucro pode ir até ${mode === 'fixed' ? money(cap - cost) : percent(Math.floor(((cap - cost) * 10000) / cost))} por crédito.` : 'Você já compra pelo preço máximo.'}</p>}
+          <div className="btn-row">
+            <button className="btn primary" disabled={busy || raw == null || over}>Salvar</button>
+            {selling.markup && <button type="button" className="btn ghost" disabled={busy} onClick={() => save(null)}>Usar o padrão da rede</button>}
+          </div>
+          {cap != null && !over && <small className="muted">Preço máximo na rede: {money(cap)}. Pedidos já gerados mantêm o valor.</small>}
+        </> : <small className="muted">O preço é definido por quem administra a rede.</small>}
+      </form>
+    </Card>
+  );
+}
+
 export default function Credits({ me, reload }) {
   const { run } = useUi();
   const [page, setPage] = useState(1);
@@ -171,6 +221,8 @@ export default function Credits({ me, reload }) {
             : <Empty icon="qr-code" title="Escolha a quantidade e toque em Pagar" text="O código aparece aqui e a liberação entra assim que o pagamento é confirmado." />}
         </Card>
       </div>
+      {/* Só aparece quando há lucro por degrau na rede ou quando esta conta pode definir o dela. */}
+      {info?.selling && (info.selling.canEdit || info.selling.sellCents !== info.selling.costCents) && <SellingCard selling={info.selling} onSaved={paid} />}
       {info?.orders?.length > 0 && (
         <Card title="Pedidos recentes">
           <div className="card-body">
