@@ -200,7 +200,7 @@ export default function AppTheme({ me }) {
         <div className="apptheme-side">
           <Tabs tabs={[['tv', 'TV'], ['phone', 'Celular']]} value={mode} onChange={setMode} />
           <Preview mode={mode} name={name} logo={now.urls.logo} wide={isWide(logoSize)} background={now.urls.background} colors={colors} effects={now.effects} />
-          <small className="muted">Prévia aproximada. Funciona no app Android a partir da versão 0.63 (cor do cursor: 0.65), no app Windows a partir da 2.3.0 e no Media Station X (Samsung e LG). O ícone e o nome na tela inicial do aparelho continuam os do aplicativo instalado.</small>
+          <small className="muted">Prévia aproximada. Funciona no app Android a partir da versão 0.63 (cor do cursor: 0.65), no app Windows a partir da 2.3.0, no app Linux a partir da 1.5.0 e no Media Station X (Samsung e LG). O ícone e o nome na tela inicial do aparelho continuam os do aplicativo instalado.</small>
         </div>
         <div className="apptheme-form">
           <Card icon="tag" title="Marca"><div className="card-body apptheme-body">
