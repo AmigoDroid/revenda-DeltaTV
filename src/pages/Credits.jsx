@@ -73,6 +73,18 @@ const percent = (value) => `${(value / 100).toLocaleString('pt-BR')}%`;
 const parse = (text) => { const n = Number(String(text).trim().replace(/\./g, (m, i, all) => (all.includes(',') ? '' : m)).replace(',', '.')); return Number.isFinite(n) && String(text).trim() ? Math.round(n * 100) : null; };
 const shown = (value) => (value / 100).toFixed(2).replace('.', ',').replace(/,00$/, '');
 
+/** O mesmo lucro nas compras por quantidade. */
+function SellTiers({ rows, sell }) {
+  if (!rows.length) return null;
+  return (
+    <div className="sell-tiers">
+      <div><span>Quem compra</span><span>Você paga</span><span>Vende por</span><span>Lucro</span></div>
+      {rows.map((t) => <div key={t.min}><span>{t.min} ou mais</span><span>{money(t.costCents)}</span><b>{money(sell(t))}</b><b className="is-ok">{money(Math.max(0, sell(t) - t.costCents))}</b></div>)}
+      <small className="muted">Valor de cada crédito. "Você paga" vale quando você também compra essa quantidade.</small>
+    </div>
+  );
+}
+
 /** Por quanto o crédito sai para as revendas logo abaixo e, se a administração liberou, o lucro desta conta. */
 function SellingCard({ selling, onSaved }) {
   const { run } = useUi();
@@ -82,7 +94,8 @@ function SellingCard({ selling, onSaved }) {
   const [busy, setBusy] = useState(false);
   const { costCents: cost, sellCents: sell, capCents: cap, canEdit } = selling;
   const value = parse(text);
-  const raw = value == null || value < 0 ? null : mode === 'fixed' ? cost + value : Math.round((cost * (10000 + value)) / 10000);
+  const withProfit = (cents) => (mode === 'fixed' ? cents + value : Math.round((cents * (10000 + value)) / 10000));
+  const raw = value == null || value < 0 ? null : withProfit(cost);
   const over = raw != null && cap != null && raw > cap;
   const save = async (markup) => {
     setBusy(true);
@@ -98,7 +111,7 @@ function SellingCard({ selling, onSaved }) {
         <div className="sell-line">
           <span>Você paga<b>{money(cost)}</b></span><span>Você vende por<b>{money(sell)}</b></span><span>Seu lucro<b className="is-ok">{money(Math.max(0, sell - cost))}</b></span>
         </div>
-        <small className="muted">Valor de 1 crédito para as revendas logo abaixo de você.{selling.tiers.length > 0 && ` Por quantidade: ${selling.tiers.map((t) => `${t.min}+ sai por ${money(t.sellCents)}`).join(' · ')}.`}</small>
+        <small className="muted">Valor de 1 crédito para as revendas logo abaixo de você.</small>
         {canEdit ? <>
           <Field label="Como você quer ganhar">
             <select value={mode} onChange={(e) => setMode(e.target.value)}><option value="fixed">Valor fixo por crédito (R$)</option><option value="percent">Porcentagem por crédito (%)</option></select>
@@ -107,13 +120,15 @@ function SellingCard({ selling, onSaved }) {
             <input inputMode="decimal" required value={text} onChange={(e) => setText(e.target.value)} placeholder={mode === 'fixed' ? 'Ex.: 2,00' : 'Ex.: 10'} />
           </Field>
           <div className="buy-total"><span className="muted">Suas revendas vão pagar</span><b>{raw == null ? '—' : money(raw)}</b></div>
+          {/* Compras maiores têm preço menor: o lucro é somado em cada faixa. */}
+          {raw != null && !over && <SellTiers rows={selling.tiers} sell={(t) => Math.min(withProfit(t.costCents), cap ?? Infinity)} />}
           {over && <p className="error" role="alert">O preço máximo na sua rede é {money(cap)}. {cap > cost ? `O seu lucro pode ir até ${mode === 'fixed' ? money(cap - cost) : percent(Math.floor(((cap - cost) * 10000) / cost))} por crédito.` : 'Você já compra pelo preço máximo.'}</p>}
           <div className="btn-row">
             <button className="btn primary" disabled={busy || raw == null || over}>Salvar</button>
             {selling.markup && <button type="button" className="btn ghost" disabled={busy} onClick={() => save(null)}>Usar o padrão da rede</button>}
           </div>
           {cap != null && !over && <small className="muted">Preço máximo na rede: {money(cap)}. Pedidos já gerados mantêm o valor.</small>}
-        </> : <small className="muted">O preço é definido por quem administra a rede.</small>}
+        </> : <><SellTiers rows={selling.tiers} sell={(t) => t.sellCents} /><small className="muted">O preço é definido por quem administra a rede.</small></>}
       </form>
     </Card>
   );
@@ -165,9 +180,10 @@ export default function Credits({ me, reload }) {
   const contact = payTo?.phone || me.supportContact;
   // Faixas por quantidade: vale a maior alcançada (o servidor calcula de novo na hora de cobrar).
   const minCredits = info?.minCredits || 1;
-  const tiers = ((master && info?.priceTiers) || []).filter((t) => t.min >= minCredits);
+  const allTiers = (master && info?.priceTiers) || []; // o cálculo usa todas, como o servidor; os botões, só as que dá para comprar
+  const tiers = allTiers.filter((t) => t.min >= minCredits);
   const blocked = !top && me.role !== 'master';
-  const creditPrice = (n) => tiers.reduce((best, t) => (n >= t.min && t.min > best.min ? t : best), { min: 0, priceCents: info?.priceCents }).priceCents;
+  const creditPrice = (n) => allTiers.reduce((best, t) => (n >= t.min && t.min > best.min ? t : best), { min: 0, priceCents: info?.priceCents }).priceCents;
   const buyCard = ({ title, label, value, change, min = 1, max, unit, body, options }) => (
     <Card icon="shopping-cart" title={title}>
       <form className="buy-form" onSubmit={(e) => buy(e, body)}>
@@ -180,7 +196,7 @@ export default function Credits({ me, reload }) {
           <div className="btn-row">
             {options.map((t) => (
               <button type="button" key={t.min} className={`btn small ${Number(value) === t.min ? 'primary' : ''}`} onClick={() => { change(t.min); setCharge(null); }}>
-                {t.min} créditos · {money(t.min * t.priceCents)}
+                {t.min} créditos · {money(t.min * t.priceCents)} ({money(t.priceCents)} cada)
               </button>
             ))}
           </div>
