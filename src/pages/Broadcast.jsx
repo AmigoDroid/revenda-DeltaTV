@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { rp } from '../api.js';
 import { dateTime } from '../format.js';
+import { Icon } from '../icons.jsx';
 import { Badge, Callout, Card, Field, Page, RowActions, Table, useLoad, useUi } from '../ui.jsx';
 
 const TTL = [[10, 'Só TVs ligadas agora (10 min)'], [60, 'Até 1 hora'], [360, 'Até 6 horas'], [1440, 'Até 24 horas']];
@@ -14,6 +15,7 @@ export default function Broadcast() {
   const [ttl, setTtl] = useState(60);
   const [busy, setBusy] = useState(false);
   const requestId = useMemo(() => crypto.randomUUID(), [history.data]); // novo id a cada envio concluído
+  const rows = history.data?.data || [];
   const total = preview.data?.total ?? 0;
   const valid = text.trim().length >= 3 && text.trim().length <= 180;
 
@@ -27,6 +29,15 @@ export default function Broadcast() {
     if (ok) { toast('Comunicado enviado.'); setText(''); history.reload(); }
   };
   const cancel = (h) => run(async () => { await rp(`/broadcast/${h.id}/cancel`, { method: 'POST' }); history.reload(); }, 'Envio cancelado para as TVs que ainda não receberam.');
+  // Excluir é direto, sem digitar nada; limpar tudo só pergunta sim ou não.
+  const remove = (h) => run(async () => { await rp(`/broadcast/${h.id}`, { method: 'DELETE' }); history.reload(); }, 'Mensagem excluída.');
+  const clear = async () => {
+    if (await form({
+      title: 'Limpar mensagens?', submit: 'Sim, limpar', cancel: 'Não', danger: true,
+      text: 'Apaga todas as mensagens desta lista. As TVs que ainda não receberam deixam de receber.',
+      onSubmit: () => rp('/broadcast', { method: 'DELETE' }),
+    })) { toast('Mensagens apagadas.'); history.reload(); }
+  };
 
   return (
     <Page title="Comunicado" sub="Envie um aviso para todas as suas TVs ao mesmo tempo, por exemplo uma manutenção. Atinge apenas as TVs da sua conta, sem afetar as revendas abaixo de você.">
@@ -40,14 +51,14 @@ export default function Broadcast() {
         </Field>
         <button type="button" className="btn primary" disabled={!valid || busy || !total} onClick={send}>Enviar comunicado</button>
       </Card>
-      <Card icon="history" title="Envios recentes">
-        <Table load={history} rows={history.data?.data || []} emptyIcon="megaphone" emptyTitle="Nenhum comunicado enviado" columns={[
+      <Card icon="history" title="Envios recentes" extra={rows.length > 0 && <button type="button" className="btn small ghost danger" onClick={clear}><Icon name="trash-2" className="icon--sm" />Limpar mensagens</button>}>
+        <Table load={history} rows={rows} emptyIcon="megaphone" emptyTitle="Nenhuma mensagem enviada" columns={[
           ['Quando', (h) => dateTime(h.createdAt)],
           ['Mensagem', (h) => <span>{h.text}</span>],
-          ['TVs', (h) => h.total],
+          ['TVs', (h) => (h.single ? h.client || h.mac || 1 : h.total)],
           ['Exibidas', (h) => <Badge tone={h.shown ? 'ok' : 'muted'}>{h.shown}</Badge>],
           ['Aguardando', (h) => (h.waiting ? <Badge tone="warn">{h.waiting}</Badge> : '—')],
-          ['Ações', (h) => (h.waiting ? <RowActions items={[{ label: 'Cancelar pendentes', danger: true, onClick: () => cancel(h) }]} /> : '—')],
+          ['Ações', (h) => <RowActions inline={!h.waiting || h.single} items={[h.waiting > 0 && !h.single && { label: 'Cancelar pendentes', onClick: () => cancel(h) }, { label: 'Excluir', danger: true, onClick: () => remove(h) }]} />],
         ]} />
       </Card>
     </Page>

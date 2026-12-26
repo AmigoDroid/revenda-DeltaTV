@@ -58,7 +58,7 @@ export const PANEL_GUIDES = [
     s('Escreva a mensagem', 'De 3 a 180 caracteres, direta e curta. Ex.: "Manutenção hoje às 22h. O serviço pode oscilar por alguns minutos."'),
     s('Escolha o prazo', '10 minutos entrega só para as TVs ligadas agora. 1, 6 ou 24 horas também entrega às TVs que ligarem dentro desse tempo.', 'Para manutenção, 1 hora costuma bastar: a mensagem não aparece depois que o problema passou.'),
     s('Confirme o envio', 'Toque em "Enviar comunicado" e confirme. Você tem até 6 envios a cada 10 minutos.'),
-    s('Acompanhe', 'Em "Envios recentes" veja quantas TVs já exibiram e quantas aguardam. "Cancelar pendentes" impede que chegue às TVs que ainda não receberam.'),
+    s('Acompanhe', 'Em "Envios recentes" veja quantas TVs já exibiram e quantas aguardam. "Cancelar pendentes" impede que chegue às TVs que ainda não receberam. "Excluir" apaga uma, e "Limpar mensagens" apaga todas.'),
   ] },
   { slug: 'saude-da-dns', category: 'TVs', title: 'Ver a saúde do seu DNS', summary: 'Saiba se o servidor está online, lento ou fora do ar.', go: 'codigos/saude', goLabel: 'Abrir Saúde da DNS', steps: [
     s('Abra DNS e códigos › Saúde da DNS', 'Cada servidor seu aparece com a situação: Online, Lento ou Fora do ar. A tela se atualiza sozinha a cada 30 segundos.'),
