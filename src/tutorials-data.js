@@ -12,7 +12,7 @@ export const PANEL_GUIDES = [
     s('Escolha o servidor e o login', 'Selecione o servidor, digite o usuário e a senha do cliente e toque em Ativar.'),
   ] },
   { slug: 'paineis-iptv', category: 'Comece aqui', title: 'Adicionar seus painéis IPTV', summary: 'O DeltaTV renova o cliente no painel quando o Pix é pago.', go: 'paineis', goLabel: 'Abrir Painéis', steps: [
-    s('Toque em Adicionar painel', 'Fica no topo de Painéis. Escolha o tipo do seu painel e preencha o acesso uma vez só. Você pode ter vários.'),
+    s('Toque em Adicionar painel', 'Fica no topo de Painéis. Escolha o tipo do seu painel e preencha o acesso uma vez só. A sua conta tem 1 painel incluído; cada painel a mais é pago por mês, e o valor aparece antes de você cadastrar.'),
     s('Marque os DNS dele', 'Na mesma tela, marque quais DNS são desse painel. Para um DNS novo, use "Adicionar DNS neste painel".'),
     s('Teste com um cliente', 'Digite o usuário de um cliente seu e toque em "Ver antes": mostra o vencimento atual sem gastar nada.'),
   ] },

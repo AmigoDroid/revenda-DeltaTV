@@ -5,6 +5,7 @@ import { Callout, Field, LoadError, Secret, useLoad, useUi } from '../ui.jsx';
 import PanelDns from './PanelDns.jsx';
 import PanelRenewTest, { PERIODS } from './PanelRenewTest.jsx';
 import { forgetStats, PanelStats, rememberStats } from './PanelStats.jsx';
+import { ExtraPay, day, isLocked } from './PanelExtra.jsx';
 import PanelIcon from './PanelIcon.jsx';
 import PanelTypes, { shortLabel } from './PanelTypes.jsx';
 
@@ -18,7 +19,7 @@ const PLACEHOLDER = {
 export async function removePanel(form, panel) {
   const ok = await form({
     title: `Remover o painel ${panel.name}?`, submit: 'Sim, remover', cancel: 'Não', danger: true,
-    text: `O DeltaTV esquece o acesso e para de renovar sozinho os clientes deste painel.${panel.dns.length ? ` ${panel.dns.length === 1 ? 'O DNS dele continua' : `Os ${panel.dns.length} DNS dele continuam`} no DeltaTV, sem painel.` : ''} Nada muda no painel IPTV nem nas TVs.`,
+    text: `O DeltaTV esquece o acesso e para de renovar sozinho os clientes deste painel.${panel.dns.length ? ` ${panel.dns.length === 1 ? 'O DNS dele continua' : `Os ${panel.dns.length} DNS dele continuam`} no DeltaTV, sem painel.` : ''} Nada muda no painel IPTV nem nas TVs.${['active', 'late'].includes(panel.billing?.state) ? ` Ele vale até ${day(panel.billing.until)}, e o que foi pago não volta nem passa para outro painel.` : ''}`,
     onSubmit: () => rp(`/panels/${panel.id}`, { method: 'DELETE' }),
   });
   if (ok) window.dispatchEvent(new Event('panel-config'));
@@ -63,7 +64,7 @@ const Steps = ({ at }) => (
  * Adicionar um painel IPTV em três passos (qual é, o acesso, pronto) ou editar um que já existe. O acesso é digitado uma vez só;
  * endereços e chaves ficam cifrados no servidor e não voltam. Quando o Pix do cliente é pago, o DeltaTV renova a linha dele aqui.
  */
-export default function PanelForm({ panel, types, dns, panels, startDns = [], close, onSaved, onAddDns }) {
+export default function PanelForm({ panel, extra, types, dns, panels, startDns = [], close, onSaved, onAddDns }) {
   const { toast, form } = useUi();
   const [step, setStep] = useState(panel ? 'access' : 'type');
   const [saved, setSaved] = useState(panel || null);
@@ -115,7 +116,7 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
       const next = await rp(saved ? `/panels/${saved.id}` : '/panels', { method: saved ? 'PATCH' : 'POST', body: { name: name.trim() || shortLabel(def).slice(0, 60), config: body, providerIds: [...picked] } });
       setSaved(next); setName(next.name); setF((s) => ({ ...s, url: '', apiKey: '', secret: '', headers: '' }));
       onSaved?.(); window.dispatchEvent(new Event('panel-config'));
-      const check = next.check || (next.caps?.check ? await tryLogin(next.id) : null);
+      const check = next.check || (next.caps?.check && !isLocked(next) ? await tryLogin(next.id) : null);
       setLogin(check);
       if (!panel && (!check || check.ok)) setStep('done'); else if (check?.ok !== false) toast('Painel salvo.');
     } catch (ex) { setError(ex.message); } finally { setBusy(false); }
@@ -129,6 +130,19 @@ export default function PanelForm({ panel, types, dns, panels, startDns = [], cl
   };
 
   if (step === 'type') return <div className="pf" ref={top}>{!panel && <Steps at={1} />}<PanelTypes types={types} value={f.type} onPick={pick} /></div>;
+
+  if (step === 'done' && isLocked(saved)) return (
+    <div className="pf" ref={top}>
+      <Steps at={3} />
+      <div className="pf-done" role="status">
+        <span className="pf-done-icon"><PanelIcon type={saved.type} size={72} /></span>
+        <h3>{saved.name} foi cadastrado</h3>
+        <p>Falta o pagamento do painel extra. Assim que ele for confirmado, o painel é liberado.</p>
+      </div>
+      {extra && <ExtraPay panel={saved} extra={extra} onPaid={() => { refresh(); window.dispatchEvent(new Event('panel-config')); }} />}
+      <div className="pf-foot"><button type="button" className="btn" onClick={close}>Pagar depois</button></div>
+    </div>
+  );
 
   if (step === 'done') return (
     <div className="pf" ref={top}>

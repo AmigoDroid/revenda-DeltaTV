@@ -7,7 +7,7 @@ import { Callout, Card, CopyButton, Empty, Field, ListItem, LoadError, Page, Pag
 const KIND = { topup: 'Compra de créditos', panel_renewal: 'Renovação de painel', transfer_in: 'Créditos recebidos', transfer_out: 'Créditos repassados', adjust: 'Ajuste' };
 
 const ORDER = { pending: 'Aguardando pagamento', claimed: 'Aguardando confirmação', waiting: 'Pago, aguardando liberação', rejected: 'Recusado' };
-const amountText = (o) => (o.kind === 'monthly' ? `Mensalidade · ${o.credits} mês(es)` : o.kind === 'renewal' ? `${o.credits} mês(es)` : `${o.credits} crédito(s)`);
+const amountText = (o) => (o.kind === 'monthly' ? `Mensalidade · ${o.credits} mês(es)` : o.kind === 'panel_extra' ? `Painel IPTV extra · ${o.credits} mês(es)` : o.kind === 'renewal' ? `${o.credits} mês(es)` : `${o.credits} crédito(s)`);
 
 /** Ao gerar o pagamento, a página rola até o código (no celular ele fica abaixo das opções de compra). */
 function PixCharge(props) {
@@ -20,7 +20,7 @@ function PixCharge(props) {
 }
 
 /** Mostra o Pix e confere sozinho se já foi pago (ou confirmado por quem vende). */
-function PixBody({ charge, onChange }) {
+export function PixBody({ charge, onChange }) {
   const { run } = useUi();
   const [status, setStatus] = useState(charge.status);
   const [note, setNote] = useState(charge.note);
@@ -42,7 +42,7 @@ function PixBody({ charge, onChange }) {
     const current = await run(() => rp(`/credits/charges/${charge.id}/claim`, { method: 'POST', body: {} }));
     if (current) { setStatus(current.status); onChange(); }
   };
-  if (status === 'paid') return <div className="pix-box"><b>Pagamento confirmado. {charge.kind === 'credits' || !charge.kind ? 'Os créditos estão no seu saldo.' : 'Seu painel foi renovado.'}</b></div>;
+  if (status === 'paid') return <div className="pix-box"><b>Pagamento confirmado. {charge.kind === 'credits' || !charge.kind ? 'Os créditos estão no seu saldo.' : charge.kind === 'panel_extra' ? 'O painel extra está liberado.' : 'Seu painel foi renovado.'}</b></div>;
   if (status === 'waiting') return <div className="pix-box"><b>Pagamento recebido.</b><span>A liberação sai assim que quem vendeu tiver créditos; avise essa pessoa.</span></div>;
   if (!open) return <div className="pix-box"><b>{status === 'rejected' ? `Pedido recusado${note ? `: ${note}` : ''}.` : 'Este Pix não foi concluído. Gere um novo.'}</b></div>;
   const image = charge.qrCodeBase64 && (charge.qrCodeBase64.startsWith('data:') ? charge.qrCodeBase64 : `data:image/png;base64,${charge.qrCodeBase64}`);

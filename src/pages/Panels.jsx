@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { rp } from '../api.js';
-import { day } from '../format.js';
+import { day, money } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, Callout, CopyButton, LoadError, Page, RowActions, useLoad, useUi } from '../ui.jsx';
 import PanelIcon from './PanelIcon.jsx';
@@ -9,6 +9,7 @@ import { removeDns } from './removeDns.js';
 import TrialGenerator from './TrialGenerator.jsx';
 import PanelDns from './PanelDns.jsx';
 import PanelSummary from './PanelStats.jsx';
+import { day as dueDay, ExtraBadge, ExtraPay, ExtraStrip, isLocked } from './PanelExtra.jsx';
 import PanelForm, { removePanel } from './PanelForm.jsx';
 import TrialHistory from './TrialHistory.jsx';
 
@@ -22,7 +23,7 @@ export default function Panels({ sub }) {
     const dns = providers.data.map((p) => ({ id: p.id, provider: p, ...ownCodes(live, p.id), trial: gens.get(p.id) || null }));
     const byId = new Map(dns.map((d) => [d.id, d]));
     const used = new Set(iptv.panels.flatMap((p) => p.dns.map((d) => d.id)));
-    return { providers: providers.data, types: iptv.types, trialPanels: trial?.panels, panels: iptv.panels.map((p) => ({ ...p, rows: p.dns.map((d) => byId.get(d.id)).filter(Boolean) })),
+    return { providers: providers.data, types: iptv.types, extra: iptv.extra, trialPanels: trial?.panels, panels: iptv.panels.map((p) => ({ ...p, rows: p.dns.map((d) => byId.get(d.id)).filter(Boolean) })),
       loose: dns.filter((d) => !used.has(d.id)),
       // Códigos que ficaram sem DNS (servidor excluído sem substituto) continuam visíveis para exclusão.
       orphans: live.filter((c) => !byId.has(c.providerId)) };
@@ -62,12 +63,24 @@ export default function Panels({ sub }) {
   };
   const panelForm = (panel = null, startDns = []) => openDrawer({
     kicker: panel ? 'Editar painel' : 'Novo painel', title: panel?.name || 'Adicionar painel', meta: panel ? panel.label : '',
-    body: ({ close }) => <PanelForm key={panel?.id || 'novo'} panel={panel} types={list.data.types} dns={list.data.providers} panels={panels} startDns={startDns} close={close} onSaved={list.reload} onAddDns={(x, preset) => editServer(null, x, preset)} />,
+    body: ({ close }) => <PanelForm key={panel?.id || 'novo'} panel={panel} extra={list.data.extra} types={list.data.types} dns={list.data.providers} panels={panels} startDns={startDns} close={close} onSaved={list.reload} onAddDns={(x, preset) => editServer(null, x, preset)} />,
   });
+  // Cada revenda tem 1 painel incluído. Do segundo em diante, avisa o custo antes de abrir o cadastro.
+  const addPanel = async (startDns = []) => {
+    const x = list.data?.extra;
+    if (x && !x.canAdd) { await form({ title: panels.some((p) => p.billing?.state === 'pending') ? 'Falta pagar o painel anterior' : 'Você já tem o seu painel', text: x.reason, submit: 'Entendi', cancel: 'Fechar', fields: [], onSubmit: async () => {} }); return; }
+    if (x?.paid && !(await form({
+      title: 'Adicionar painel extra', submit: 'Continuar', cancel: 'Agora não', fields: [],
+      text: `A sua conta tem 1 painel incluído. Cada painel a mais custa ${money(x.priceCents)} por mês, com vencimento todo dia ${x.dueDay}. O primeiro pagamento é ${money(x.first.amountCents)}, proporcional, e vale até ${dueDay(x.first.until)}. Você paga depois de cadastrar o painel.`,
+      onSubmit: async () => {},
+    }))) return;
+    panelForm(null, startDns);
+  };
+  const payPanel = (panel) => openDrawer({ kicker: 'Painel extra', title: panel.name, meta: panel.label, body: () => <ExtraPay panel={panel} extra={list.data.extra} onPaid={changed} /> });
   const findDns = (panel) => openDrawer({ kicker: 'DNS do painel', title: panel.name, meta: panel.label, body: () => <PanelDns panel={panel} onAdd={(preset) => editServer(null, panel, preset)} onChanged={changed} /> });
   const dropPanel = async (panel) => { if (await removePanel(form, panel)) { toast('Painel removido.'); list.reload(); } };
   // Atalho vindo de outras telas: #/paineis/novo-painel
-  useEffect(() => { if (sub === 'novo-painel' && list.data) { window.history.replaceState(null, '', '#/paineis'); window.dispatchEvent(new Event('hashchange')); /* sem isto o atalho só abre uma vez */ panelForm(); } }, [sub, !!list.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (sub === 'novo-painel' && list.data) { window.history.replaceState(null, '', '#/paineis'); window.dispatchEvent(new Event('hashchange')); /* sem isto o atalho só abre uma vez */ addPanel(); } }, [sub, !!list.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const removeServer = async (p) => { if (await removeDns({ form, run, toast }, p)) changed(); };
 
@@ -119,7 +132,7 @@ export default function Panels({ sub }) {
       <div className="pn-dns-act">
         {!panel && (panels.length
           ? <button type="button" className="btn small primary" onClick={() => moveServer(r)}>Colocar num painel</button>
-          : <button type="button" className="btn small primary" onClick={() => panelForm(null, [r.id])}>Adicionar o painel dele</button>)}
+          : <button type="button" className="btn small primary" onClick={() => addPanel([r.id])}>Adicionar o painel dele</button>)}
         <RowActions items={[
           { label: 'Editar DNS', onClick: () => editServer(r.provider) },
           r.code && { label: 'Editar código', onClick: () => editCode(r.code) },
@@ -138,7 +151,7 @@ export default function Panels({ sub }) {
       actions={<>
         <button type="button" className="btn" onClick={() => openDrawer({ kicker: 'Testes', title: 'Histórico de testes', body: () => <TrialHistory /> })}><Icon name="history" />Histórico de testes</button>
         <button type="button" className="btn" disabled={!list.data} onClick={() => editServer()}><Icon name="server" />Novo DNS</button>
-        <button type="button" className="btn primary" disabled={!list.data} onClick={() => panelForm()}><Icon name="plus" />Adicionar painel</button>
+        <button type="button" className="btn primary" disabled={!list.data} onClick={() => addPanel()}><Icon name="plus" />Adicionar painel</button>
       </>}>
       {list.error && <LoadError load={list} />}
       {!list.data && !list.error && <div className="cl-list" aria-busy="true">{[1, 2].map((i) => <div key={i} className="cl-card cl-skel"><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>)}</div>}
@@ -148,7 +161,7 @@ export default function Panels({ sub }) {
             <span><Icon name="layers" className="icon--xl" /></span>
             <h2>Adicione seu primeiro painel</h2>
             <p>Com o painel cadastrado, o DeltaTV renova o cliente nele quando o Pix é pago. Em vários tipos você também cria, edita e apaga clientes por aqui.</p>
-            <button type="button" className="btn primary" onClick={() => panelForm()}><Icon name="plus" />Adicionar painel</button>
+            <button type="button" className="btn primary" onClick={() => addPanel()}><Icon name="plus" />Adicionar painel</button>
           </section>
         )}
         {panels.map((p) => (
@@ -157,21 +170,22 @@ export default function Panels({ sub }) {
               <PanelIcon type={p.type} size={48} />
               <div className="pn-who">
                 <h2>{p.name}</h2>
-                <div className="cl-tags"><Badge tone="info">{p.label}</Badge>{p.unreadable ? <Badge tone="bad">Digite o acesso de novo</Badge> : p.rows.length ? <Badge tone="ok">Renova sozinho</Badge> : <Badge tone="warn">Sem DNS</Badge>}</div>
+                <div className="cl-tags"><Badge tone="info">{p.label}</Badge>{p.unreadable ? <Badge tone="bad">Digite o acesso de novo</Badge> : isLocked(p) ? null : p.rows.length ? <Badge tone="ok">Renova sozinho</Badge> : <Badge tone="warn">Sem DNS</Badge>}<ExtraBadge billing={p.billing} single={panels.length === 1} /></div>
                 <small className="mono">{[p.host, p.userId].filter(Boolean).join(' · ')}</small>
               </div>
               <div className="cl-quick">
-                <a className="btn small primary" href={`#/clientes-painel/${p.id}`}><Icon name="users" className="icon--sm" />Clientes</a>
+                {!isLocked(p) && <a className="btn small primary" href={`#/clientes-painel/${p.id}`}><Icon name="users" className="icon--sm" />Clientes</a>}
                 <button type="button" className="btn small" onClick={() => panelForm(p)}><Icon name="pencil" className="icon--sm" />Editar e testar</button>
                 <button type="button" className="btn small ghost icon-only" aria-label={`Remover o painel ${p.name}`} title="Remover painel" onClick={() => dropPanel(p)}><Icon name="trash-2" className="icon--sm" /></button>
               </div>
             </header>
-            {p.caps?.check && !p.unreadable && <PanelSummary id={p.id} />}
+            <ExtraStrip panel={p} extra={list.data.extra} onPay={() => payPanel(p)} />
+            {p.caps?.check && !p.unreadable && !isLocked(p) && <PanelSummary id={p.id} />}
             <div className="pn-body">
               {p.rows.map((r) => dnsRow(r, p))}
               <div className="pn-adds">
                 <button type="button" className="pn-add" onClick={() => editServer(null, p)}><Icon name="plus" className="icon--sm" />Adicionar DNS neste painel</button>
-                {p.caps?.domains && <button type="button" className="pn-add" onClick={() => findDns(p)}><Icon name="search" className="icon--sm" />Buscar DNS no painel</button>}
+                {p.caps?.domains && !isLocked(p) && <button type="button" className="pn-add" onClick={() => findDns(p)}><Icon name="search" className="icon--sm" />Buscar DNS no painel</button>}
               </div>
             </div>
           </section>

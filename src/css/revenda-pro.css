@@ -923,3 +923,10 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .bell-pop .pop-head { gap: 2px; }
 .bell-pop .pop-head b { margin-right: auto; }
 .bell-pop .pop-head .btn { padding: 0 9px; }
+
+/* Painel IPTV extra: cobrança dentro do cartão e no pagamento */
+.px-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 0 18px 14px; padding: 11px 14px; font-size: 13.5px; background: var(--warn-soft); border-radius: var(--r-md, 12px); }
+.px-strip span { flex: 1 1 200px; } .px-strip > .icon { flex: none; color: var(--warn); }
+.px-strip.is-suspended { background: var(--danger-soft); } .px-strip.is-suspended > .icon { color: var(--danger); }
+.px-note { margin: 0 18px 14px; font-size: 13px; color: var(--text-2); }
+.px-pay { display: grid; gap: 14px; } .px-pay p { margin: 0; }
