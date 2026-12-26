@@ -55,14 +55,18 @@ function useWindow(event, read) {
   return value;
 }
 
-const returning = new URLSearchParams(window.location.search).has('pedido');
+// Lido a cada vez: Créditos limpa o endereço depois de conferir o pedido. Guardado uma vez só, prendia a pessoa nessa tela.
+const returning = () => new URLSearchParams(window.location.search).has('pedido');
 
 export default function App() {
-  const hash = useWindow('hashchange', () => window.location.hash);
+  const address = useWindow('hashchange', () => window.location.hash);
   const session = useWindow('session', getSession);
 
   // Volta do pagamento na InfinitePay (?pedido=...&transaction_nsu=...&slug=...): abre Créditos, que confere o pedido.
-  if (returning && session && !hash.startsWith('#/creditos')) window.location.hash = '#/creditos';
+  // A tela muda já neste desenho; o endereço acompanha logo depois.
+  const toOrder = returning() && !!session && !address.startsWith('#/creditos');
+  const hash = toOrder ? '#/creditos' : address;
+  useEffect(() => { if (toOrder) window.location.hash = '#/creditos'; }, [toOrder]);
 
   // Link do e-mail de redefinição: /redefinir-senha#token=...
   if (window.location.pathname === '/redefinir-senha') return <ResetPassword />;

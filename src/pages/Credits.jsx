@@ -157,6 +157,7 @@ export default function Credits({ me, reload }) {
         {master && <Stat label="Saldo de créditos" value={info?.balance ?? me.credits} hint="disponíveis" />}
         {master && <Stat label="Valor de 1 crédito" value={info ? money(info.priceCents) : null} hint={payTo ? `você paga para ${payTo.name}` : ''} />}
       </div>
+      {me.state === 'disabled' && <Callout tone="danger" icon="circle-alert">O seu painel está vencido e as outras abas ficam fechadas. Para abrir de novo, use <b>"{top ? 'Pagar mensalidade' : 'Pagar meu painel'}"</b>.{master && ' Comprar créditos não renova o seu painel.'}</Callout>}
       {master && !top && <Callout>Os créditos servem só para criar e renovar as revendas abaixo de você. O seu painel você paga a {payTo?.name || 'quem está acima'} em "Pagar meu painel".</Callout>}
       <div className="buy-grid">
         {top && buyCard({ title: 'Pagar mensalidade', label: 'Meses', value: months, change: setMonths, max: 36, unit: info?.monthlyFeeCents,
