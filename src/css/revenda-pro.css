@@ -918,3 +918,8 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .bc-state { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 720px) { .content .bc-new { grid-template-columns: minmax(0, 1fr); gap: 20px; } .bc-tv { justify-self: center; width: min(100%, 340px); } }
 @media (max-width: 480px) { .bc-send .btn { flex: 1 1 100%; } }
+
+/* Sino: "Limpar" sempre no canto direito, com ou sem "Marcar todos como lidos" */
+.bell-pop .pop-head { gap: 2px; }
+.bell-pop .pop-head b { margin-right: auto; }
+.bell-pop .pop-head .btn { padding: 0 9px; }

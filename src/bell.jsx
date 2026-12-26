@@ -23,7 +23,7 @@ function useOutside(ref, onOut) {
 }
 
 export default function Bell() {
-  const { toast } = useUi();
+  const { toast, form } = useUi();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState(null);
   const ref = useRef(null);
@@ -68,6 +68,16 @@ export default function Bell() {
   const rows = data?.data || [];
   const unread = data?.unread ?? rows.filter((n) => !n.readAt).length;
   const markAll = async () => { await rp('/notifications/read-all', { method: 'POST', body: {} }).catch(() => {}); load(); };
+  // Limpa até o aviso mais novo da lista: se chegar outro nesse instante, ele continua aparecendo.
+  const clear = async () => {
+    const upTo = rows[0]?.createdAt;
+    setOpen(false);
+    if (await form({
+      title: 'Limpar avisos?', submit: 'Sim, limpar', cancel: 'Não', danger: true,
+      text: `Tira do sino todos os avisos e comunicados.${unread ? ` ${unread === 1 ? '1 ainda não foi lido' : `${unread} ainda não foram lidos`}.` : ''} Os próximos continuam chegando.`,
+      onSubmit: () => rp('/notifications/clear', { method: 'POST', body: { upTo } }),
+    })) { toast('Avisos limpos.'); window.dispatchEvent(new Event('data-changed')); }
+  };
   const pick = async (n) => {
     if (!n.readAt) { setData((d) => ({ ...d, unread: Math.max(0, (d?.unread || 1) - 1), data: d.data.map((x) => (x.id === n.id ? { ...x, readAt: new Date().toISOString() } : x)) })); rp(`/notifications/${n.id}/read`, { method: 'PATCH' }).catch(() => {}); }
     if (n.link) { setOpen(false); window.location.hash = n.link; }
@@ -80,7 +90,7 @@ export default function Bell() {
       </button>
       {open && (
         <div className="pop bell-pop" role="region" aria-label="Avisos">
-          <div className="pop-head"><b>Avisos</b>{unread > 0 && <button type="button" className="btn small ghost" onClick={markAll}>Marcar todos como lidos</button>}</div>
+          <div className="pop-head"><b>Avisos</b>{unread > 0 && <button type="button" className="btn small ghost" onClick={markAll}>Marcar todos como lidos</button>}{rows.length > 0 && <button type="button" className="btn small ghost danger bell-clear" onClick={clear}><Icon name="trash-2" className="icon--sm" />Limpar</button>}</div>
           <div className="bell-list">
             {rows.length ? rows.map((n) => (
               <button type="button" key={n.id} className={`bell-item ${n.readAt ? '' : 'is-new'} ${n.link ? 'has-link' : ''}`} onClick={() => pick(n)}>
