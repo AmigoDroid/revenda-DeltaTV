@@ -23,6 +23,7 @@ import Support from './pages/Support.jsx';
 import Shell from './Shell.jsx';
 import { useChatAlerts } from './chatAlerts.js';
 import { Callout } from './ui.jsx';
+import { useUpdate } from './update.js';
 
 /* Para criar uma tela: faça o componente em pages/ e acrescente uma linha aqui. */
 const PAGES = [
@@ -74,6 +75,7 @@ export default function App() {
 function Panel({ route }) {
   const [me, setMe] = useState(null);
   const chat = useChatAlerts(me);
+  const newVersion = useUpdate();
   const [error, setError] = useState('');
   const reload = useCallback(async () => {
     try { setMe(await rp('/me')); setError(''); } catch (e) { setError(e.message); }
@@ -120,6 +122,13 @@ function Panel({ route }) {
   const Current = current?.page || Disabled;
   return (
     <Shell me={me} nav={pages} route={current?.id || ''} sub={subRoute} panels={disabled ? null : panels} badges={{ suporte: chat.total }}>
+      {newVersion && (
+        <div className="page" style={{ marginBottom: 18 }}>
+          <Callout icon="refresh-cw">
+            O painel foi atualizado e tem novidades. <button type="button" className="btn small primary" onClick={() => window.location.reload()}>Atualizar agora</button>
+          </Callout>
+        </div>
+      )}
       {me.state === 'grace' && (
         <div className="page" style={{ marginBottom: 18 }}>
           <Callout tone="danger" icon="circle-alert">
