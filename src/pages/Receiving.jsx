@@ -15,6 +15,7 @@ export default function Receiving({ me, reload }) {
   const load = useLoad(() => rp('/receiving/account'), []);
   const d = load.data;
   const [shared, setShared] = useState(null); // escolha ainda não salva; null = como está gravado
+  const house = Boolean(d?.network?.house); // "Minha conta" do dono da rede: quem está abaixo paga direto à rede
   const joined = shared ?? Boolean(d?.network && (d.network.same || !d.network.ready));
   const done = () => { setShared(null); load.reload(); };
 
@@ -22,9 +23,10 @@ export default function Receiving({ me, reload }) {
     <Page title="Recebimentos" sub="Um lugar só para o painel todo: escolha a conta e o dinheiro cai direto nela.">
       <LoadError load={load} />
       {d && <Account key={`${d.provider}${d.ipHandle}${d.hasMpToken}`} d={d} shared={joined} setShared={setShared} onDone={done} />}
-      {d?.network && !joined && <Network key={`n${d.network.method}${d.network.ready}`} n={d.network} onDone={done} />}
-      {d?.network && joined && d.network.same && <Contact n={d.network} onDone={load.reload} />}
-      {me.canBuyCredits && <Sales me={me} reload={reload} />}
+      {house && <HouseNetwork n={d.network} />}
+      {d?.network && !house && !joined && <Network key={`n${d.network.method}${d.network.ready}`} n={d.network} onDone={done} />}
+      {d?.network && !house && joined && d.network.same && <Contact n={d.network} onDone={load.reload} />}
+      {me.canBuyCredits && !house && <Sales me={me} reload={reload} />}
     </Page>
   );
 }
@@ -67,12 +69,13 @@ function Account({ d, shared, setShared, onDone }) {
   const mp = f.provider === 'mercadopago';
   const current = d.ready && d.provider === f.provider;
   const name = d.provider === 'infinitepay' ? `InfinitePay ($${d.ipHandle})` : 'Mercado Pago';
+  const house = Boolean(n?.house);
   const other = n?.ready && !n.same; // a rede já paga em outra conta
-  const usable = !d.ready && other && ['mercadopago', 'infinitepay'].includes(n.method);
+  const usable = house ? !n.same && n.copyable : !d.ready && other && ['mercadopago', 'infinitepay'].includes(n.method);
 
   const save = async (e) => {
     e.preventDefault(); setBusy(true);
-    const body = { provider: f.provider, ...(n ? { shared } : {}) };
+    const body = { provider: f.provider, ...(n && !house ? { shared } : {}) };
     if (mp && f.token.trim()) body.mpToken = f.token.trim();
     if (!mp) Object.assign(body, { ipHandle: f.handle.trim(), ...(f.apiKey.trim() ? { ipKey: f.apiKey.trim() } : {}) });
     try {
@@ -83,17 +86,17 @@ function Account({ d, shared, setShared, onDone }) {
   };
   const copy = async () => {
     setBusy(true);
-    if (await run(() => rp('/receiving/account', { method: 'PUT', body: { fromNetwork: true } }), 'Pronto: clientes e rede na mesma conta.')) onDone();
+    if (await run(() => rp('/receiving/account', { method: 'PUT', body: { fromNetwork: true } }), house ? `Pronto: os seus clientes pagam na conta de ${n.name}.` : 'Pronto: clientes e rede na mesma conta.')) onDone();
     setBusy(false);
   };
   const disconnect = async () => {
     if (await form({ title: `Desconectar ${name}?`, submit: 'Desconectar', danger: true,
-      text: `Seus clientes${n?.same ? ' e a sua rede' : ''} deixam de pagar por aqui até você conectar outra conta. Pix de cliente que já foi gerado e ainda não foi pago não é mais confirmado sozinho.`,
+      text: `Seus clientes${n?.same && !house ? ' e a sua rede' : ''} deixam de pagar por aqui até você conectar outra conta. Pix de cliente que já foi gerado e ainda não foi pago não é mais confirmado sozinho.`,
       onSubmit: () => rp('/receiving/account', { method: 'DELETE' }) })) { toast('Conta desconectada.'); onDone(); }
   };
 
   const uses = [['refresh-cw', 'Renovação pelo WhatsApp', 'O bot manda o Pix ou o link para o cliente.'], ['tv', 'Cobrar na TV e renovação pelo app', 'O QR aparece na tela do cliente.'],
-    ...(n ? [['briefcase', 'Painel e créditos da minha rede', shared ? 'Suas revendas pagam nesta mesma conta.' : 'Paga em outra conta, configurada abaixo.', !shared]] : [])];
+    ...(house ? [['briefcase', 'Painel e créditos de quem está abaixo', `Já caem direto no recebimento de ${n.name}.`, !n.same]] : n ? [['briefcase', 'Painel e créditos da minha rede', shared ? 'Suas revendas pagam nesta mesma conta.' : 'Paga em outra conta, configurada abaixo.', !shared]] : [])];
 
   return (
     <form className="card wa-renew" onSubmit={save}>
@@ -109,7 +112,7 @@ function Account({ d, shared, setShared, onDone }) {
               ? <Status ok title={mp ? 'Conectado' : `Recebendo em $${d.ipHandle}`} text="Os pagamentos caem na sua conta e a renovação sai sozinha.">
                   <button type="button" className="btn small ghost" disabled={busy} onClick={disconnect}>Desconectar</button></Status>
               : <Status title={d.ready ? `Hoje você recebe em ${name}` : 'Não conectado'} text={d.ready ? 'Preencha e salve para trocar.' : 'Sem conta conectada, o cliente não consegue pagar sozinho.'}>
-                  {usable && <button type="button" className="btn small primary" disabled={busy} onClick={copy}>Usar a da minha rede</button>}</Status>}
+                  {usable && <button type="button" className="btn small primary" disabled={busy} onClick={copy}>{house ? `Usar a conta de ${n.name}` : 'Usar a da minha rede'}</button>}</Status>}
             {mp
               ? <Secret label={d.hasMpToken ? 'Trocar Access Token' : 'Access Token de produção'} hint={d.hasMpToken ? 'Já está salvo. Preencha só para trocar de conta.' : TOKEN_HINT} placeholder="APP_USR-…" maxLength={200} required={!d.hasMpToken} value={f.token} onChange={set('token')} />
               : <InfiniteFields handle={f.handle} apiKey={f.apiKey} hasKey={d.hasIpKey} onHandle={set('handle')} onKey={set('apiKey')} />}
@@ -122,11 +125,11 @@ function Account({ d, shared, setShared, onDone }) {
                   <Icon name={off ? 'x' : 'check'} className="icon--sm" /></li>
               ))}
             </ul>
-            {n && (
+            {n && !house && (
               <label className="wa-switch rec-share"><input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />
                 <span>Minha rede também paga nesta conta<small className="muted">Desmarque para receber da rede em outra conta ou na sua chave Pix.</small></span></label>
             )}
-            {n && shared && other && <Callout icon="info">Hoje sua rede paga por <b>{METHOD[n.method]}</b>. Ao salvar, ela passa a pagar nesta conta.</Callout>}
+            {n && !house && shared && other && <Callout icon="info">Hoje sua rede paga por <b>{METHOD[n.method]}</b>. Ao salvar, ela passa a pagar nesta conta.</Callout>}
             <div className="wa-renew-stats rec-stats">
               <div><b>{money(d.month.cents)}</b><small className="muted">recebido dos clientes no mês</small></div>
               <div><b>{d.month.paid}</b><small className="muted">renovações pagas no mês</small></div>
@@ -191,6 +194,17 @@ function Network({ n, onDone }) {
     </form>
   );
 }
+
+/** Conta própria do dono da rede: nada a configurar para a rede, só mostra para onde ela paga. */
+const HouseNetwork = ({ n }) => (
+  <section className="card wa-renew">
+    <div className="card-head"><h2 className="card-title"><Icon name="briefcase" />Onde a minha rede paga</h2>{n.ready ? <Badge tone="ok">Conectado</Badge> : <Badge tone="warn">Falta configurar</Badge>}</div>
+    <div className="wa-renew-body">
+      <Status ok={n.ready} title={n.ready ? `No recebimento de ${n.name}` : `${n.name} ainda não configurou o recebimento`}
+        text={n.ready ? 'Quem está abaixo desta conta paga painel e créditos direto lá. Não precisa configurar nada aqui.' : 'Configure no painel do admin, em Revenda Pro > Convite e recebimento.'} />
+    </div>
+  </section>
+);
 
 /** Rede na mesma conta: só falta o contato que aparece para ela. */
 function Contact({ n, onDone }) {
