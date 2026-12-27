@@ -191,6 +191,24 @@ function packFor(list, c, months) {
   if (fit.length === 1) return fit[0].id;
   const span = months === 1 ? '1 mês' : `${months} meses`; return stop(fit.length ? `Há ${fit.length} pacotes de ${span} para este cliente. Renove no Sigma e marque como feita.` : `Não há pacote de ${span} no servidor deste cliente.`);
 }
+/**
+ * Quem pagou pode já ter sido renovado à mão no Sigma. Devolve o resultado quando não é para renovar, ou null quando pode.
+ * `baseAte`: vencimento na hora do pagamento. Avançou depois disso = alguém renovou. Sem ele, ou se a data já cobria o que foi pago, é dúvida:
+ * nenhum crédito é gasto e a revenda decide. `forcar`: ela já decidiu renovar.
+ */
+export function alreadyRenewed(item, before) {
+  if (item.forcar) return null;
+  const br = (t) => new Date(t * 1000).toLocaleDateString('pt-BR', { timeZone: 'America/Fortaleza' }); const slack = 1.5 * DAY;
+  if (item.baseAte && before > item.baseAte + slack) {
+    const enough = !item.incerto && before >= Math.max(item.baseAte, item.pagoEm || 0) + item.months * 28 * DAY - slack;
+    return enough ? { r: 'renovado', until: before, motivo: `Já tinha sido renovado no Sigma (vence ${br(before)}). Não gastei outro crédito.` }
+      : { r: 'conferir', motivo: `O vencimento mudou no Sigma depois do pagamento (de ${br(item.baseAte)} para ${br(before)}), e não dá para ter certeza de que cobre este pagamento. Não renovei.` };
+  }
+  const due = item.pagoAte ? Math.floor(Date.parse(`${item.pagoAte}T23:59:59-03:00`) / 1000) : 0;
+  if (!due || before < due - slack) return null;
+  if (item.conferirAntes && !item.baseAte) return { r: 'renovado', until: before }; // a tentativa anterior deu certo
+  return { r: 'conferir', motivo: `No Sigma ele já vence em ${br(before)}, que cobre o que foi pago. Parece já renovado, então não gastei crédito.` };
+}
 /** Renova um item pago. O pedido sai uma vez só; quem confirma é o vencimento relido. */
 async function renewPaid(cfg, item) {
   let sent = false; let c; let pack;
@@ -198,8 +216,7 @@ async function renewPaid(cfg, item) {
     try { c = await find(cfg, item.username); } catch (e) { return e instanceof Expired ? { r: 'adiado', motivo: e.message, expired: true } : { r: 'adiado', motivo: e.message }; }
     if (!c) return { r: 'falhou', motivo: 'Não achei este usuário no Sigma.' };
     const before = seconds(c.expires_at); if (!before) return { r: 'falhou', motivo: 'Cliente sem vencimento no Sigma.' };
-    const due = item.pagoAte ? Math.floor(Date.parse(`${item.pagoAte}T23:59:59-03:00`) / 1000) : 0;
-    if (item.conferirAntes && due && before >= due - 1.5 * DAY) return { r: 'renovado', until: before }; // a tentativa anterior deu certo
+    const already = alreadyRenewed(item, before); if (already) return already;
     let list; try { list = await packages(cfg); } catch (e) { return { r: 'adiado', motivo: e.message, expired: e instanceof Expired }; }
     try { pack = packFor(list, c, item.months); } catch (e) { return { r: 'falhou', motivo: e.message }; }
     const base = Math.max(before, now()); sent = true;

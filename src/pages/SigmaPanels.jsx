@@ -46,13 +46,20 @@ export async function sigmaPanelForm(form, panel = null) {
 
 /** Quem pagou e como está a renovação no Sigma. */
 export function PaidQueue({ rows }) {
+  const { form, toast } = useUi();
   if (!rows.length) return null;
+  const decide = async (r, acao) => {
+    const done = acao === 'feito'; const who = r.name || r.username;
+    if (!(await form({ title: done ? `${who} já está renovado?` : `Renovar ${who} mesmo assim?`, submit: done ? 'Sim, já está' : 'Sim, renovar', cancel: 'Não', danger: !done, fields: [],
+      text: done ? 'Confira o vencimento no Sigma antes. Nenhum crédito é gasto, e o cliente é avisado de que está renovado.' : `Soma ${plural(r.months, 'mês', 'meses')} ao vencimento atual no Sigma e pode gastar crédito, mesmo que ele já tenha sido renovado à mão.`,
+      onSubmit: () => rp(`${AT}/fila/${r.id}/decidir`, { method: 'POST', body: { acao, confirm: true } }) }))) return;
+    window.dispatchEvent(new Event('sigma-paid')); if (done) toast('Marcado como renovado.'); else { const link = savedLink(); if (link?.token && link.panelId === r.panelId) await drainPaid().catch(() => {}); else toast('Voltou para a fila.'); }
+  };
   return <>
     <ul className="sg-queue" aria-label="Renovações pagas">{rows.map((r) => {
       const [label, tone] = STATE[r.status] || [r.status];
-      return <li key={r.id}><div><b>{r.name || r.username}</b> <span className="mono">{r.username}</span><small className="muted">{plural(r.months, 'mês', 'meses')} · pago em {dateTime(r.paidAt)}{r.until ? ` · até ${day(new Date(r.until).toLocaleDateString('en-CA', { timeZone: 'America/Fortaleza' }))}` : ''}</small>{r.reason && <small>{r.reason}</small>}</div><Badge tone={tone}>{label}</Badge></li>;
+      return <li key={r.id}><div><b>{r.name || r.username}</b> <span className="mono">{r.username}</span><small className="muted">{plural(r.months, 'mês', 'meses')} · pago em {dateTime(r.paidAt)}{r.until ? ` · até ${day(new Date(r.until).toLocaleDateString('en-CA', { timeZone: 'America/Fortaleza' }))}` : ''}</small>{r.reason && <small>{r.reason}</small>}</div><div className="sg-act"><Badge tone={tone}>{label}</Badge>{['conferir', 'falhou'].includes(r.status) && <><button type="button" className="btn small" onClick={() => decide(r, 'feito')}>Já está renovado</button><button type="button" className="btn small ghost" onClick={() => decide(r, 'renovar')}>Renovar mesmo assim</button></>}</div></li>;
     })}</ul>
-    {rows.some((r) => ['conferir', 'falhou'].includes(r.status)) && <a className="pn-link" href="#/whatsapp">Tentar de novo ou marcar como feita em WhatsApp → Renovação</a>}
   </>;
 }
 
