@@ -92,6 +92,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
   const [busy, setBusy] = useState(false);
   const canTest = useFeature('teste-integracao'); const [failed, setFailed] = useState(null); // acesso recusado, para o relatório
   const [error, setError] = useState('');
+  const canBrowse = useFeature('sigma-navegador'); const [blocked, setBlocked] = useState(false); // o Sigma barrou a VPS: o caminho é o navegador do computador
   const [needToken, setNeedToken] = useState(false); // o Sigma pediu captcha ou código no login
   const [guide, setGuide] = useState(false); // veio do login recusado: mostra o passo a passo do token
   const top = useRef(null); const problem = useRef(null);
@@ -127,7 +128,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
     try { const r = await rp(`/panels/${id}/check`, { method: 'POST', body: { fresh: true } }); rememberStats(id, r); return r; } catch (ex) { forgetStats(id); return { ok: false, reason: ex.message }; }
   };
   const save = async (e) => {
-    e.preventDefault(); setError(''); setNeedToken(false); setFailed(null); let sent = null; setLogin(null); setBusy(true);
+    e.preventDefault(); setError(''); setBlocked(false); setNeedToken(false); setFailed(null); let sent = null; setLogin(null); setBusy(true);
     try {
       const body = { type: f.type };
       for (const k of ['url', 'apiKey', 'secret', 'headers']) if (has(k) && f[k].trim()) body[k] = f[k].trim();
@@ -140,7 +141,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
       const check = next.check || (next.caps?.check && !isLocked(next) ? await tryLogin(next.id) : null);
       setLogin(check);
       if (!panel && (!check || check.ok)) setStep('done'); else if (check?.ok !== false) toast('Painel salvo.');
-    } catch (ex) { setError(ex.message); setNeedToken(f.type === 'sigma_login' && NEEDS_TOKEN.includes(ex.code)); if (canTest && def.caps?.check && sent && /^(PANEL_|RENEW_(LOGIN|PANEL))/.test(ex.code || '')) setFailed(sent); } finally { setBusy(false); }
+    } catch (ex) { setError(ex.message); setBlocked(f.type === 'sigma_login' && ex.code === 'PANEL_BLOCKED'); setNeedToken(f.type === 'sigma_login' && NEEDS_TOKEN.includes(ex.code)); if (canTest && def.caps?.check && sent && /^(PANEL_|RENEW_(LOGIN|PANEL))/.test(ex.code || '')) setFailed(sent); } finally { setBusy(false); }
   };
   const remove = async () => { if (await removePanel(form, saved)) { toast('Painel removido.'); onSaved?.(); close(); } };
   // Os DNS que entraram agora também ficam marcados, para o próximo Salvar não tirá-los.
@@ -240,7 +241,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
         {lateDns ? <details className="pf-more"><summary>Escolher ou cadastrar os DNS agora (opcional)</summary><p className="muted tg-note">Ao conectar, o painel informa os DNS dele, e os que você já tem entram sozinhos.</p>{dnsList}</details>
           : <fieldset className="pf-group"><legend>DNS deste painel</legend>{dnsList}</fieldset>}
 
-        {error && <div className="tg-check bad" role="alert" ref={problem}><b><Icon name="circle-alert" />{error}</b>{needToken && <><span>Dá para ligar pelo token, que você cria uma vez no seu Sigma. A próxima tela mostra onde.</span><button type="button" className="btn small" onClick={useToken}>Ligar pelo token</button></>}</div>}
+        {error && <div className="tg-check bad" role="alert" ref={problem}><b><Icon name="circle-alert" />{error}</b>{needToken && <><span>Dá para ligar pelo token, que você cria uma vez no seu Sigma. A próxima tela mostra onde.</span><button type="button" className="btn small" onClick={useToken}>Ligar pelo token</button></>}{blocked && canBrowse && <><span>Dá para usar o Sigma direto deste navegador, pela sua internet, com o token da API de Revenda.</span><a className="btn small" href="#/sigma-navegador" onClick={close}>Abrir Sigma no navegador</a></>}</div>}
         {failed && <details className="pf-more"><summary>Gerar relatório para o suporte</summary><PanelIntegration config={failed} label={def.label} /></details>}
         {busy && f.type === 'sigma_login' && <Callout icon="info">Entrando no seu Sigma. Isso pode levar até 1 minuto: não feche esta tela.</Callout>}
         {login && <div className={`tg-check ${login.ok ? 'ok' : 'bad'}`} role="status"><b><Icon name={login.ok ? 'circle-check' : 'circle-alert'} />{login.ok ? ['Acesso certo', login.clients != null && `${login.clients} cliente${login.clients === 1 ? '' : 's'} no painel`].filter(Boolean).join(' · ') : login.reason}</b>

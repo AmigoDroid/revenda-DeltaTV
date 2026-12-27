@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
-import { rp, serverUrl } from '../api.js';
+import { rp } from '../api.js';
+import { connectDirect, forgetDirect, kick, originOf, savedLink, startDirect } from '../sigma-direct.js';
 import { ago, dateTime } from '../format.js';
 import { Icon } from '../icons.jsx';
-import { Badge, Callout, Card, CopyButton, Empty, LoadError, Page, Table, useLoad, useUi } from '../ui.jsx';
+import { Badge, Callout, Card, CopyButton, Empty, Field, LoadError, Page, Secret, Table, useLoad, useUi } from '../ui.jsx';
 import { useFeature } from '../features.jsx';
 
 const Box = ({ children, ...card }) => <Card {...card}><div className="card-body">{children}</div></Card>;
 
 const AT = '/panels/navegador';
-const STATE = { conectado: ['Conectado', 'ok'], login: ['Falta entrar no Sigma', 'warn'], abrindo: ['Abrindo', 'info'], parado: ['Parou', 'bad'], desligado: ['Programa fechado', 'bad'] };
+const STATE = { conectado: ['Conectado', 'ok'], login: ['Falta entrar no Sigma', 'warn'], abrindo: ['Abrindo', 'info'], parado: ['Parou', 'bad'], desligado: ['Conectando', 'info'] };
 const STATUS = { queued: ['Na fila', 'info'], running: ['Em andamento', 'info'], done: ['Concluído', 'ok'], failed: ['Falhou', 'bad'], unsure: ['Confira no Sigma', 'alert'] };
 const KIND = { clientes: 'Consultar clientes', testes: 'Ver testes disponíveis', renovar: 'Renovar', teste: 'Criar teste' };
 const BUSY = { clientes: 'Consultando clientes…', testes: 'Buscando os testes…', renovar: 'Renovando no Sigma…', teste: 'Criando o teste…' };
@@ -31,25 +32,33 @@ const statusText = (s) => ({ ACTIVE: 'Ativo', INACTIVE: 'Bloqueado' })[s] || s |
 /** Faltou parte da lista: diz quanto, para ninguém achar que um cliente não existe. */
 const partial = (s) => s?.total != null && s.read < s.total;
 
-function Connect({ onDone }) {
-  const { run } = useUi();
-  const [pair, setPair] = useState(null);
-  const [url, setUrl] = useState('');
-  const origin = (() => { try { const u = new URL(/^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`); return u.hostname.includes('.') ? u.origin : ''; } catch { return ''; } })();
-  const command = pair && origin ? `node index.js ${origin} --conectar ${serverUrl()}/${pair.code}` : '';
-  const make = async () => { const r = await run(() => rp(`${AT}/codigo`, { method: 'POST' })); if (r) { setPair(r); onDone(); } };
+const SCOPES = [['customers.read', 'ver clientes'], ['packages.read', 'ver pacotes'], ['customers.renew', 'renovar'], ['customers.create', 'criar testes']];
+function Connect({ onDone, other }) {
+  const [url, setUrl] = useState(''); const [token, setToken] = useState('');
+  const [busy, setBusy] = useState(false); const [error, setError] = useState('');
+  const origin = originOf(url);
+  const go = async (e) => {
+    e.preventDefault(); setBusy(true); setError('');
+    try { await connectDirect({ address: url, token }, () => rp(`${AT}/codigo`, { method: 'POST' })); setToken(''); await onDone(); } catch (ex) { setError(ex.message); } finally { setBusy(false); }
+  };
   return (
-    <Box icon="link" title="Ligar este painel ao seu computador">
-      <ol className="sb-steps">
-        <li>No computador, abra o terminal na pasta do programa <b>sigma-local</b>.</li>
-        <li><label className="field"><span>Endereço do seu Sigma</span><span className="control"><input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://seu-sigma.com" spellCheck={false} autoCapitalize="none" maxLength={300} /></span></label></li>
-        <li>{pair ? 'Copie o comando, cole no terminal e aperte Enter. Ele vale uma vez, por 10 minutos.' : 'Gere o comando que liga os dois.'}
-          <div className="btn-row"><button type="button" className={`btn ${pair ? '' : 'primary'}`} disabled={!origin} onClick={make}>{pair ? 'Gerar outro' : 'Gerar comando'}</button></div>
-          {command && <div className="sb-command"><code>{command}</code><CopyButton text={command} label="Copiar" /></div>}</li>
-        <li>Entre no Sigma pela janela do Chrome que abrir. Esta tela muda sozinha.</li>
-      </ol>
-      <Callout icon="shield-check">A senha e a sessão do Sigma ficam só no seu computador. O Revenda Pro recebe apenas o resultado do que você pedir.</Callout>
-    </Box>
+    <Card icon="link" title="Conectar o Sigma">
+      <form className="sb-form" onSubmit={go} autoComplete="off">
+        {other && <Callout icon="info">O Sigma está ligado em outro navegador ({other}). Conectar aqui desliga o de lá.</Callout>}
+        <Field label="Endereço do Sigma" icon="link"><input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://seu-sigma.com" required spellCheck={false} autoCapitalize="none" maxLength={300} /></Field>
+        <Secret label="Token da API de Revenda" icon="key-round" value={token} onChange={(e) => setToken(e.target.value)} required maxLength={2000} />
+        <details><summary>Como pegar o token (uma vez só)</summary>
+          <ol className="sb-steps">
+            <li>{origin ? <a href={origin} target="_blank" rel="noreferrer">Abra o seu Sigma</a> : 'Abra o seu Sigma'} e entre com seu usuário e senha.</li>
+            <li>No menu, vá em <b>Integrações → API de Revenda</b> e crie um token.</li>
+            <li>Marque: {SCOPES.map(([k, what], i) => <span key={k}>{i ? ', ' : ''}<code>{k}</code> ({what})</span>)}.</li>
+            <li>Deixe <b>sem restrição de IP</b>: o acesso sai da sua internet, que muda.</li>
+          </ol></details>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="btn-row"><button className="btn primary" disabled={busy}>{busy ? 'Conectando…' : 'Conectar'}</button></div>
+        <Callout icon="shield-check">O token fica guardado só neste navegador e só é enviado ao seu Sigma. Não use em computador de outras pessoas.</Callout>
+      </form>
+    </Card>
   );
 }
 
@@ -95,23 +104,24 @@ function Result({ op, renewed, onRenew, busy }) {
   );
 }
 
-/** Sigma aberto no Chrome do administrador: ligação, consultas e histórico. O servidor nunca entra no Sigma por aqui. */
+/** Sigma direto deste navegador: ligação, consultas, renovação, testes e histórico. Quem fala com o Sigma é a página (sigma-direct.js). */
 export default function SigmaBrowser() {
   const on = useFeature('sigma-navegador');
   const { run, form, toast } = useUi();
   const load = useLoad(() => rp(AT), [on], { live: false });
   const [asking, setAsking] = useState(false);
   const { reload } = load;
-  // O programa conta como está a cada poucos segundos; a tela acompanha enquanto está à vista.
+  // O estado e o histórico vêm do servidor: a tela acompanha enquanto está à vista.
   useEffect(() => { if (!on) return undefined; const t = setInterval(() => { if (!document.hidden) reload(); }, 3000); return () => clearInterval(t); }, [on, reload]);
+  useEffect(() => { if (!on) return undefined; startDirect(); window.addEventListener('sigma-direct', reload); return () => window.removeEventListener('sigma-direct', reload); }, [on, reload]);
   const back = <a className="btn" href="#/paineis"><Icon name="chevron-left" />Painéis</a>;
   if (!on) return <Page title="Sigma no navegador" actions={back}><Empty icon="lock" title="Ainda não liberado para a sua conta" text="Esta novidade está em teste com algumas contas." /></Page>;
 
-  const b = load.data?.browser; const ops = load.data?.operations || [];
+  const mine = savedLink(); const b = mine ? load.data?.browser : null; const ops = load.data?.operations || [];
   const open = ops.find((o) => ['queued', 'running'].includes(o.status)); const ready = ops.find((o) => o.kind === 'clientes' && o.hasResult);
   const trial = ops.find((o) => o.kind === 'teste' && o.hasResult);
   const renewed = new Map(ops.filter((o) => ready && o.kind === 'renovar' && o.status === 'done' && o.createdAt > ready.createdAt).reverse().map((o) => [o.target, o.summary.until]));
-  const send = (body) => rp(`${AT}/operacoes`, { method: 'POST', body });
+  const send = async (body) => { await kick(); const op = await rp(`${AT}/operacoes`, { method: 'POST', body }); kick(); return op; }; // o sinal antes evita recusa por aba que ficou parada
   const consult = async () => {
     setAsking(true);
     await run(() => send({ id: crypto.randomUUID(), kind: 'clientes' }));
@@ -144,24 +154,22 @@ export default function SigmaBrowser() {
     reload();
   };
   const off = async () => {
-    if (await form({ title: 'Desligar este computador?', submit: 'Sim, desligar', cancel: 'Não', danger: true, fields: [], text: 'O Revenda Pro para de receber dados do Sigma. Nada muda no Sigma. Para voltar, gere um comando novo.', onSubmit: () => rp(AT, { method: 'DELETE' }) })) { toast('Computador desligado.'); reload(); }
+    if (await form({ title: 'Desligar o Sigma?', submit: 'Sim, desligar', cancel: 'Não', danger: true, fields: [], text: 'O token é apagado deste navegador. Nada muda no Sigma. Para voltar, cole um token de novo.', onSubmit: () => rp(AT, { method: 'DELETE' }) })) { forgetDirect(); toast('Sigma desligado.'); reload(); }
   };
   const [label, tone] = STATE[b?.state] || STATE.desligado;
   return (
-    <Page title="Sigma no navegador" sub="Consulte, renove e crie testes no seu Sigma pelo Chrome do seu computador." actions={back}>
+    <Page title="Sigma no navegador" sub="Consulte, renove e crie testes no seu Sigma, direto deste navegador." actions={back}>
       <LoadError load={load} />
-      {load.data && !b && <Connect onDone={reload} />}
+      {load.data && !mine && <Connect onDone={reload} other={load.data.browser?.computer} />}
       {b && (
         <Box icon="monitor" title={b.host} extra={<Badge tone={tone}>{label}</Badge>}>
-          <p className="muted">Computador {b.computer || 'sem nome'} · último sinal {ago(b.lastSeenAt)}</p>
-          {b.text && <Callout icon="info">{b.text}</Callout>}
-          {b.state === 'desligado' && <Callout icon="info">Abra o programa no computador: <code>node index.js https://{b.host} --conectar</code></Callout>}
+          <p className="muted">Usa a internet deste navegador. Funciona enquanto o Revenda Pro estiver aberto aqui.</p>
           <div className="btn-row">
             <button type="button" className="btn primary" disabled={b.state !== 'conectado' || asking || !!open} onClick={consult}><Icon name="refresh-cw" />{open?.kind === 'clientes' ? 'Consultando…' : 'Consultar clientes'}</button>
             <button type="button" className="btn" disabled={b.state !== 'conectado' || asking || !!open} onClick={newTrial}><Icon name="plus" />Novo teste</button>
-            <button type="button" className="btn ghost" onClick={off}>Desligar computador</button>
+            <button type="button" className="btn ghost" onClick={off}>Desligar</button>
           </div>
-          {open && <Callout icon="hourglass">{BUSY[open.kind]}{open.target ? ` ${open.target}.` : ''}{['renovar', 'teste'].includes(open.kind) ? ' Não mexa na janela do Sigma até terminar.' : ''}</Callout>}
+          {open && <Callout icon="hourglass">{BUSY[open.kind]}{open.target ? ` ${open.target}.` : ''}{['renovar', 'teste'].includes(open.kind) ? ' Não feche esta página até terminar.' : ''}</Callout>}
         </Box>
       )}
       {trial && <Trial key={trial.id} op={trial} />}
