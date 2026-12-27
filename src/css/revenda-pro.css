@@ -937,3 +937,4 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .beta-list { display: grid; gap: 12px; } .beta-list p { margin: 0; } .beta-list .btn { justify-self: start; }
 .beta-item { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); } .beta-item p { font-size: 13.5px; color: var(--text-2); }
 .beta-example { margin-bottom: 18px; }
+.pf-token { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 18px; line-height: 1.5; } .tg-check .btn { justify-self: start; }

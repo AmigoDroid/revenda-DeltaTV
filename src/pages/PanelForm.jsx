@@ -10,7 +10,7 @@ import PanelIcon from './PanelIcon.jsx';
 import PanelTypes, { shortLabel } from './PanelTypes.jsx';
 
 const PLACEHOLDER = {
-  xui: 'http://painel.com:8080/CodigoDeAcesso/', xtream: 'http://painel.com:25500', sigma: 'https://seupainel.sigmab.pro',
+  xui: 'http://painel.com:8080/CodigoDeAcesso/', xtream: 'http://painel.com:25500', sigma: 'https://seupainel.sigmab.pro', sigma_login: 'https://seupainel.sigmab.pro',
   chatbot: 'https://painel.com/api/…/renovar', client_api: 'https://painel.com/api', activation: 'https://painel.com/api/api.php',
   neey: 'https://painel.neeyimports.sbs', login: 'https://painel.exemplo.com',
   custom: 'https://painel.com/api/renovar?user={username}&meses={months}&token=SEU_TOKEN',
@@ -54,6 +54,18 @@ function NewPackage({ panel, value, onChange }) {
   );
 }
 
+/** O Sigma não deixou entrar só com usuário e senha: mostra o outro caminho, sem perder o endereço digitado. */
+const NEEDS_TOKEN = ['PANEL_CAPTCHA', 'PANEL_TWO_FACTOR'];
+const TokenSteps = ({ url }) => (
+  <Callout icon="info"><b>Como pegar o token, uma vez só</b>
+    <ol className="pf-token">
+      <li>{/^https:\/\/\S+$/i.test(url) ? <a href={url} target="_blank" rel="noreferrer">Abra o seu Sigma</a> : 'Abra o seu Sigma'} e entre normalmente.</li>
+      <li>No menu, vá em <b>Integrações</b> e depois em <b>API de Revenda</b>.</li>
+      <li>Crie um token e marque as permissões da lista abaixo.</li>
+      <li>Copie o token e cole aqui. Ele só aparece uma vez no Sigma.</li>
+    </ol></Callout>
+);
+
 const Steps = ({ at }) => (
   <ol className="pf-steps" aria-label={`Passo ${at} de 3`}>
     {['Painel', 'Acesso', 'Pronto'].map((label, i) => <li key={label} className={i + 1 < at ? 'is-done' : i + 1 === at ? 'is-on' : ''} aria-current={i + 1 === at ? 'step' : undefined}><i>{i + 1 < at ? <Icon name="check" className="icon--xs" /> : i + 1}</i>{label}</li>)}
@@ -77,7 +89,11 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
     method: panel?.method || '', message: panel?.message || '', body: panel?.body || '', bouquets: panel?.bouquets || '', newPackage: panel?.newPackage || '', packages: panel?.packages || {} });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const top = useRef(null);
+  const [needToken, setNeedToken] = useState(false); // o Sigma pediu captcha ou código no login
+  const [guide, setGuide] = useState(false); // veio do login recusado: mostra o passo a passo do token
+  const top = useRef(null); const problem = useRef(null);
+  useEffect(() => { if (needToken) problem.current?.scrollIntoView?.({ block: 'center' }); }, [needToken]); // o botão do token não fica atrás do rodapé
+  useEffect(() => { if (guide) top.current?.scrollIntoView?.({ block: 'start' }); }, [guide]);
   useEffect(() => { top.current?.scrollIntoView?.({ block: 'start' }); }, [step]);
   const def = types?.[f.type];
   const has = (k) => !!def?.fields.includes(k);
@@ -87,7 +103,8 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
   const shownDns = [...new Map([...(saved?.dns || []), ...added, ...dns].map((d) => [d.id, d])).values()];
   const ownerOf = (id) => panels.find((p) => p.id !== saved?.id && p.dns.some((d) => d.id === id));
   const keep = (k) => (kept[k] ? 'Já salvo. Deixe em branco para manter.' : undefined);
-  const pick = (type) => { setF((s) => ({ ...s, type })); setLogin(null); setError(''); setOwnUrl(false); setStep('access'); };
+  const pick = (type) => { setF((s) => ({ ...s, type })); setLogin(null); setError(''); setOwnUrl(false); setNeedToken(false); setGuide(false); setStep('access'); };
+  const useToken = () => { setF((s) => ({ ...s, type: 'sigma', apiKey: '', userId: '' })); setError(''); setLogin(null); setNeedToken(false); setGuide(true); };
 
   // Cadastra um DNS novo e já deixa marcado. Ele entra no painel junto com os outros, ao salvar.
   const newDns = async () => {
@@ -107,7 +124,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
     try { const r = await rp(`/panels/${id}/check`, { method: 'POST', body: { fresh: true } }); rememberStats(id, r); return r; } catch (ex) { forgetStats(id); return { ok: false, reason: ex.message }; }
   };
   const save = async (e) => {
-    e.preventDefault(); setError(''); setLogin(null); setBusy(true);
+    e.preventDefault(); setError(''); setNeedToken(false); setLogin(null); setBusy(true);
     try {
       const body = { type: f.type };
       for (const k of ['url', 'apiKey', 'secret', 'headers']) if (has(k) && f[k].trim()) body[k] = f[k].trim();
@@ -119,7 +136,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
       const check = next.check || (next.caps?.check && !isLocked(next) ? await tryLogin(next.id) : null);
       setLogin(check);
       if (!panel && (!check || check.ok)) setStep('done'); else if (check?.ok !== false) toast('Painel salvo.');
-    } catch (ex) { setError(ex.message); } finally { setBusy(false); }
+    } catch (ex) { setError(ex.message); setNeedToken(f.type === 'sigma_login' && NEEDS_TOKEN.includes(ex.code)); } finally { setBusy(false); }
   };
   const remove = async () => { if (await removePanel(form, saved)) { toast('Painel removido.'); onSaved?.(); close(); } };
   // Os DNS que entraram agora também ficam marcados, para o próximo Salvar não tirá-los.
@@ -187,18 +204,19 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
       <div className="pf-chosen"><PanelIcon type={f.type} /><b>{shortLabel(def)}</b>
         <button type="button" className="btn small" onClick={() => setStep('type')} disabled={busy}>Trocar</button><p>{def.help}</p></div>
       <form id="panel-form" className="pf-form tg" onSubmit={save} autoComplete="off">
+        {guide && f.type === 'sigma' && <TokenSteps url={f.url.trim()} />}
         {urlField}
         {has('userId') && <Field label={def.labels.userId} icon="user"><input value={f.userId} onChange={set('userId')} required spellCheck={false} autoCapitalize="none" autoComplete="off" maxLength={80} /></Field>}
-        {has('apiKey') && <Secret label={def.labels.apiKey} hint={keep('apiKey')} icon={f.type === 'neey' || f.type === 'login' ? 'lock' : 'key-round'} value={f.apiKey} onChange={set('apiKey')} required={!kept.apiKey} />}
+        {has('apiKey') && <Secret label={def.labels.apiKey} hint={keep('apiKey')} icon={['neey', 'login', 'sigma_login'].includes(f.type) ? 'lock' : 'key-round'} value={f.apiKey} onChange={set('apiKey')} required={!kept.apiKey} />}
         {has('secret') && <Secret label={def.labels.secret} hint={keep('secret')} value={f.secret} onChange={set('secret')} required={!kept.secret} />}
         {f.type === 'login' && (f.url ? /^http:/i.test(f.url.trim()) : saved?.insecure) && <Callout>Este endereço usa http, sem cadeado: a sua senha do painel vai sem proteção pela internet. Se o painel abrir com https://, use esse.</Callout>}
         {has('bouquets') && <Field label={def.labels.bouquets} hint="Ex.: 1, 2, 5. São os canais que um cliente criado por aqui recebe."><input value={f.bouquets} onChange={set('bouquets')} spellCheck={false} maxLength={300} /></Field>}
-        {f.type === 'sigma' && !saved?.legacy && <details className="pf-more"><summary>Permissões do token</summary>
+        {f.type === 'sigma' && !saved?.legacy && <details className="pf-more" open={guide || undefined}><summary>Permissões do token</summary>
           <p className="muted tg-note">Ao criar o token no Sigma, marque estas. Deixe <b>sem restrição de IP</b>, ou libere só o IP da VPS do DeltaTV.</p>
           <ul className="pf-scopes">{def.scopes.map(([k, what]) => <li key={k}><code>{k}</code><span>{what}</span></li>)}</ul></details>}
         {f.type === 'sigma' && saved?.legacy && <Callout icon="info">Este painel ainda usa o token de integração antigo, que só renova. Cole aqui um token da <b>API de Revenda</b> para também ver, criar e editar os clientes.</Callout>}
-        {has('packages') && f.type === 'sigma' && saved?.type === 'sigma' && !saved.legacy && <SigmaPackages panel={saved} value={f.packages} onChange={(packages) => setF((s) => ({ ...s, packages }))} />}
-        {has('packages') && (f.type !== 'sigma' || saved?.legacy) && (
+        {has('packages') && ['sigma', 'sigma_login'].includes(f.type) && saved?.type === f.type && !saved.legacy && <SigmaPackages panel={saved} value={f.packages} onChange={(packages) => setF((s) => ({ ...s, packages }))} />}
+        {has('packages') && (!['sigma', 'sigma_login'].includes(f.type) || saved?.legacy) && (
           <fieldset className="pf-group">
             <legend>Pacote de cada período{def.packagesRequired || saved?.legacy ? '' : ' (opcional)'}</legend>
             <div className="tg-grid">
@@ -218,7 +236,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
         {lateDns ? <details className="pf-more"><summary>Escolher ou cadastrar os DNS agora (opcional)</summary><p className="muted tg-note">Ao conectar, o painel informa os DNS dele, e os que você já tem entram sozinhos.</p>{dnsList}</details>
           : <fieldset className="pf-group"><legend>DNS deste painel</legend>{dnsList}</fieldset>}
 
-        {error && <div className="tg-check bad" role="alert"><b><Icon name="circle-alert" />{error}</b></div>}
+        {error && <div className="tg-check bad" role="alert" ref={problem}><b><Icon name="circle-alert" />{error}</b>{needToken && <><span>Dá para ligar pelo token, que você cria uma vez no seu Sigma. A próxima tela mostra onde.</span><button type="button" className="btn small" onClick={useToken}>Ligar pelo token</button></>}</div>}
         {login && <div className={`tg-check ${login.ok ? 'ok' : 'bad'}`} role="status"><b><Icon name={login.ok ? 'circle-check' : 'circle-alert'} />{login.ok ? ['Acesso certo', login.clients != null && `${login.clients} cliente${login.clients === 1 ? '' : 's'} no painel`].filter(Boolean).join(' · ') : login.reason}</b>
           {!login.ok && <span>O painel ficou salvo, mas ainda não funciona. Corrija e tente de novo.</span>}</div>}
       </form>
