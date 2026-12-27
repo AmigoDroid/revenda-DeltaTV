@@ -1,3 +1,4 @@
+import { DueNotice } from './Vencimentos.jsx';
 import { useEffect, useState } from 'react';
 import { rp } from '../api.js';
 import { day, money, whatsapp } from '../format.js';
@@ -125,6 +126,7 @@ export default function Clients({ me, reload, sub }) {
         <button type="button" className="btn" onClick={merge.suggestions} title="Cliente com várias TVs em cadastros separados"><Icon name="users" />Juntar cadastros</button>
         <button type="button" className="btn primary" onClick={() => activate()}><Icon name="plus" />Ativar TV e cadastrar cliente</button>
       </div>}>
+      <DueNotice />
       {summary.data && (
         <div className="stats cl-stats">
           <Stat label="TVs ativas" value={summary.data.tvs ?? '—'} hint={summary.data.online != null ? `${summary.data.online} ligada(s) agora` : ''} />

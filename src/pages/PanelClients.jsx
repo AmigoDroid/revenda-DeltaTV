@@ -1,3 +1,4 @@
+import { applyDates } from './Vencimentos.jsx';
 import { useEffect, useState } from 'react';
 import { rp } from '../api.js';
 import { money, whatsapp } from '../format.js';
@@ -142,7 +143,7 @@ export default function PanelClients({ panel, me, history = null, actions = null
     const cards = [...new Map(c.tvs.filter((t) => t.clientId && t.dueDate !== c.until).map((t) => [t.clientId, t])).values()];
     if (await form({
       title: 'Usar o vencimento do painel?', submit: 'Sim, atualizar a ficha', cancel: 'Não', text: `A ficha no DeltaTV passa de ${br(cards[0].dueDate)} para ${br(c.until)}. O painel IPTV não muda.`,
-      onSubmit: async () => { for (const t of cards) await rp(`/clients/${t.clientId}`, { method: 'PATCH', body: { dueDate: c.until } }); },
+      onSubmit: async () => { const r = await applyDates(cards.map((t) => ({ clientId: t.clientId, de: t.dueDate || null, para: c.until })), true); const no = r.itens.find((x) => !x.ok); if (no) throw new Error(no.motivo); },
     })) done('Ficha atualizada.');
   };
 

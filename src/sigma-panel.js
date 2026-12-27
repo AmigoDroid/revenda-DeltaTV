@@ -55,8 +55,9 @@ export function sigmaAsk(id) {
   }
   /** Leva o vencimento para as fichas deste cliente no DeltaTV. */
   async function syncCard(username, until) {
-    if (!until) return; const dueDate = isoDay(until);
-    for (const cid of new Set(tvs.filter((t) => t.username === username && t.clientId && t.dueDate !== dueDate).map((t) => t.clientId))) await rp(`/clients/${cid}`, { method: 'PATCH', body: { dueDate } }).catch(() => {}); // a tela mostra a diferença
+    if (!until) return; const para = isoDay(until);
+    const cards = new Map(tvs.filter((t) => t.username === username && t.clientId && (t.dueDate || null) !== para).map((t) => [t.clientId, t]));
+    if (cards.size) await rp('/due-sync/apply', { method: 'POST', body: { lido: true, confirm: true, itens: [...cards.values()].slice(0, 50).map((t) => ({ clientId: t.clientId, de: t.dueDate?.slice(0, 10) || null, para })) } }).catch(() => {}); // a tela mostra a diferença
   }
   async function codeOf(providerId) {
     const c = (await rp('/codes')).data.find((x) => x.providerId === providerId && x.status !== 'revoked' && !x.revokedAt && !(x.expiresAt && Date.parse(x.expiresAt) < Date.now()));

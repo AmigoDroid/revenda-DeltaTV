@@ -11,7 +11,7 @@ import { Icon } from './icons.jsx';
 import { useUi } from './ui.jsx';
 
 const POLL_MS = 45000;
-const ICON = { payment: 'wallet', credits: 'layers', renewal: 'calendar', ticket: 'message-circle', network: 'users', plan: 'hourglass', comunicado: 'megaphone' };
+const ICON = { payment: 'wallet', credits: 'layers', renewal: 'calendar', 'due-sync': 'calendar', ticket: 'message-circle', network: 'users', plan: 'hourglass', comunicado: 'megaphone' };
 const TONE = { success: 'ok', warning: 'bad', important: 'warn', info: 'info' };
 
 function useOutside(ref, onOut) {
