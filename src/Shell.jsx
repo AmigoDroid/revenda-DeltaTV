@@ -1,3 +1,4 @@
+import { BetaChip } from './features.jsx';
 import { Avatar } from './avatar.jsx';
 import { realtimeConnected } from './realtime.js';
 import { logoSrc, useBrand } from './brand.jsx';
@@ -165,6 +166,7 @@ export default function Shell({ me, nav, route, sub, panels = null, children, ba
       <aside className="side" id="sidebar" aria-label="Menu principal">
         <div className="side-brand">
           <a className="side-logo" href="#/painel" aria-label="Painel"><img src={logoSrc(brand) || '/brand.svg?v=2'} alt="" className={logoSrc(brand) ? 'is-custom' : undefined} /><span>{brand?.name || 'DeltaTV'}<small>Revenda Pro</small></span></a>
+          {me.beta && <BetaChip testing={me.testing} />}
         </div>
         <nav className="side-nav">
           {nav.filter((p) => !p.hidden).map((p) => (
