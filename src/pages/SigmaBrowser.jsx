@@ -36,17 +36,29 @@ const statusText = (s) => ({ ACTIVE: 'Ativo', INACTIVE: 'Bloqueado' })[s] || s |
 const partial = (s) => s?.total != null && s.read < s.total;
 
 const SCOPES = [['customers.read', 'ver clientes'], ['packages.read', 'ver pacotes'], ['customers.renew', 'renovar'], ['customers.create', 'criar'], ['customers.update', 'editar'], ['customers.delete', 'apagar']];
-function Connect({ onDone, other }) {
-  const old = savedLink(); // sessão vencida: já traz o endereço e o usuário
-  const [f, setF] = useState({ url: old?.origin || '', username: old?.username || '', password: '', code: '', token: '' });
+function Connect({ onDone, other, saved }) {
+  const old = savedLink(); const { toast } = useUi(); // sessão vencida: já traz o endereço e o usuário
+  const [kept, setKept] = useState(saved || null); const [save, setSave] = useState(true);
+  const [f, setF] = useState({ url: old?.origin || kept?.origin || '', username: old?.username || kept?.username || '', password: '', code: '', token: '' });
   const [ask2fa, setAsk2fa] = useState(false); const [byToken, setByToken] = useState(false); const [capFailed, setCapFailed] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
+  const useKept = !!kept && kept.origin === originOf(f.url) && kept.username === f.username.trim(); // a senha salva só vale para o mesmo endereço e usuário
   const capBox = useRef(null); const origin = originOf(f.url); const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
   const go = async (e) => {
     e.preventDefault(); setBusy(true); setError('');
-    try { await connectDirect(byToken ? { address: f.url, token: f.token } : { address: f.url, username: f.username, password: f.password, code: ask2fa ? f.code : '' }, () => rp(`${AT}/codigo`, { method: 'POST' }), capBox.current); await onDone(); }
+    const access = { origin: originOf(f.url), username: f.username.trim() };
+    try {
+      const password = byToken ? '' : f.password || (await rp(`${AT}/acesso/usar`, { method: 'POST', body: access })).password;
+      await connectDirect(byToken ? { address: f.url, token: f.token } : { address: f.url, username: f.username, password, code: ask2fa ? f.code : '' }, () => rp(`${AT}/codigo`, { method: 'POST' }), capBox.current);
+      if (!byToken) { // só depois de o Sigma aceitar
+        try { if (!save) { if (kept) await rp(`${AT}/acesso`, { method: 'DELETE' }); } else if (f.password) await rp(`${AT}/acesso`, { method: 'PUT', body: { ...access, password } }); }
+        catch { toast(save ? 'Conectou, mas não consegui salvar o acesso.' : 'Conectou, mas não consegui apagar o acesso salvo.', 'bad'); }
+      }
+      await onDone();
+    }
     catch (ex) { setError(ex.message); if (ex.code2fa) setAsk2fa(true); if (ex.cap) setCapFailed(true); setBusy(false); }
   };
+  const forget = async () => { try { await rp(`${AT}/acesso`, { method: 'DELETE' }); setKept(null); setF((s) => ({ ...s, password: '' })); toast('Acesso salvo apagado.'); } catch (ex) { toast(ex.message, 'bad'); } };
   return (
     <Card icon="link" title={old ? 'Entrar no Sigma de novo' : 'Conectar o Sigma'}>
       <form className="sb-form" onSubmit={go} autoComplete="off">
@@ -54,7 +66,8 @@ function Connect({ onDone, other }) {
         <Field label="Endereço do Sigma" icon="link"><input value={f.url} onChange={set('url')} placeholder="https://seu-sigma.com" required spellCheck={false} autoCapitalize="none" maxLength={300} /></Field>
         {!byToken && <>
           <Field label="Usuário do Sigma" icon="user"><input value={f.username} onChange={set('username')} required spellCheck={false} autoCapitalize="none" autoComplete="off" maxLength={128} /></Field>
-          <Secret label="Senha do Sigma" value={f.password} onChange={set('password')} required maxLength={200} />
+          <Secret label="Senha do Sigma" value={f.password} onChange={set('password')} required={!useKept} placeholder={useKept ? 'Senha salva' : ''} maxLength={200} />
+          <label className="sb-save"><input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} /> Salvar endereço, usuário e senha</label>
           {ask2fa && <Field label="Código em duas etapas" icon="shield-check"><input value={f.code} onChange={set('code')} required inputMode="numeric" autoComplete="one-time-code" maxLength={12} /></Field>}
           <div ref={capBox} className="sb-cap" aria-live="polite" />
         </>}
@@ -66,8 +79,9 @@ function Connect({ onDone, other }) {
           </ol></>}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="btn-row"><button className="btn primary" disabled={busy}>{busy ? 'Conectando…' : 'Conectar'}</button>
-          {(capFailed || byToken) && <button type="button" className="btn ghost" disabled={busy} onClick={() => { setByToken(!byToken); setError(''); }}>{byToken ? 'Usar usuário e senha' : 'Conectar com token'}</button>}</div>
-        <Callout icon="shield-check">{byToken ? 'O token fica guardado só neste navegador.' : 'A senha vai direto para o Sigma e não fica guardada. A sessão fica só neste navegador e termina depois de 15 minutos sem uso.'} Não use em computador de outras pessoas.</Callout>
+          {(capFailed || byToken) && <button type="button" className="btn ghost" disabled={busy} onClick={() => { setByToken(!byToken); setError(''); }}>{byToken ? 'Usar usuário e senha' : 'Conectar com token'}</button>}
+          {kept && !byToken && <button type="button" className="btn ghost" disabled={busy} onClick={forget}>Apagar acesso salvo</button>}</div>
+        <Callout icon="shield-check">{byToken ? 'O token fica guardado só neste navegador.' : 'O login é feito por este navegador. Se você salvar, o acesso fica cifrado no servidor do Revenda Pro e serve para qualquer aparelho seu. A sessão fica só aqui e termina depois de 15 minutos sem uso.'} Não use em computador de outras pessoas.</Callout>
       </form>
     </Card>
   );
@@ -225,16 +239,16 @@ export default function SigmaBrowser() {
     reload();
   };
   const off = async () => {
-    if (await form({ title: 'Desligar o Sigma?', submit: 'Sim, desligar', cancel: 'Não', danger: true, fields: [], text: 'A sessão é encerrada e apagada deste navegador. Nada muda nos seus clientes. Para voltar, conecte de novo.', onSubmit: () => rp(AT, { method: 'DELETE' }) })) { forgetDirect(); toast('Sigma desligado.'); reload(); }
+    if (await form({ title: 'Desligar o Sigma?', submit: 'Sim, desligar', cancel: 'Não', danger: true, fields: [], text: 'A sessão é encerrada e apagada deste navegador. Nada muda nos seus clientes. O acesso salvo continua; para tirar, use “Apagar acesso salvo” na próxima tela.', onSubmit: () => rp(AT, { method: 'DELETE' }) })) { forgetDirect(); toast('Sigma desligado.'); reload(); }
   };
   const [label, tone] = STATE[b?.state] || STATE.desligado;
   return (
     <Page title="Sigma no navegador" sub="Crie, consulte, edite, renove, bloqueie e apague clientes do seu Sigma, direto deste navegador." actions={back}>
       <LoadError load={load} />
-      {load.data && (!mine || out) && <Connect key={mine ? 'de-novo' : 'novo'} onDone={reload} other={mine ? null : load.data.browser?.computer} />}
+      {load.data && (!mine || out) && <Connect key={mine ? 'de-novo' : 'novo'} onDone={reload} saved={load.data.saved} other={mine ? null : load.data.browser?.computer} />}
       {b && (
         <Box title={<><Mark key={account?.icons.join() || ''} icons={account?.icons} />{b.host}</>} extra={<Badge tone={tone}>{label}</Badge>}>
-          <p className="muted">Usa a internet deste navegador. Funciona enquanto o Revenda Pro estiver aberto aqui.{mine.login ? ' Depois de 15 minutos sem uso, pede a senha de novo.' : ''}</p>
+          <p className="muted">Usa a internet deste navegador. Funciona enquanto o Revenda Pro estiver aberto aqui.{mine.login ? ' Depois de 15 minutos sem uso, pede para conectar de novo.' : ''}</p>
           {account?.error && <p className="muted" role="status">{account.error}</p>}
           {account ? <PanelStats stats={account.stats} action={<button type="button" className="btn small ghost icon-only" onClick={read} disabled={reading} aria-label="Atualizar os números do Sigma" title="Atualizar"><Icon name="refresh-cw" className="icon--sm" /></button>} /> : <div className="ps ps-off" aria-busy={reading}><span>{reading ? 'Lendo a conta no Sigma…' : 'Não consegui ler os números da conta.'}</span></div>}
           <div className="btn-row sb-main">

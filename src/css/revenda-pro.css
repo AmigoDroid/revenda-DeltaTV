@@ -954,6 +954,8 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 /* ============ Sigma no navegador ============ */
 .sb-form { display: grid; gap: 14px; }
 .sb-form .field { max-width: 460px; }
+.sb-save { display: flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
+.sb-save input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
 .sb-cap:empty { display: none; }
 .sb-steps { display: grid; gap: 8px; margin: 10px 0 0; padding-left: 22px; }
 .sb-sub { display: block; margin-top: 2px; font-size: 12.5px; color: var(--text-3); }

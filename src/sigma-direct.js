@@ -4,7 +4,7 @@ import { getSession, serverUrl } from './api.js';
  * rotas da tela do Sigma) ou, como alternativa, com o token da API de Revenda.
  * O servidor do DeltaTV não entra no Sigma: guarda quem pediu, impede pedido repetido e recebe só o resultado.
  *
- * A senha é usada uma vez, no login, e não é guardada. A sessão fica no navegador (localStorage), separada por conta, por 15 minutos sem uso; o token
+ * A senha é usada uma vez, no login, e não fica neste navegador; se a pessoa pedir, a VPS a guarda cifrada (SigmaBrowser.jsx). A sessão fica no navegador (localStorage), separada por conta, por 15 minutos sem uso; o token
  * da API fica até desligar. Os dois só são enviados
  * para o endereço do próprio Sigma. Rotas e formatos: os mesmos do panel-sigma-login.js e do panel-sigma.js no backend. Pedido que muda algo sai uma vez só; na dúvida, relemos o cliente.
  */
@@ -54,7 +54,7 @@ function why(r, what, scope) {
   return `O Sigma recusou ${what} (HTTP ${r.status})${r.said ? `: ${r.said}` : ''}.`;
 }
 /** Recusa clara: para, com o motivo. No login por usuário e senha, 401 é sessão vencida. */
-function refuse(cfg, r, what, scope) { if (cfg.login && r.status === 401) throw new Expired('A sessão do Sigma venceu. Digite a senha de novo.'); stop(cfg.login && r.status === 403 ? `A sua conta do Sigma não tem permissão para ${what}.` : why(r, what, scope)); }
+function refuse(cfg, r, what, scope) { if (cfg.login && r.status === 401) throw new Expired('A sessão do Sigma venceu. Conecte de novo.'); stop(cfg.login && r.status === 403 ? `A sua conta do Sigma não tem permissão para ${what}.` : why(r, what, scope)); }
 const get = async (cfg, path, what, scope) => { const r = await sigma(cfg, path); if (!r.ok) refuse(cfg, r, what, scope); return r; };
 async function all(cfg, path, what, scope) {
   const size = cfg.login ? 'perPage' : 'per_page';
@@ -237,7 +237,7 @@ async function beat() {
   idle();
   const cfg = savedLink(); if (!cfg) return stopDirect(); const out = cfg.login && !cfg.token;
   let op = null;
-  try { op = (await talk(cfg.link, '/sinal', out ? { state: 'login', text: 'A sessão do Sigma venceu. Digite a senha de novo.' } : { state: 'conectado' })).operation; }
+  try { op = (await talk(cfg.link, '/sinal', out ? { state: 'login', text: 'A sessão do Sigma venceu. Conecte de novo.' } : { state: 'conectado' })).operation; }
   catch (e) { if (e.status === 401) { localStorage.removeItem(key()); stopDirect(); tell(); } return undefined; } // desligado no Revenda Pro, ou ligado em outro navegador
   if (!op || working) return undefined;
   touch(cfg); working = true; const changes = !['clientes', 'testes', 'pacotes'].includes(op.kind); if (changes) window.addEventListener('beforeunload', leaving);
