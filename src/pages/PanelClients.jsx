@@ -23,17 +23,22 @@ const FILTERS = {
   noTv: ['Sem TV', (c) => !c.tvs.length],
 };
 
-/** Clientes de um painel IPTV, cruzados com as TVs do Revenda Pro. `caps` (do servidor) diz o que aquele tipo de painel permite; o resto nem aparece. */
-export default function PanelClients({ panel, me }) {
+/**
+ * Clientes de um painel IPTV, cruzados com as TVs do Revenda Pro. `caps` (do servidor) diz o que aquele tipo de painel permite; o resto nem aparece.
+ * `panel.ask`: quem responde no lugar do servidor (Sigma, lido por esta página: sigma-panel.js). `history` e `actions`: aba e botões só daquele painel.
+ */
+export default function PanelClients({ panel, me, history = null, actions = null }) {
+  const ask = panel.ask || rp;
   const { form, toast, openDrawer } = useUi();
   const [shown, setShown] = useState(PAGE);
   const [tab, setTab] = useState('live');
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
-  const load = useLoad(() => rp(`/panels/${panel.id}/clients`), [panel.id], { live: false }); // cada leitura entra no painel IPTV: só ao abrir, ao agir ou em Atualizar
+  const load = useLoad(() => ask(`/panels/${panel.id}/clients`), [panel.id], { live: false }); // cada leitura entra no painel IPTV: só ao abrir, ao agir ou em Atualizar
   // TVs do DeltaTV com o usuário da lista de cada uma: só dados daqui, então atualiza em tempo real sem entrar no painel IPTV.
-  const tvLoad = useLoad(() => rp(`/panels/${panel.id}/tvs`), [panel.id]);
+  const tvLoad = useLoad(() => ask(`/panels/${panel.id}/tvs`), [panel.id]);
   useEffect(() => { window.addEventListener('tv-presence', tvLoad.reload); return () => window.removeEventListener('tv-presence', tvLoad.reload); }, [tvLoad.reload]);
+  useEffect(() => { if (!panel.ask) return undefined; window.addEventListener('sigma-paid', load.reload); return () => window.removeEventListener('sigma-paid', load.reload); }, [panel.ask, load.reload]);
   const tv = useTvMenu(notifyChanged);
   const details = useDetails();
   useEffect(() => { if (load.data?.account) rememberStats(panel.id, { ...load.data.account, clients: load.data.clients.length }); }, [load.data, panel.id]);
@@ -63,21 +68,21 @@ export default function PanelClients({ panel, me }) {
 
   const create = () => openDrawer({ kicker: 'Criar no painel', title: 'Novo cliente', meta: panel.name, body: ({ close }) => <NewPanelClient panel={panel} caps={caps} close={close} onCreated={load.reload} /> });
 
-  const renew = async (c) => {
-    let r; let packs = null;
+  const renew = async (c, again = '') => {
+    let r; let packs = null; let warn = '';
     if (caps.period === 'package') {
-      try { packs = (await rp(`/panels/${panel.id}/packages`)).packages.filter((p) => p.months && (!p.serverId || p.serverId === c.serverId)); } catch (ex) { toast(ex.message, 'bad'); return; }
+      try { packs = (await ask(`/panels/${panel.id}/packages`)).packages.filter((p) => p.months && (!p.serverId || p.serverId === c.serverId)); } catch (ex) { toast(ex.message, 'bad'); return; }
       if (!packs.length) { toast('Não há pacote pago, com período em meses, para este cliente.', 'bad'); return; }
     }
     if (!packs && !caps.months.length) { toast('Informe os IDs dos pacotes em Painéis → Editar e testar.', 'bad'); return; }
     if (await form({
-      title: `Renovar ${c.name || c.username}`, submit: 'Renovar',
-      text: `${c.trial ? 'Este cliente é teste e vira oficial. ' : ''}${c.expired || c.trial ? 'O período conta a partir de hoje.' : `O período soma ao vencimento atual (${br(c.until)}).`} Renova de verdade no painel IPTV.${caps.spends && c.screens > 1 ? ` São ${c.screens} telas: o painel pode cobrar mais créditos.` : ''}`,
+      title: `Renovar ${c.name || c.username}${again ? ' de novo?' : ''}`, submit: again ? 'Sim, renovar de novo' : 'Renovar', danger: !!again,
+      text: `${again ? `${again} ` : ''}${c.trial ? 'Este cliente é teste e vira oficial. ' : ''}${c.expired || c.trial ? 'O período conta a partir de hoje.' : `O período soma ao vencimento atual (${br(c.until)}).`} Renova de verdade no painel IPTV.${caps.spends && c.screens > 1 ? ` São ${c.screens} telas: o painel pode cobrar mais créditos.` : ''}`,
       fields: [packs
         ? { name: 'pack', label: 'Pacote', value: (packs.find((p) => p.id === c.packageId) || packs.find((p) => p.name === c.package) || packs[0]).id, options: packs.map((p) => [p.id, `${p.name} · ${p.months === 1 ? '1 mês' : `${p.months} meses`}${p.credits ? ` · ${p.credits} crédito${p.credits === 1 ? '' : 's'}` : ''}`]) }
         : { name: 'months', label: 'Período', value: caps.months[0], options: PERIODS.filter(([m]) => caps.months.includes(m)) }, ...cardField(c)],
-      onSubmit: async (v) => { const p = packs?.find((x) => x.id === v.pack); r = await rp(`${base}/renew`, { method: 'POST', body: { username: c.username, months: p ? p.months : Number(v.months), ...(p ? { packageId: p.id } : {}), syncCard: v.card === 'yes', confirm: true } }); },
-    })) done(r.until ? `Renovado: vence em ${br(r.until)}.` : 'O painel confirmou a renovação, mas não informou a nova data. Confira uma vez no painel.');
+      onSubmit: async (v) => { const p = packs?.find((x) => x.id === v.pack); try { r = await ask(`${base}/renew`, { method: 'POST', body: { username: c.username, months: p ? p.months : Number(v.months), ...(p ? { packageId: p.id } : {}), ...(again ? { again: true } : {}), syncCard: v.card === 'yes', confirm: true } }); } catch (e) { if (e.code !== 'SIGMA_RENEW_AGAIN') throw e; warn = e.message; } },
+    })) { if (warn) return void renew(c, warn); done(r.until ? `Renovado: vence em ${br(r.until)}.` : 'O painel confirmou a renovação, mas não informou a nova data. Confira uma vez no painel.'); }
   };
 
   const edit = async (c) => {
@@ -111,7 +116,7 @@ export default function PanelClients({ panel, me }) {
         if (can('priceCents') && (price || 0) !== (c.priceCents || 0)) patch.priceCents = price || 0;
         if (can('notes') && v.notes.trim() !== c.notes.trim()) patch.notes = v.notes.trim();
         if (!Object.keys(patch).length) throw new Error('Você não mudou nada.');
-        saved = await rp(base, { method: 'PATCH', body: { panelClientId: c.id, username: c.username, patch, syncCard: v.card === 'yes' } });
+        saved = await ask(base, { method: 'PATCH', body: { panelClientId: c.id, username: c.username, patch, syncCard: v.card === 'yes' } });
       },
     })) { done('Cliente atualizado no painel.'); if (saved.warning) toast(saved.warning, 'bad'); }
   };
@@ -122,17 +127,17 @@ export default function PanelClients({ panel, me }) {
       title: `Dias de cortesia para ${c.name || c.username}`, submit: 'Dar os dias',
       text: `Soma dias grátis ao vencimento${c.until ? ` (${br(c.until)})` : ''} no painel IPTV. Não dá para desfazer por aqui.`,
       fields: [{ name: 'days', label: 'Quantos dias', type: 'number', value: 1, min: 1, max: 365, required: true }, ...cardField(c)],
-      onSubmit: async (v) => { r = await rp(`${base}/courtesy`, { method: 'POST', body: { panelClientId: c.id, username: c.username, days: Number(v.days), syncCard: v.card === 'yes', confirm: true } }); },
+      onSubmit: async (v) => { r = await ask(`${base}/courtesy`, { method: 'POST', body: { panelClientId: c.id, username: c.username, days: Number(v.days), syncCard: v.card === 'yes', confirm: true } }); },
     })) done(`Pronto: vence em ${br(r.until)}.`);
   };
   const resync = async (c) => {
     if (await form({
       title: `Sincronizar ${c.name || c.username}?`, submit: 'Sincronizar', text: 'Use quando o cliente está certo no painel, mas a lista não abre. O painel manda o cadastro de novo para o servidor. O vencimento não muda.',
-      onSubmit: () => rp(`${base}/resync`, { method: 'POST', body: { panelClientId: c.id, username: c.username } }),
+      onSubmit: () => ask(`${base}/resync`, { method: 'POST', body: { panelClientId: c.id, username: c.username } }),
     })) toast('Cadastro enviado de novo ao servidor.');
   };
 
-  const access = (c) => openDrawer({ kicker: 'Acesso do cliente', title: c.name || c.username, meta: panel.name, body: () => <Access base={base} c={c} dns={panel.dns} /> });
+  const access = (c) => openDrawer({ kicker: 'Acesso do cliente', title: c.name || c.username, meta: panel.name, body: () => <Access ask={ask} base={base} c={c} dns={panel.dns} /> });
   const useDate = async (c) => {
     const cards = [...new Map(c.tvs.filter((t) => t.clientId && t.dueDate !== c.until).map((t) => [t.clientId, t])).values()];
     if (await form({
@@ -148,13 +153,13 @@ export default function PanelClients({ panel, me }) {
       text: 'Abra o DeltaTV na TV: o MAC aparece na tela. A ficha do cliente é criada com o vencimento do painel.',
       fields: [{ name: 'mac', label: 'MAC da TV', required: true, placeholder: 'AA:BB:CC:DD:EE:FF' }, ...(panel.dns.length > 1 ? [{ name: 'dns', label: 'DNS', value: panel.dns[0].id, options: panel.dns.map((d) => [d.id, d.name]) }] : [])],
       onSubmit: async (v) => {
-        const r = await rp('/mac/panel-activate', { method: 'POST', body: { mac: v.mac.trim(), panelId: panel.id, providerId: v.dns || panel.dns[0].id, panelClientId: c.id } });
+        const r = await ask('/mac/panel-activate', { method: 'POST', body: { mac: v.mac.trim(), panelId: panel.id, providerId: v.dns || panel.dns[0].id, panelClientId: c.id } });
         if (r.clientError) toast(`TV ativada, mas a ficha não foi salva: ${r.clientError}`, 'bad'); else toast(`TV ativada para ${r.name}.`);
       },
     })) { load.reload(); notifyChanged(); }
   };
 
-  const erase = (c, purge) => rp(`${base}/${purge ? 'purge' : 'trash'}`, { method: 'POST', body: { panelClientId: c.id, username: c.username, confirm: true } });
+  const erase = (c, purge) => ask(`${base}/${purge ? 'purge' : 'trash'}`, { method: 'POST', body: { panelClientId: c.id, username: c.username, confirm: true } });
   const confirmField = { name: 'check', label: 'Digite apagar para confirmar', required: true, autoComplete: 'off', autoCapitalize: 'none' };
   const mustType = (v) => { if (plain(v.check).trim() !== 'apagar') throw new Error('Digite a palavra apagar.'); };
   const emptyTrash = async () => {
@@ -163,7 +168,7 @@ export default function PanelClients({ panel, me }) {
       title: 'Esvaziar a lixeira?', submit: n === 1 ? 'Apagar 1 cliente' : `Apagar ${n} clientes`, cancel: 'Não', danger: true,
       text: `${n === 1 ? 'O cliente da lixeira some' : `Os ${n} clientes da lixeira somem`} do painel IPTV e não dá para recuperar.`,
       fields: [confirmField],
-      onSubmit: async (v) => { mustType(v); await rp(`${base}/empty-trash`, { method: 'POST', body: { ids: trash.map((c) => c.id), confirm: true } }); },
+      onSubmit: async (v) => { mustType(v); await ask(`${base}/empty-trash`, { method: 'POST', body: { ids: trash.map((c) => c.id), confirm: true } }); },
     })) { toast('Lixeira esvaziada.'); load.reload(); }
   };
   const trashIt = async (c) => {
@@ -186,17 +191,19 @@ export default function PanelClients({ panel, me }) {
     if (await form({
       title: c.blocked ? `Liberar ${c.name || c.username}?` : `Bloquear ${c.name || c.username}?`, submit: c.blocked ? 'Sim, liberar' : 'Sim, bloquear', cancel: 'Não', danger: !c.blocked,
       text: c.blocked ? 'O cliente volta a funcionar com o mesmo usuário e senha.' : 'O cliente para de funcionar até você liberar. Nada é apagado.',
-      onSubmit: () => rp(`${base}/block`, { method: 'POST', body: { panelClientId: c.id, username: c.username, on: !c.blocked, confirm: true } }),
+      onSubmit: () => ask(`${base}/block`, { method: 'POST', body: { panelClientId: c.id, username: c.username, on: !c.blocked, confirm: true } }),
     })) done(c.blocked ? 'Cliente liberado.' : 'Cliente bloqueado.');
   };
 
   return (
     <div className="pc">
       <div className="pc-top">
-        {caps.trash ? <Tabs tabs={[['live', `Clientes (${clients.length})`], ['trash', `Lixeira${trash ? ` (${trash.length})` : ''}`]]} value={tab} onChange={(k) => { setTab(k); setShown(PAGE); }} /> : <b>{clients.length} cliente{clients.length === 1 ? '' : 's'}</b>}
-        {caps.create && <button type="button" className="btn primary" onClick={create}><Icon name="user-plus" />Novo cliente</button>}
+        {caps.trash || history ? <Tabs tabs={[['live', `Clientes (${clients.length})`], ...(caps.trash ? [['trash', `Lixeira${trash ? ` (${trash.length})` : ''}`]] : []), ...(history ? [['history', 'Histórico']] : [])]} value={tab} onChange={(k) => { setTab(k); setShown(PAGE); }} /> : <b>{clients.length} cliente{clients.length === 1 ? '' : 's'}</b>}
+        <div className="pc-new">{actions}{caps.create && <button type="button" className="btn primary" onClick={create}><Icon name="user-plus" />Novo cliente</button>}</div>
       </div>
       {account && <PanelStats stats={{ ...account, clients: clients.length }} />}
+      {load.data.missing > 0 && <Callout tone="danger" icon="circle-alert">Faltaram {load.data.missing} cliente{load.data.missing === 1 ? '' : 's'} nesta leitura. Toque em Atualizar.</Callout>}
+      {tab === 'history' ? history : <>
       {caps.source === 'local' && <Callout>Este tipo de painel não informa a lista de clientes. Aqui aparecem os que têm TV ativa nos DNS dele.</Callout>}
       {tab === 'live' && <div className="trial-strip pc-chips">
         {Object.entries(FILTERS).filter(([k]) => k !== 'noTv' || caps.source === 'panel').map(([k, [label, fn]]) => <button key={k} type="button" aria-pressed={filter === k} className={`trial-chip${filter === k ? ' on' : ''}`} onClick={() => { setFilter(k); setShown(PAGE); }}>{label} <b>{clients.filter(fn).length}</b></button>)}
@@ -216,6 +223,7 @@ export default function PanelClients({ panel, me }) {
           : <Item key={c.id} c={c} caps={caps} latest={tvLoad.data?.latestVersions} on={{ tvRow, card: tv.edit, renew, edit, courtesy, resync, access, activate, useDate, block, trash: trashIt, purge: purgeIt }} />))}
       </div>
       {rows.length > shown && <button type="button" className="btn pc-more" onClick={() => setShown(shown + PAGE)}>Mostrar mais ({rows.length - shown})</button>}
+      </>}
     </div>
   );
 }
@@ -322,8 +330,8 @@ const TrashItem = ({ c, onPurge }) => (
 );
 
 /** Usuário e senha, buscados só quando a revenda abre esta gaveta. */
-function Access({ base, c, dns }) {
-  const load = useLoad(() => rp(`${base}/access`, { method: 'POST', body: { panelClientId: c.id, username: c.username } }), [c.id], { live: false });
+function Access({ ask, base, c, dns }) {
+  const load = useLoad(() => ask(`${base}/access`, { method: 'POST', body: { panelClientId: c.id, username: c.username } }), [c.id], { live: false });
   if (load.error) return <LoadError load={load} />;
   if (!load.data) return <p className="muted">Buscando no painel…</p>;
   const { username, password, dns: own } = load.data;

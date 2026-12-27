@@ -365,6 +365,7 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .pc-search { flex-wrap: wrap; }
 .pc-search .control { flex: 1 1 220px; }
 .pc-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.pc-new { display: flex; flex-wrap: wrap; gap: 8px; }
 .pc-card .cl-head { grid-template-columns: auto minmax(0, 1fr) auto; }
 .pc-card .cl-avatar { cursor: default; }
 .pc-card .cl-v { overflow-wrap: anywhere; }

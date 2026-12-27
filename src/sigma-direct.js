@@ -114,12 +114,14 @@ function spanOf(p) { const n = Number(p?.duration); const u = String(p?.duration
 const DO = {
   async clientes(cfg) { const { rows, total } = await all(cfg, '/customers', 'a consulta de clientes', 'customers.read'); return { ok: true, clients: rows.filter((c) => !c.deleted_at && c.username).map(view), total }; },
   async testes(cfg) { const list = await trials(cfg); if (!list.length) stop('Este Sigma não tem pacote de teste ativo.'); return { ok: true, tests: list.slice(0, 200).map((p) => ({ id: word(p.id, 80), name: word(p.name, 160), server: word(p.server, 160) })) }; },
-  async renovar(cfg, { username }) {
+  async renovar(cfg, { username, packageId }) {
     const c = await find(cfg, username); if (!c) stop(`Não achei o usuário ${username} no Sigma. Nada foi alterado.`);
     const before = seconds(c.expires_at); if (!before) stop('Este cliente não tem vencimento no Sigma. Renove direto nele.');
-    if (c.is_trial === 'YES') stop('Este cliente ainda é um teste: escolha o pacote direto no Sigma. Nada foi alterado.');
-    const base = Math.max(before, now()); const span = spanOf((await packages(cfg)).find((p) => String(p.id) === String(c.package_id))); const goal = base + HALF_DAY; const moved = (x) => { const u = String(x?.id) === String(c.id) ? seconds(x.expires_at) : null; return u && u >= goal ? u : null; };
-    const r = await sigma(cfg, `/customers/${enc(c.id)}/renew`, { method: 'POST', body: cfg.login ? { package_id: c.package_id, connections: c.connections } : {} }); // sempre no pacote que o cliente já tem
+    if (c.is_trial === 'YES' && !packageId) stop('Este cliente ainda é um teste: escolha o pacote direto no Sigma. Nada foi alterado.');
+    const packs = await packages(cfg); const pack = packs.find((p) => String(p.id) === String(packageId || c.package_id));
+    if (packageId && (!pack || pack.is_trial === 'YES' || (c.server_id && String(pack.server_id) !== String(c.server_id)))) stop('Este pacote não serve para este cliente. Atualize a lista. Nada foi alterado.');
+    const base = Math.max(c.is_trial === 'YES' ? 0 : before, now()); const span = spanOf(pack); const goal = base + HALF_DAY; const moved = (x) => { const u = String(x?.id) === String(c.id) ? seconds(x.expires_at) : null; return u && u >= goal ? u : null; };
+    const r = await sigma(cfg, `/customers/${enc(c.id)}/renew`, { method: 'POST', body: cfg.login ? { package_id: packageId || c.package_id, connections: Number(c.connections) || 1 } : {} }); // o pacote escolhido, ou o que o cliente já tem
     if (!r.ok && r.status >= 400 && r.status < 500) refuse(cfg, r, 'a renovação', 'customers.renew');
     let until = null; for (const ms of [0, 2500, 5000]) { await wait(ms); until = moved(await find(cfg, username).catch(() => null)); if (until) break; }
     // Se a conexão cai sem nenhum byte de resposta, o próprio navegador pode reenviar o pedido por baixo: não dá para impedir, mas dá para notar.
@@ -256,6 +258,19 @@ export async function readCustomer(username) {
   try { const c = await the(cfg, username); return { name: word(c.name, 120), phone: digits(c.whatsapp), notes: word(c.note, 500) }; }
   catch (e) { if (e instanceof Expired) { expire(cfg); tell(); } throw e; }
 }
+
+/* ---------- leitura para a tela do painel: do Sigma direto para esta página ---------- */
+async function reading(fn) {
+  const cfg = savedLink(); if (!cfg?.token) throw new Error('Entre no Sigma de novo.');
+  touch(cfg); try { return await fn(cfg); } catch (e) { if (e instanceof Expired) { expire(cfg); tell(); } throw e; }
+}
+const full = (c) => ({ id: String(c.id), username: word(c.username, 128), name: word(c.name, 160), phone: digits(c.whatsapp), notes: word(c.note, 500), until: seconds(c.expires_at), blocked: c.status === 'INACTIVE', trial: c.is_trial === 'YES',
+  package: word(c.package, 160), packageId: String(c.package_id ?? ''), server: word(c.server, 160), serverId: String(c.server_id ?? ''), screens: screensOf(c.connections) || 1 });
+export const readCustomers = () => reading(async (cfg) => { const { rows, total } = await all(cfg, '/customers', 'a consulta de clientes'); const live = rows.filter((c) => !c.deleted_at && c.username); return { clients: live.map(full), missing: total != null && rows.length < total ? total - rows.length : 0 }; });
+export const readOne = (username) => reading(async (cfg) => { const c = await find(cfg, username); return c && full(c); });
+export const readPackages = () => reading(async (cfg) => (await paid(cfg)).map((p) => ({ id: String(p.id), name: word(p.name, 160), server: word(p.server, 160), serverId: String(p.server_id ?? ''), months: monthsOf(p), screens: screensOf(p.connections), credits: Number(p.credits) > 0 ? Number(p.credits) : 0 })));
+/** Usuário e senha de um cliente, só quando a pessoa pede. */
+export const readAccess = (username) => reading(async (cfg) => { const c = await the(cfg, username); const f = c.password ? c : (await card(cfg, c.id)).data; if (!f?.password) stop('O Sigma não mostrou a senha deste cliente.'); return { username, password: String(f.password), until: seconds(c.expires_at), trial: c.is_trial === 'YES', name: word(c.name, 120), phone: digits(c.whatsapp) }; });
 
 /** Uso de verdade (pedido ou ficha aberta) recomeça a contagem; o sinal de vida não conta. */
 const touch = (cfg) => { const now = savedLink(); if (now?.login && now.token && now.token === cfg.token) localStorage.setItem(key(), JSON.stringify({ ...now, keepUntil: Date.now() + KEEP_MS })); };

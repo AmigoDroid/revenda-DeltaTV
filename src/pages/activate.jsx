@@ -184,11 +184,11 @@ export function NewPanelClient({ panel, caps, close, onCreated }) {
     <Field label="MAC da TV (opcional)" icon="tv" hint="Em branco, cria só no painel. A TV pode ser ativada depois."><input placeholder="AA:BB:CC:DD:EE:FF" spellCheck={false} {...bind('mac')} /></Field>
     <MacScan onMac={(mac) => setF((s) => ({ ...s, mac }))} />
   </>;
-  return <PanelClient makers={panel.dns.length ? panel.dns.map((d) => ({ panelId: panel.id, caps, providerId: d.id, name: d.name })) : [{ panelId: panel.id, caps, providerId: '', name: panel.name }]} f={f} bind={bind} macField={panel.dns.length ? macField : null} close={close} macOptional onCreated={onCreated} />;
+  return <PanelClient ask={panel.ask} makers={panel.dns.length ? panel.dns.map((d) => ({ panelId: panel.id, caps, providerId: d.id, name: d.name })) : [{ panelId: panel.id, caps, providerId: '', name: panel.name }]} f={f} bind={bind} macField={panel.dns.length ? macField : null} close={close} macOptional onCreated={onCreated} />;
 }
 
 /** Cliente novo (não é teste): cria no painel IPTV, ativa a TV e cadastra a ficha. */
-function PanelClient({ makers, f, bind, tabs = null, macField, close, macOptional = false, onCreated }) {
+function PanelClient({ ask = rp, makers, f, bind, tabs = null, macField, close, macOptional = false, onCreated }) {
   const { toast } = useUi();
   const [dns, setDns] = useState(makers[0].providerId);
   const [pkg, setPkg] = useState('');
@@ -199,7 +199,7 @@ function PanelClient({ makers, f, bind, tabs = null, macField, close, macOptiona
   const [error, setError] = useState('');
   const [made, setMade] = useState(null);
   const { panelId, caps } = makers.find((m) => m.providerId === dns);
-  const packs = useLoad(() => (caps.packages ? rp(`/panels/${panelId}/packages`) : Promise.resolve({ period: 'months', packages: [] })), [panelId], { live: false });
+  const packs = useLoad(() => (caps.packages ? ask(`/panels/${panelId}/packages`) : Promise.resolve({ period: 'months', packages: [] })), [panelId], { live: false });
   const list = packs.data?.packages || [];
   const vods = packs.data?.vods || [];
   const maxScreens = packs.data?.maxScreens || 10;
@@ -209,7 +209,7 @@ function PanelClient({ makers, f, bind, tabs = null, macField, close, macOptiona
   const submit = async (e) => {
     e.preventDefault(); setError(''); setBusy(true);
     try {
-      setMade(await rp('/mac/panel-client', { method: 'POST', body: { mac: f.mac.trim() || null, panelId, ...(f.mac.trim() ? { providerId: dns } : {}), name: f.name.trim(), phone: f.phone.trim() || null, packageName: pkg, ...(vod ? { vodPackage: vod } : {}),
+      setMade(await ask('/mac/panel-client', { method: 'POST', body: { mac: f.mac.trim() || null, panelId, ...(f.mac.trim() ? { providerId: dns } : {}), name: f.name.trim(), phone: f.phone.trim() || null, packageName: pkg, ...(vod ? { vodPackage: vod } : {}),
         connections: Number(screens), months: byPackage ? list.find((p) => p.id === pkg)?.months || 1 : Number(months), priceCents: f.price === '' ? null : Math.round(Number(f.price) * 100) } }));
       notifyChanged(); onCreated?.();
     } catch (ex) { setError(ex.message); } finally { setBusy(false); }
@@ -240,7 +240,7 @@ function PanelClient({ makers, f, bind, tabs = null, macField, close, macOptiona
       {vods.length > 1 && <Field label="Filmes e séries"><select value={vod} onChange={(e) => setVod(e.target.value)}><option value="">Padrão do painel</option>{vods.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>}
       {!byPackage && <Field label="Período"><select value={months} onChange={(e) => setMonths(e.target.value)}>{PERIODS.filter(([v]) => caps.months.includes(v)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>}
       {caps.screens && (!byPackage || packs.data?.screens) && <Field label="Telas" hint={packs.data?.maxScreens ? `Sua conta permite até ${maxScreens}.` : undefined}><input type="number" min="1" max={maxScreens} required value={screens} onChange={(e) => setScreens(e.target.value)} /></Field>}
-      <Field label="Valor mensal (R$)"><input type="number" min="0" step="0.01" {...bind('price')} /></Field>
+      {(!caps.priceOnCard || f.mac.trim()) && <Field label="Valor mensal (R$)"><input type="number" min="0" step="0.01" {...bind('price')} /></Field>}
       {macOptional && macField}
       {error && <p className="error" role="alert" style={{ marginTop: 12 }}>{error}</p>}
       <div className="drawer-foot" style={{ justifyContent: 'flex-end' }}>
