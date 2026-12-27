@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '../icons.jsx';
 import { rp } from '../api.js';
+import { useFeature } from '../features.jsx';
+import { savedLink } from '../sigma-direct.js';
+import { CAPS as SIGMA, sigmaAsk } from '../sigma-panel.js';
 import { Callout, Field, LoadError, Tabs, notifyChanged, useLoad, useUi } from '../ui.jsx';
 import MacScan from './MacScan.jsx';
+import SigmaEnter from './SigmaEnter.jsx';
 
 /**
  * Ativar dispositivo (gaveta lateral): o cliente entra com o código do seu DNS + usuário e senha dele.
  * `mac` preenchido (botão da linha do aparelho) trava o campo do MAC. Não gasta crédito.
  */
 function ActivateForm({ close, mac: fixedMac = '', client = null, linkTo = null }) {
-  const { toast } = useUi();
+  const { toast } = useUi(); const hasSigma = useFeature('integracao-sigma');
   const load = useLoad(async () => {
-    const [providers, codes, trial, iptv] = await Promise.all([rp('/providers'), rp('/codes'), rp('/trial-generators').catch(() => null), rp('/panels').catch(() => null)]);
+    const [providers, codes, trial, iptv, sigma] = await Promise.all([rp('/providers'), rp('/codes'), rp('/trial-generators').catch(() => null), rp('/panels').catch(() => null), hasSigma ? rp('/panels/integracao-sigma').catch(() => null) : null]);
     const names = new Map(providers.data.map((p) => [p.id, p.name]));
     const live = codes.data.filter((c) => c.status !== 'revoked' && !c.revokedAt && names.has(c.providerId));
     // Teste grátis: só DNS com gerador ligado e com código.
@@ -20,6 +24,11 @@ function ActivateForm({ close, mac: fixedMac = '', client = null, linkTo = null 
     // Cliente novo criado no painel IPTV: só DNS que está num painel que permite criar e tem código.
     const makers = (iptv?.panels || []).filter((p) => p.caps?.create).flatMap((p) => p.dns.filter((d) => live.some((c) => c.providerId === d.id))
       .map((d) => ({ panelId: p.id, caps: p.caps, providerId: d.id, name: `${p.name} · ${d.name}` })));
+    // Painel Sigma: quem cria é esta página, então precisa ter entrado nele (a própria gaveta oferece).
+    for (const p of (sigma?.panels || []).filter((x) => x.status === 'ativo')) {
+      const ask = sigmaAsk(p.id);
+      for (const d of p.dns.filter((x) => live.some((c) => c.providerId === x.id))) makers.push({ panelId: p.id, caps: SIGMA, providerId: d.id, name: `${p.name} · ${d.name}`, ask, sigma: p });
+    }
     return { makers, codes: live.map((c) => [c.code, `${names.get(c.providerId)} (código ${c.code})`]), gens };
   });
   const [f, setF] = useState({
@@ -188,7 +197,7 @@ export function NewPanelClient({ panel, caps, close, onCreated }) {
 }
 
 /** Cliente novo (não é teste): cria no painel IPTV, ativa a TV e cadastra a ficha. */
-function PanelClient({ ask = rp, makers, f, bind, tabs = null, macField, close, macOptional = false, onCreated }) {
+function PanelClient({ ask: given = rp, makers, f, bind, tabs = null, macField, close, macOptional = false, onCreated }) {
   const { toast } = useUi();
   const [dns, setDns] = useState(makers[0].providerId);
   const [pkg, setPkg] = useState('');
@@ -198,8 +207,11 @@ function PanelClient({ ask = rp, makers, f, bind, tabs = null, macField, close, 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [made, setMade] = useState(null);
-  const { panelId, caps } = makers.find((m) => m.providerId === dns);
-  const packs = useLoad(() => (caps.packages ? ask(`/panels/${panelId}/packages`) : Promise.resolve({ period: 'months', packages: [] })), [panelId], { live: false });
+  const { panelId, caps, sigma, ask = given } = makers.find((m) => m.providerId === dns);
+  const [link, setLink] = useState(savedLink);
+  useEffect(() => { const up = () => setLink(savedLink()); window.addEventListener('sigma-direct', up); return () => window.removeEventListener('sigma-direct', up); }, []);
+  const outside = !!sigma && !(link?.token && link.panelId === panelId); // Sigma escolhido, mas sem ter entrado nele
+  const packs = useLoad(() => (outside ? Promise.resolve(null) : caps.packages ? ask(`/panels/${panelId}/packages`) : Promise.resolve({ period: 'months', packages: [] })), [panelId, outside], { live: false });
   const list = packs.data?.packages || [];
   const vods = packs.data?.vods || [];
   const maxScreens = packs.data?.maxScreens || 10;
@@ -211,7 +223,7 @@ function PanelClient({ ask = rp, makers, f, bind, tabs = null, macField, close, 
     try {
       setMade(await ask('/mac/panel-client', { method: 'POST', body: { mac: f.mac.trim() || null, panelId, ...(f.mac.trim() ? { providerId: dns } : {}), name: f.name.trim(), phone: f.phone.trim() || null, packageName: pkg, ...(vod ? { vodPackage: vod } : {}),
         connections: Number(screens), months: byPackage ? list.find((p) => p.id === pkg)?.months || 1 : Number(months), priceCents: f.price === '' ? null : Math.round(Number(f.price) * 100) } }));
-      notifyChanged(); onCreated?.();
+      notifyChanged(); onCreated?.(); if (sigma) window.dispatchEvent(new Event('sigma-paid')); // a tela do painel, se estiver aberta atrás, relê
     } catch (ex) { setError(ex.message); } finally { setBusy(false); }
   };
   if (made) return (
@@ -225,12 +237,14 @@ function PanelClient({ ask = rp, makers, f, bind, tabs = null, macField, close, 
       <div className="btn-row"><button type="button" className="btn" onClick={() => navigator.clipboard?.writeText(`Usuário: ${made.username}\nSenha: ${made.password}`).then(() => toast('Copiado.'), () => toast('Não foi possível copiar.', 'bad'))}>Copiar acesso</button><button type="button" className="btn primary" onClick={close}>Fechar</button></div>
     </div>
   );
+  const pickDns = makers.length > 1 && (!macOptional || f.mac.trim()) && <Field label={macOptional ? 'DNS da TV' : 'Painel'} icon="server"><select value={dns} onChange={(e) => { setDns(e.target.value); setPkg(''); setVod(''); setScreens('1'); setMonths('1'); setError(''); }}>{makers.map((m) => <option key={m.providerId} value={m.providerId}>{m.name}</option>)}</select></Field>;
+  if (outside) return <div>{tabs}{!macOptional && macField}{pickDns}<div className="act-enter"><SigmaEnter key={panelId} panel={sigma} onDone={() => setLink(savedLink())} /></div></div>;
   return (
     <form onSubmit={submit} autoComplete="off">
       {tabs}
       <p className="muted" style={{ margin: '0 0 12px' }}>{macOptional ? 'Cria um cliente oficial no painel IPTV, com usuário e senha gerados na hora.' : 'Cria o cliente no painel IPTV, ativa a TV e cadastra a ficha. Não é teste.'}</p>
       {!macOptional && macField}
-      {makers.length > 1 && (!macOptional || f.mac.trim()) && <Field label="DNS da TV" icon="server"><select value={dns} onChange={(e) => { setDns(e.target.value); setPkg(''); }}>{makers.map((m) => <option key={m.providerId} value={m.providerId}>{m.name}</option>)}</select></Field>}
+      {pickDns}
       <Field label="Nome do cliente" icon="user"><input required autoComplete="off" maxLength={120} {...bind('name')} /></Field>
       <Field label="WhatsApp do cliente" icon="phone"><input type="tel" autoComplete="off" maxLength={30} {...bind('phone')} /></Field>
       {packs.error ? <LoadError load={packs} /> : caps.packages && <Field label="Pacote" hint={packs.data ? (list.length ? undefined : 'Digite o nome igual ao do painel.') : 'Buscando no painel…'}>

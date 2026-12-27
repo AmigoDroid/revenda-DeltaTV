@@ -8,7 +8,8 @@ import { kick, readAccess, readAccount, readCustomers, readOne, readPackages } f
 const OPS = '/panels/navegador/operacoes';
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const isoDay = (sec) => new Date(sec * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Fortaleza' });
-const CAPS = { source: 'panel', create: true, packages: true, screens: false, period: 'package', months: [], edit: ['name', 'phone', 'notes'], block: true, purge: true, trash: false, courtesy: false, resync: false, spends: true, priceOnCard: true };
+/** O que a tela permite num painel Sigma. */
+export const CAPS = { source: 'panel', create: true, packages: true, screens: false, period: 'package', months: [], edit: ['name', 'phone', 'notes'], block: true, purge: true, trash: false, courtesy: false, resync: false, spends: true, priceOnCard: true };
 
 /** Pede uma operação e espera o resultado conferido. Dúvida (unsure) também é erro: a pessoa precisa olhar no Sigma. */
 export async function operate(body) {

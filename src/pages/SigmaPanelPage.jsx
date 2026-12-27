@@ -1,42 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { rp } from '../api.js';
 import { useFeature } from '../features.jsx';
 import { Icon } from '../icons.jsx';
-import { connectDirect, drainPaid, forgetDirect, savedLink, startDirect } from '../sigma-direct.js';
+import { drainPaid, forgetDirect, savedLink, startDirect } from '../sigma-direct.js';
 import { operate, sigmaAsk } from '../sigma-panel.js';
-import { Callout, Card, Empty, Field, LoadError, Page, useLoad, useUi } from '../ui.jsx';
+import { Callout, Card, Empty, LoadError, Page, useLoad, useUi } from '../ui.jsx';
 import PanelClients from './PanelClients.jsx';
 import PanelIcon from './PanelIcon.jsx';
 import { Access, History } from './SigmaBrowser.jsx';
+import SigmaEnter from './SigmaEnter.jsx';
 import { PaidQueue } from './SigmaPanels.jsx';
 
 const AT = '/panels/navegador';
-
-/** O acesso já está salvo no painel, então é um toque. Uma tentativa por clique; código e verificação aparecem se o Sigma pedir. */
-function Enter({ panel, queue, again, onDone }) {
-  const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [ask, setAsk] = useState(false); const [code, setCode] = useState(''); const capBox = useRef(null);
-  const go = async (e) => {
-    e.preventDefault(); setBusy(true); setError('');
-    try {
-      const a = await rp(`/panels/integracao-sigma/paineis/${panel.id}/acesso`, { method: 'POST' });
-      await connectDirect({ address: a.url, username: a.username, password: a.password, code: ask ? code : '', panelId: panel.id }, () => rp(`${AT}/codigo`, { method: 'POST' }), capBox.current);
-      await onDone();
-    } catch (ex) { setError(ex.message); if (ex.code2fa) setAsk(true); setBusy(false); }
-  };
-  return (
-    <Card icon="monitor" title={again ? 'Entrar no Sigma de novo' : 'Entrar no Sigma'}>
-      <form className="sb-form" onSubmit={go} autoComplete="off">
-        <p>{panel.host} · <b className="mono">{panel.username}</b></p>
-        {queue > 0 && <Callout icon="hourglass">{queue === 1 ? 'Há 1 cliente que pagou esperando' : `Há ${queue} clientes que pagaram esperando`} a renovação. Ao entrar, {queue === 1 ? 'ele é renovado' : 'eles são renovados'}.</Callout>}
-        {ask && <Field label="Código em duas etapas" icon="shield-check"><input value={code} onChange={(e) => setCode(e.target.value)} required inputMode="numeric" autoComplete="one-time-code" maxLength={12} /></Field>}
-        <div ref={capBox} className="sb-cap" aria-live="polite" />
-        {error && <p className="error" role="alert">{error}</p>}
-        <div className="btn-row"><button className="btn primary" disabled={busy}>{busy ? 'Entrando…' : queue > 0 ? 'Entrar e renovar quem pagou' : 'Entrar'}</button></div>
-        <p className="muted">Usa a internet deste navegador. A sessão dura enquanto o Revenda Pro estiver aberto.</p>
-      </form>
-    </Card>
-  );
-}
 
 /** Um painel Sigma cadastrado, na mesma tela dos outros painéis (PanelClients.jsx). Quem fala com o Sigma é esta página. */
 export default function SigmaPanelPage({ id, me }) {
@@ -77,7 +52,7 @@ export default function SigmaPanelPage({ id, me }) {
       {(load.error || dnsLoad.error) && <LoadError load={load.error ? load : dnsLoad} />}
       {load.data && !reg && <Empty icon="monitor" title="Painel não encontrado" text="Ele pode ter sido removido. Volte para Painéis." />}
       {!on && <Empty icon="lock" title="Ainda não liberado para a sua conta" text="Esta novidade está em teste com algumas contas." />}
-      {reg && !inside && <Enter panel={reg} queue={queue} again={!!mine} onDone={entered} />}
+      {reg && !inside && <SigmaEnter panel={reg} queue={queue} again={!!mine} onDone={entered} />}
       {reg && !reg.dns.length && <Callout icon="info">Este painel ainda não tem DNS. Em <a href="#/paineis"><b>Painéis</b></a>, toque em “Ligar DNS a este Sigma” para ver as TVs de cada cliente e renovar quem pagar.</Callout>}
       {pending.length > 0 && <Card icon="wallet" title="Renovações pagas" extra={inside && queue > 0 && <button type="button" className="btn small primary" disabled={busy} onClick={renewPaid}><Icon name="refresh-cw" className="icon--sm" />Renovar pagos agora</button>}><div className="card-body"><PaidQueue rows={pending} /></div></Card>}
       {inside && trial && <Access key={trial.id} op={trial} />}
