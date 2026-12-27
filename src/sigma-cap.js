@@ -12,7 +12,9 @@ window.CAP_DISABLE_WIDGET_REF = true;
 
 /** Mostra a verificação em `box` e devolve a aprovação. Erro com `cap: true` traz o código do widget. */
 export async function verify(box, endpoint) {
-  const el = document.createElement('cap-widget'); el.setAttribute('data-cap-api-endpoint', endpoint); box.replaceChildren(el);
+  const el = document.createElement('cap-widget'); el.setAttribute('data-cap-api-endpoint', endpoint);
+  for (const [k, text] of Object.entries({ 'initial-state': 'Verificação do Sigma', 'verifying-label': 'Verificando…', 'solved-label': 'Verificado', 'error-label': 'Não verificado', 'blocked-label': 'Recusado' })) el.setAttribute(`data-cap-i18n-${k}`, text);
+  box.replaceChildren(el);
   try { const r = await el.solve(); if (!r?.token) throw new Error('sem aprovação'); return r.token; }
   catch (e) { throw Object.assign(new Error('O CAP não aprovou.'), { cap: true, code: /^[a-z_]{3,40}$/.test(e?.code || '') ? e.code : 'desconhecido' }); }
 }
