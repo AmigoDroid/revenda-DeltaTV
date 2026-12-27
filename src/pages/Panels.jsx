@@ -11,6 +11,7 @@ import PanelDns from './PanelDns.jsx';
 import PanelSummary from './PanelStats.jsx';
 import { day as dueDay, ExtraBadge, ExtraPay, ExtraStrip, isLocked } from './PanelExtra.jsx';
 import PanelForm, { removePanel } from './PanelForm.jsx';
+import SigmaPanels, { sigmaPanelForm } from './SigmaPanels.jsx';
 import TrialHistory from './TrialHistory.jsx';
 import PanelIntegration from './PanelIntegration.jsx';
 import { useFeature } from '../features.jsx';
@@ -19,6 +20,7 @@ import { useFeature } from '../features.jsx';
 export default function Panels({ sub }) {
   const { form, run, toast, openDrawer } = useUi();
   const canTest = useFeature('teste-integracao');
+  const canResidential = useFeature('integracao-sigma');
   const list = useLoad(async () => {
     const [providers, codes, iptv, trial] = await Promise.all([rp('/providers'), rp('/codes'), rp('/panels'), rp('/trial-generators').catch(() => null)]);
     const live = codes.data.filter((c) => c.status !== 'revoked' && !c.revokedAt);
@@ -66,7 +68,7 @@ export default function Panels({ sub }) {
   };
   const panelForm = (panel = null, startDns = []) => openDrawer({
     kicker: panel ? 'Editar painel' : 'Novo painel', title: panel?.name || 'Adicionar painel', meta: panel ? panel.label : '',
-    body: ({ close }) => <PanelForm key={panel?.id || 'novo'} panel={panel} extra={list.data.extra} types={list.data.types} dns={list.data.providers} panels={panels} startDns={startDns} close={close} onSaved={list.reload} onAddDns={(x, preset) => editServer(null, x, preset)} />,
+    body: ({ close }) => <PanelForm key={panel?.id || 'novo'} panel={panel} extra={list.data.extra} types={list.data.types} dns={list.data.providers} panels={panels} startDns={startDns} close={close} onSaved={list.reload} onAddDns={(x, preset) => editServer(null, x, preset)} onSigma={canResidential ? () => sigmaPanelForm(form) : undefined} />,
   });
   // Cada revenda tem 1 painel incluído. Do segundo em diante, avisa o custo antes de abrir o cadastro.
   const addPanel = async (startDns = []) => {
@@ -195,6 +197,7 @@ export default function Panels({ sub }) {
             </div>
           </section>
         ))}
+        {canResidential && <SigmaPanels />}
         {list.data.loose.length > 0 && (
           <section className="pn-card pn-loose" aria-label="DNS sem painel">
             <header className="pn-head"><span className="cl-avatar pn-ico" style={{ '--h': 220 }} aria-hidden="true"><Icon name="server" /></span>

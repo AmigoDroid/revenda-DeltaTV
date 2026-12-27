@@ -78,7 +78,7 @@ const Steps = ({ at }) => (
  * Adicionar um painel IPTV em três passos (qual é, o acesso, pronto) ou editar um que já existe. O acesso é digitado uma vez só;
  * endereços e chaves ficam cifrados no servidor e não voltam. Quando o Pix do cliente é pago, o DeltaTV renova a linha dele aqui.
  */
-export default function PanelForm({ panel, extra, types, dns, panels, startDns = [], close, onSaved, onAddDns }) {
+export default function PanelForm({ panel, extra, types, dns, panels, startDns = [], close, onSaved, onAddDns, onSigma }) {
   const { toast, form } = useUi();
   const [step, setStep] = useState(panel ? 'access' : 'type');
   const [saved, setSaved] = useState(panel || null);
@@ -109,7 +109,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
   const keep = (k) => (kept[k] ? 'Já salvo. Deixe em branco para manter.' : undefined);
   const pick = (type) => { setFailed(null); setF((s) => ({ ...s, type })); setLogin(null); setError(''); setOwnUrl(false); setNeedToken(false); setGuide(false); setStep('access'); };
   const useToken = () => { setFailed(null); setF((s) => ({ ...s, type: 'sigma', apiKey: '', userId: '' })); setError(''); setLogin(null); setNeedToken(false); setGuide(true); };
-  const goBrowser = () => { close(); window.location.hash = '#/sigma-navegador'; }; // "Sigma no navegador" é opção no seletor, mas leva à página de conectar
+  const goSigma = () => { close(); onSigma?.(); }; // "Sigma" no seletor: fecha o drawer e abre o cadastro do painel Sigma
 
   // Cadastra um DNS novo e já deixa marcado. Ele entra no painel junto com os outros, ao salvar.
   const newDns = async () => {
@@ -152,7 +152,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
     onSaved?.();
   };
 
-  if (step === 'type') return <div className="pf" ref={top}>{!panel && <Steps at={1} />}<PanelTypes types={types} value={f.type} onPick={pick} onBrowser={canBrowse ? goBrowser : undefined} /></div>;
+  if (step === 'type') return <div className="pf" ref={top}>{!panel && <Steps at={1} />}<PanelTypes types={types} value={f.type} onPick={pick} onBrowser={onSigma ? goSigma : undefined} /></div>;
 
   if (step === 'done' && isLocked(saved)) return (
     <div className="pf" ref={top}>

@@ -4,7 +4,7 @@ import PanelIcon from './PanelIcon.jsx';
 
 // O que a revenda precisa ter em mãos para cada tipo. A ordem é a da tela.
 const GROUPS = [
-  ['Com usuário e senha', 'O jeito mais fácil', { neey: 'O endereço já vem pronto', login: 'Endereço, usuário e senha do seu painel', sigma_login: 'O mesmo usuário e senha do seu Sigma' }],
+  ['Com usuário e senha', 'O jeito mais fácil', { neey: 'O endereço já vem pronto', login: 'Endereço, usuário e senha do seu painel' }],
   ['Com chave de API', 'O painel precisa liberar uma chave', { xui: 'Endereço da API e API Key', xtream: 'Só o endereço, com o IP do DeltaTV liberado', sigma: 'Endereço e token da API de Revenda',
     activation: 'Endereço da API e API Key de revenda', client_api: 'URL, token e chave secreta (renew_client)' }],
   ['Com link', 'Para painéis que só têm um link de renovação', { chatbot: 'Link só de renovar, não o de teste', custom: 'Você monta com a documentação do painel' }],
@@ -15,7 +15,8 @@ const level = (caps) => (!caps ? null : caps.source === 'panel' ? (caps.edit?.in
 
 /** Passo 1: qual é o painel. Cada opção diz o que ela pede e até onde o DeltaTV vai com ela. */
 export default function PanelTypes({ types, value, onPick, onBrowser }) {
-  const extra = Object.keys(types || {}).filter((k) => !known.has(k));
+  const HIDDEN = new Set(['sigma_login']); // tipo antigo (entra pela VPS): some do seletor; o Sigma do navegador o substitui
+  const extra = Object.keys(types || {}).filter((k) => !known.has(k) && !HIDDEN.has(k));
   const groups = [...GROUPS, ...(extra.length ? [['Outros', '', Object.fromEntries(extra.map((k) => [k, '']))]] : [])];
   return (
     <div className="pf-types">
@@ -40,7 +41,7 @@ export default function PanelTypes({ types, value, onPick, onBrowser }) {
               {browserHere && (
                 <button type="button" className="pf-type" onClick={onBrowser}>
                   <PanelIcon type="navegador" />
-                  <span className="pf-type-text"><b>Sigma no navegador</b><small>Entrar pelo navegador deste computador, com usuário e senha</small></span>
+                  <span className="pf-type-text"><b>Sigma</b><small>Entra pelo seu navegador ou pelo PC executor, com usuário e senha</small></span>
                   <Icon name="chevron-right" className="icon--sm" />
                 </button>
               )}
