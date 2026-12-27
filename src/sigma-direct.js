@@ -35,7 +35,7 @@ async function sigma({ origin, token, login }, path, { method = 'GET', body } = 
       j = await r.json().catch(() => null);
     } catch { return { ok: false, status: 0, error: '', said: '' }; }
     if (r.status === 429 && turn < 2) { const s = Number(r.headers.get('retry-after')) || 3; if (s <= 20) { await wait(s * 1000); continue; } }
-    return { ok: r.ok && !!j, status: r.status, data: j?.data, meta: j?.meta || j?.pagination || null, error: String(j?.error || ''), said: word(Object.values(j?.errors || {}).flat()[0] || j?.message, 160).split(token).join('•••') };
+    return { ok: r.ok && !!j, status: r.status, data: j?.data, whole: j, meta: j?.meta || j?.pagination || null, error: String(j?.error || ''), said: word(Object.values(j?.errors || {}).flat()[0] || j?.message, 160).split(token).join('•••') };
   }
 }
 const FORBIDDEN = {
@@ -209,6 +209,25 @@ function idle() {
   if (!c.keepUntil) return void touch(c); // sessão guardada antes desta regra
   if (Date.now() < c.keepUntil) return;
   expire(c); sigma(c, '/auth/logout', { method: 'POST', body: {} }); tell();
+}
+
+/** Ícone que o Sigma publica nas configurações abertas; o nome da opção varia, então vale o que parecer ícone ou logo. Quem confirma é a imagem carregar. */
+async function icons(cfg) {
+  const { data } = await sigma({ ...cfg, login: true }, '/settings/public'); const list = [];
+  const add = (v) => { try { const u = new URL(v, `${cfg.origin}/`); if (u.origin === cfg.origin || u.protocol === 'https:' || /^data:image\//i.test(v)) list.push(u.href); } catch { /* não é endereço */ } };
+  const rows = (Array.isArray(data) ? data : []).filter((x) => typeof x?.value === 'string' && (/^(https?:\/\/|\/|data:image\/)/i.test(x.value) || /^[\w./-]+\.(png|jpe?g|webp|svg|ico|gif)$/i.test(x.value)));
+  for (const rule of [/(^|[_-])(fav)?icon([_-]|$)/i, /logo/i]) for (const x of rows) if (rule.test(String(x.variable))) add(x.value);
+  add('/favicon.ico'); return [...new Set(list)].slice(0, 8);
+}
+/** A conta no Sigma: créditos, vencimento, total de clientes e ícone. Vai do Sigma direto para esta tela. Não conta como uso da sessão. */
+export async function readAccount() {
+  const cfg = savedLink(); if (!cfg?.token) return null;
+  const [me, one, marks] = await Promise.all([sigma(cfg, cfg.login ? '/auth/me' : '/me'), sigma(cfg, `/customers?page=1&${cfg.login ? 'perPage' : 'per_page'}=1`), icons(cfg)]);
+  if (cfg.login && me.status === 401) { expire(cfg); tell(); return null; }
+  const a = (me.ok && (me.data || me.whole)) || {}; const m = cfg.login ? a : a.membership || {}; const credits = cfg.login ? a.credits : a.creditsBalance;
+  const due = [m.membership_expiry_at, m.membership_expiry_date].find((v) => /^\d{4}-\d\d-\d\d/.test(v || '')); const member = m.membership_active === 'YES';
+  const total = one.ok && one.meta?.total != null ? Number(one.meta.total) : null;
+  return { icons: marks, error: me.ok ? '' : why(me, 'a consulta da conta', 'me.read'), stats: { credits: credits != null && credits !== '' && Number.isFinite(Number(credits)) ? Number(credits) : null, member, dueDate: member && due ? due.slice(0, 10) : null, clients: Number.isInteger(total) ? total : null } };
 }
 
 let timer = null; let beating = null; let working = false;

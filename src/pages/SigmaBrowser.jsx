@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { rp } from '../api.js';
-import { connectDirect, forgetDirect, kick, originOf, readCustomer, savedLink, startDirect } from '../sigma-direct.js';
+import { connectDirect, forgetDirect, kick, originOf, readAccount, readCustomer, savedLink, startDirect } from '../sigma-direct.js';
 import { ago, dateTime } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, Callout, Card, CopyButton, Empty, Field, LoadError, Page, Secret, Table, useLoad, useUi } from '../ui.jsx';
 import { useFeature } from '../features.jsx';
+import { PanelStats } from './PanelStats.jsx';
 
 const Box = ({ children, ...card }) => <Card {...card}><div className="card-body">{children}</div></Card>;
 
@@ -119,6 +120,20 @@ function Result({ op, version, renewed, onRenew, onEdit, onBlock, onDelete, busy
   );
 }
 
+/** Ícone do painel: o primeiro que carregar; sem nenhum, o desenho padrão. */
+function Mark({ icons }) {
+  const [n, setN] = useState(0);
+  return icons?.[n] ? <img className="sb-mark" src={icons[n]} alt="" referrerPolicy="no-referrer" onError={() => setN(n + 1)} /> : <Icon name="monitor" />;
+}
+/** Créditos, vencimento e clientes da conta. `version` muda depois de cada alteração: ela pode ter gastado crédito. */
+function useAccount(token, version) {
+  const [a, setA] = useState(null); const [busy, setBusy] = useState(false); const turn = useRef(0);
+  const read = async () => { const mine = ++turn.current; setBusy(true); const got = await readAccount().catch(() => null); if (mine === turn.current) { if (got) setA(got); setBusy(false); } };
+  useEffect(() => { setA(null); }, [token]);
+  useEffect(() => { if (token) read(); }, [token, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { account: a, busy, read };
+}
+
 /** Sigma direto deste navegador: ligação, consultas, renovação, testes e histórico. Quem fala com o Sigma é a página (sigma-direct.js). */
 export default function SigmaBrowser() {
   const on = useFeature('sigma-navegador');
@@ -129,10 +144,12 @@ export default function SigmaBrowser() {
   // O estado e o histórico vêm do servidor: a tela acompanha enquanto está à vista.
   useEffect(() => { if (!on) return undefined; const t = setInterval(() => { if (!document.hidden) reload(); }, 3000); return () => clearInterval(t); }, [on, reload]);
   useEffect(() => { if (!on) return undefined; startDirect(); window.addEventListener('sigma-direct', reload); return () => window.removeEventListener('sigma-direct', reload); }, [on, reload]);
+  const mine = savedLink(); const ops = load.data?.operations || [];
+  const { account, busy: reading, read } = useAccount(on ? mine?.token || '' : '', ops.find((o) => !READS.includes(o.kind) && ['done', 'unsure'].includes(o.status))?.id);
   const back = <a className="btn" href="#/paineis"><Icon name="chevron-left" />Painéis</a>;
   if (!on) return <Page title="Sigma no navegador" actions={back}><Empty icon="lock" title="Ainda não liberado para a sua conta" text="Esta novidade está em teste com algumas contas." /></Page>;
 
-  const mine = savedLink(); const out = !!mine?.login && !mine.token; const b = mine && !out ? load.data?.browser : null; const ops = load.data?.operations || [];
+  const out = !!mine?.login && !mine.token; const b = mine && !out ? load.data?.browser : null;
   const open = ops.find((o) => ['queued', 'running'].includes(o.status)); const ready = ops.find((o) => o.kind === 'clientes' && o.hasResult);
   const access = ops.find((o) => ['teste', 'criar'].includes(o.kind) && o.hasResult);
   const version = ops.find((o) => ['criar', 'editar', 'bloquear', 'apagar'].includes(o.kind) && o.status === 'done')?.id;
@@ -216,9 +233,11 @@ export default function SigmaBrowser() {
       <LoadError load={load} />
       {load.data && (!mine || out) && <Connect key={mine ? 'de-novo' : 'novo'} onDone={reload} other={mine ? null : load.data.browser?.computer} />}
       {b && (
-        <Box icon="monitor" title={b.host} extra={<Badge tone={tone}>{label}</Badge>}>
+        <Box title={<><Mark key={account?.icons.join() || ''} icons={account?.icons} />{b.host}</>} extra={<Badge tone={tone}>{label}</Badge>}>
           <p className="muted">Usa a internet deste navegador. Funciona enquanto o Revenda Pro estiver aberto aqui.{mine.login ? ' Depois de 15 minutos sem uso, pede a senha de novo.' : ''}</p>
-          <div className="btn-row">
+          {account?.error && <p className="muted" role="status">{account.error}</p>}
+          {account ? <PanelStats stats={account.stats} action={<button type="button" className="btn small ghost icon-only" onClick={read} disabled={reading} aria-label="Atualizar os números do Sigma" title="Atualizar"><Icon name="refresh-cw" className="icon--sm" /></button>} /> : <div className="ps ps-off" aria-busy={reading}><span>{reading ? 'Lendo a conta no Sigma…' : 'Não consegui ler os números da conta.'}</span></div>}
+          <div className="btn-row sb-main">
             <button type="button" className="btn primary" disabled={b.state !== 'conectado' || asking || !!open} onClick={consult}><Icon name="refresh-cw" />{open?.kind === 'clientes' ? 'Consultando…' : 'Consultar clientes'}</button>
             <button type="button" className="btn" disabled={b.state !== 'conectado' || asking || !!open} onClick={newCustomer}><Icon name="user-plus" />Novo cliente</button>
             <button type="button" className="btn" disabled={b.state !== 'conectado' || asking || !!open} onClick={newTrial}><Icon name="plus" />Novo teste</button>
