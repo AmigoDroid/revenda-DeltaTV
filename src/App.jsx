@@ -13,6 +13,7 @@ import Resellers from './pages/Resellers.jsx';
 import Credits from './pages/Credits.jsx';
 import Account from './pages/Account.jsx';
 import Panels from './pages/Panels.jsx';
+import SigmaBrowser from './pages/SigmaBrowser.jsx';
 import Disabled from './pages/Disabled.jsx';
 import Apps from './pages/Apps.jsx';
 import AppTheme from './pages/AppTheme.jsx';
@@ -32,6 +33,7 @@ const PAGES = [
   { id: 'clientes', icon: 'users', label: 'Clientes e TVs', page: Clients },
   { id: 'paineis', icon: 'layers', label: 'Painéis', page: Panels }, // no menu, a lista dos painéis cadastrados fica embaixo
   { id: 'clientes-painel', icon: 'layers', label: 'Clientes do painel', page: PanelClientsPage, hidden: true }, // cada painel tem o próprio item, dentro de Painéis
+  { id: 'sigma-navegador', icon: 'monitor', label: 'Sigma no navegador', page: SigmaBrowser, hidden: true }, // aberta pelo botão em Painéis
   { id: 'revendas', icon: 'briefcase', label: 'Minhas revendas', page: Resellers, network: true },
   { id: 'codigos', icon: 'server', label: 'DNS e códigos', page: Dns },
   { id: 'whatsapp', icon: 'phone', label: 'WhatsApp', page: WhatsApp },

@@ -2,6 +2,8 @@ import { closeChatDock } from './chatDock.js';
 /** Único ponto de contato com a API. Rotas do serviço: /api/v1/revenda-pro e /api/v1/auth. */
 const BASE = `${(import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '')}/api/v1`;
 const KEY = 'revenda-pro-auth';
+/** Endereço do servidor, para o programa do computador saber com quem falar. */
+export const serverUrl = () => new URL(BASE).origin;
 
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
 let session = read();

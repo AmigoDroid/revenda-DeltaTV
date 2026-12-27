@@ -950,3 +950,12 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .it-renew { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 10px; align-items: start; } .it-renew .field + .field { margin-top: 0; } .it-renew .btn { justify-self: start; }
 .it-report summary { cursor: pointer; color: var(--accent-text); font-size: 13.5px; font-weight: 600; } .it-report pre { max-height: 280px; margin: 8px 0 0; padding: 12px; overflow: auto; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); border-radius: var(--r-md); }
 .it-report .btn-row { flex-wrap: wrap; }
+
+/* ============ Sigma no navegador ============ */
+.sb-steps { display: grid; gap: 16px; margin: 0 0 16px; padding-left: 22px; }
+.sb-steps .field { max-width: 420px; }
+.sb-steps .btn-row { margin-top: 8px; }
+.sb-command { display: flex; gap: 10px; align-items: center; margin-top: 10px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); }
+.sb-command code { flex: 1; min-width: 0; font-size: 12.5px; overflow-wrap: anywhere; }
+.sb-sub { display: block; margin-top: 2px; font-size: 12.5px; color: var(--text-3); }
+.sb-due { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
