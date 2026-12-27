@@ -22,17 +22,18 @@ export default function Panels({ sub }) {
   const canTest = useFeature('teste-integracao');
   const canResidential = useFeature('integracao-sigma');
   const list = useLoad(async () => {
-    const [providers, codes, iptv, trial] = await Promise.all([rp('/providers'), rp('/codes'), rp('/panels'), rp('/trial-generators').catch(() => null)]);
+    const [providers, codes, iptv, trial, sigma] = await Promise.all([rp('/providers'), rp('/codes'), rp('/panels'), rp('/trial-generators').catch(() => null), canResidential ? rp('/panels/integracao-sigma').catch(() => null) : null]);
     const live = codes.data.filter((c) => c.status !== 'revoked' && !c.revokedAt);
     const gens = new Map((trial?.generators || []).filter((g) => g.trialConfigured !== false).map((g) => [g.providerId, g]));
     const dns = providers.data.map((p) => ({ id: p.id, provider: p, ...ownCodes(live, p.id), trial: gens.get(p.id) || null }));
     const byId = new Map(dns.map((d) => [d.id, d]));
-    const used = new Set(iptv.panels.flatMap((p) => p.dns.map((d) => d.id)));
+    const used = new Set([...iptv.panels, ...(sigma?.panels || [])].flatMap((p) => (p.dns || []).map((d) => d.id)));
     return { providers: providers.data, types: iptv.types, extra: iptv.extra, trialPanels: trial?.panels, panels: iptv.panels.map((p) => ({ ...p, rows: p.dns.map((d) => byId.get(d.id)).filter(Boolean) })),
+      sigma: sigma && { ...sigma, panels: sigma.panels.map((p) => ({ ...p, dns: p.dns || [], rows: (p.dns || []).map((d) => byId.get(d.id)).filter(Boolean) })) },
       loose: dns.filter((d) => !used.has(d.id)),
       // Códigos que ficaram sem DNS (servidor excluído sem substituto) continuam visíveis para exclusão.
       orphans: live.filter((c) => !byId.has(c.providerId)) };
-  });
+  }, [canResidential]);
   const panels = list.data?.panels || [];
   const changed = () => { list.reload(); window.dispatchEvent(new Event('panel-config')); };
 
@@ -124,7 +125,7 @@ export default function Panels({ sub }) {
     })) list.reload();
   };
 
-  const dnsRow = (r, panel = null) => (
+  const dnsRow = (r, panel = null, sigma = false) => (
     <div key={r.id} className={`pn-dns${r.provider.status === 'disabled' ? ' is-off' : ''}`}>
       <div className="pn-dns-who">
         <b><Icon name="server" className="icon--sm" />{r.provider.name}{r.provider.status === 'disabled' && <Badge tone="bad">Desativado</Badge>}</b>
@@ -136,7 +137,7 @@ export default function Panels({ sub }) {
       <div className="pn-cell"><small>TVs ativadas</small><span>{r.code ? `${r.code.activationCount ?? 0}${r.code.maxActivations ? ` de ${r.code.maxActivations}` : ''}` : '—'}{r.code?.expiresAt && <em> · código até {day(r.code.expiresAt)}</em>}</span></div>
       <div className="pn-cell"><small>Teste grátis</small><button type="button" className="pn-link" onClick={() => trialSetup(r)}>{!r.trial ? 'Configurar' : r.trial.lastError ? <Badge tone="bad">Com erro</Badge> : r.trial.enabled ? <Badge tone="ok">{r.trial.hours} h · ligado</Badge> : <Badge>Desligado</Badge>}</button></div>
       <div className="pn-dns-act">
-        {!panel && (panels.length
+        {!panel && !sigma && (panels.length
           ? <button type="button" className="btn small primary" onClick={() => moveServer(r)}>Colocar num painel</button>
           : <button type="button" className="btn small primary" onClick={() => addPanel([r.id])}>Adicionar o painel dele</button>)}
         <RowActions items={[
@@ -162,7 +163,7 @@ export default function Panels({ sub }) {
       {list.error && <LoadError load={list} />}
       {!list.data && !list.error && <div className="cl-list" aria-busy="true">{[1, 2].map((i) => <div key={i} className="cl-card cl-skel"><span className="skeleton" /><span className="skeleton" /><span className="skeleton" /></div>)}</div>}
       {list.data && <div className="pn-list">
-        {!panels.length && (
+        {!panels.length && !list.data.sigma?.panels.length && (
           <section className="pn-empty">
             <span><Icon name="layers" className="icon--xl" /></span>
             <h2>Adicione seu primeiro painel</h2>
@@ -197,7 +198,7 @@ export default function Panels({ sub }) {
             </div>
           </section>
         ))}
-        {canResidential && <SigmaPanels />}
+        {list.data.sigma && <SigmaPanels data={list.data.sigma} loose={list.data.loose} dnsRow={dnsRow} reload={list.reload} />}
         {list.data.loose.length > 0 && (
           <section className="pn-card pn-loose" aria-label="DNS sem painel">
             <header className="pn-head"><span className="cl-avatar pn-ico" style={{ '--h': 220 }} aria-hidden="true"><Icon name="server" /></span>

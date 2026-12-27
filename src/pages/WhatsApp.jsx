@@ -228,11 +228,13 @@ function Renew({ d, onChange }) {
                 <li key={x.id}>
                   <div><b>{x.clientName || phoneLabel(x.phone)}</b>
                     <small className="muted">{x.months === 1 ? '1 mês' : `${x.months} meses`} · {money(x.amountCents)} · {dateTime(x.createdAt)}{x.renewedUntil ? ` · até ${day(x.renewedUntil)}` : ''}</small>
-                    {x.status === 'paid' && x.lineStatus !== 'renewed' && <small className="wa-line-todo">Renove a linha no painel IPTV{x.lineError ? ` (${x.lineError})` : ''}</small>}</div>
+                    {x.status === 'paid' && x.lineStatus === 'queued' && <small className="muted">{x.lineError || 'Na fila do Sigma'}</small>}
+                    {x.status === 'paid' && !['renewed', 'queued'].includes(x.lineStatus) && <small className="wa-line-todo">Renove a linha no painel IPTV{x.lineError ? ` (${x.lineError})` : ''}</small>}</div>
                   <div className="btn-row">
                     {x.provider === 'infinitepay' && <Badge tone="muted">InfinitePay</Badge>}
                     <Badge tone={tone}>{label}</Badge>
                     {x.status === 'paid' && (x.lineStatus === 'renewed' ? <Badge tone="ok">Linha renovada</Badge>
+                      : x.lineStatus === 'queued' ? <><Badge tone="info">Na fila do Sigma</Badge><button type="button" className="btn small ghost" onClick={() => lineDone(x)} disabled={busy}>Já renovei no painel</button></>
                       : <><button type="button" className="btn small" onClick={() => lineRetry(x)} disabled={busy} title="Confere no servidor antes: se já renovou, não gasta crédito">Tentar de novo</button><button type="button" className="btn small ghost" onClick={() => lineDone(x)} disabled={busy}>Já renovei no painel</button></>)}
                   </div>
                 </li>
