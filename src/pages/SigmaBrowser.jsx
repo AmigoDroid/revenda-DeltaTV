@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { rp } from '../api.js';
 import { connectDirect, forgetDirect, kick, originOf, savedLink, startDirect } from '../sigma-direct.js';
 import { ago, dateTime } from '../format.js';
@@ -34,29 +34,37 @@ const partial = (s) => s?.total != null && s.read < s.total;
 
 const SCOPES = [['customers.read', 'ver clientes'], ['packages.read', 'ver pacotes'], ['customers.renew', 'renovar'], ['customers.create', 'criar testes']];
 function Connect({ onDone, other }) {
-  const [url, setUrl] = useState(''); const [token, setToken] = useState('');
+  const old = savedLink(); // sessão vencida: já traz o endereço e o usuário
+  const [f, setF] = useState({ url: old?.origin || '', username: old?.username || '', password: '', code: '', token: '' });
+  const [ask2fa, setAsk2fa] = useState(false); const [byToken, setByToken] = useState(false); const [capFailed, setCapFailed] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState('');
-  const origin = originOf(url);
+  const capBox = useRef(null); const origin = originOf(f.url); const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
   const go = async (e) => {
     e.preventDefault(); setBusy(true); setError('');
-    try { await connectDirect({ address: url, token }, () => rp(`${AT}/codigo`, { method: 'POST' })); setToken(''); await onDone(); } catch (ex) { setError(ex.message); } finally { setBusy(false); }
+    try { await connectDirect(byToken ? { address: f.url, token: f.token } : { address: f.url, username: f.username, password: f.password, code: ask2fa ? f.code : '' }, () => rp(`${AT}/codigo`, { method: 'POST' }), capBox.current); await onDone(); }
+    catch (ex) { setError(ex.message); if (ex.code2fa) setAsk2fa(true); if (ex.cap) setCapFailed(true); setBusy(false); }
   };
   return (
-    <Card icon="link" title="Conectar o Sigma">
+    <Card icon="link" title={old ? 'Entrar no Sigma de novo' : 'Conectar o Sigma'}>
       <form className="sb-form" onSubmit={go} autoComplete="off">
         {other && <Callout icon="info">O Sigma está ligado em outro navegador ({other}). Conectar aqui desliga o de lá.</Callout>}
-        <Field label="Endereço do Sigma" icon="link"><input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://seu-sigma.com" required spellCheck={false} autoCapitalize="none" maxLength={300} /></Field>
-        <Secret label="Token da API de Revenda" icon="key-round" value={token} onChange={(e) => setToken(e.target.value)} required maxLength={2000} />
-        <details><summary>Como pegar o token (uma vez só)</summary>
+        <Field label="Endereço do Sigma" icon="link"><input value={f.url} onChange={set('url')} placeholder="https://seu-sigma.com" required spellCheck={false} autoCapitalize="none" maxLength={300} /></Field>
+        {!byToken && <>
+          <Field label="Usuário do Sigma" icon="user"><input value={f.username} onChange={set('username')} required spellCheck={false} autoCapitalize="none" autoComplete="off" maxLength={128} /></Field>
+          <Secret label="Senha do Sigma" value={f.password} onChange={set('password')} required maxLength={200} />
+          {ask2fa && <Field label="Código em duas etapas" icon="shield-check"><input value={f.code} onChange={set('code')} required inputMode="numeric" autoComplete="one-time-code" maxLength={12} /></Field>}
+          <div ref={capBox} className="sb-cap" aria-live="polite" />
+        </>}
+        {byToken && <>
+          <Secret label="Token da API de Revenda" icon="key-round" value={f.token} onChange={set('token')} required maxLength={2000} />
           <ol className="sb-steps">
-            <li>{origin ? <a href={origin} target="_blank" rel="noreferrer">Abra o seu Sigma</a> : 'Abra o seu Sigma'} e entre com seu usuário e senha.</li>
-            <li>No menu, vá em <b>Integrações → API de Revenda</b> e crie um token.</li>
-            <li>Marque: {SCOPES.map(([k, what], i) => <span key={k}>{i ? ', ' : ''}<code>{k}</code> ({what})</span>)}.</li>
-            <li>Deixe <b>sem restrição de IP</b>: o acesso sai da sua internet, que muda.</li>
-          </ol></details>
+            <li>{origin ? <a href={origin} target="_blank" rel="noreferrer">Abra o seu Sigma</a> : 'Abra o seu Sigma'} e vá em <b>Integrações → API de Revenda</b>.</li>
+            <li>Crie um token <b>sem restrição de IP</b> e marque: {SCOPES.map(([k, what], i) => <span key={k}>{i ? ', ' : ''}<code>{k}</code> ({what})</span>)}.</li>
+          </ol></>}
         {error && <p className="error" role="alert">{error}</p>}
-        <div className="btn-row"><button className="btn primary" disabled={busy}>{busy ? 'Conectando…' : 'Conectar'}</button></div>
-        <Callout icon="shield-check">O token fica guardado só neste navegador e só é enviado ao seu Sigma. Não use em computador de outras pessoas.</Callout>
+        <div className="btn-row"><button className="btn primary" disabled={busy}>{busy ? 'Conectando…' : 'Conectar'}</button>
+          {(capFailed || byToken) && <button type="button" className="btn ghost" disabled={busy} onClick={() => { setByToken(!byToken); setError(''); }}>{byToken ? 'Usar usuário e senha' : 'Conectar com token'}</button>}</div>
+        <Callout icon="shield-check">{byToken ? 'O token fica guardado só neste navegador.' : 'A senha vai direto para o Sigma e não fica guardada. A sessão fica só neste navegador.'} Não use em computador de outras pessoas.</Callout>
       </form>
     </Card>
   );
@@ -117,7 +125,7 @@ export default function SigmaBrowser() {
   const back = <a className="btn" href="#/paineis"><Icon name="chevron-left" />Painéis</a>;
   if (!on) return <Page title="Sigma no navegador" actions={back}><Empty icon="lock" title="Ainda não liberado para a sua conta" text="Esta novidade está em teste com algumas contas." /></Page>;
 
-  const mine = savedLink(); const b = mine ? load.data?.browser : null; const ops = load.data?.operations || [];
+  const mine = savedLink(); const out = !!mine?.login && !mine.token; const b = mine && !out ? load.data?.browser : null; const ops = load.data?.operations || [];
   const open = ops.find((o) => ['queued', 'running'].includes(o.status)); const ready = ops.find((o) => o.kind === 'clientes' && o.hasResult);
   const trial = ops.find((o) => o.kind === 'teste' && o.hasResult);
   const renewed = new Map(ops.filter((o) => ready && o.kind === 'renovar' && o.status === 'done' && o.createdAt > ready.createdAt).reverse().map((o) => [o.target, o.summary.until]));
@@ -154,13 +162,13 @@ export default function SigmaBrowser() {
     reload();
   };
   const off = async () => {
-    if (await form({ title: 'Desligar o Sigma?', submit: 'Sim, desligar', cancel: 'Não', danger: true, fields: [], text: 'O token é apagado deste navegador. Nada muda no Sigma. Para voltar, cole um token de novo.', onSubmit: () => rp(AT, { method: 'DELETE' }) })) { forgetDirect(); toast('Sigma desligado.'); reload(); }
+    if (await form({ title: 'Desligar o Sigma?', submit: 'Sim, desligar', cancel: 'Não', danger: true, fields: [], text: 'A sessão é encerrada e apagada deste navegador. Nada muda nos seus clientes. Para voltar, conecte de novo.', onSubmit: () => rp(AT, { method: 'DELETE' }) })) { forgetDirect(); toast('Sigma desligado.'); reload(); }
   };
   const [label, tone] = STATE[b?.state] || STATE.desligado;
   return (
     <Page title="Sigma no navegador" sub="Consulte, renove e crie testes no seu Sigma, direto deste navegador." actions={back}>
       <LoadError load={load} />
-      {load.data && !mine && <Connect onDone={reload} other={load.data.browser?.computer} />}
+      {load.data && (!mine || out) && <Connect key={mine ? 'de-novo' : 'novo'} onDone={reload} other={mine ? null : load.data.browser?.computer} />}
       {b && (
         <Box icon="monitor" title={b.host} extra={<Badge tone={tone}>{label}</Badge>}>
           <p className="muted">Usa a internet deste navegador. Funciona enquanto o Revenda Pro estiver aberto aqui.</p>
