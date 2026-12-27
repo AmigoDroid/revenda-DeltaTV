@@ -4,11 +4,13 @@ import { getSession, serverUrl } from './api.js';
  * rotas da tela do Sigma) ou, como alternativa, com o token da API de Revenda.
  * O servidor do DeltaTV não entra no Sigma: guarda quem pediu, impede pedido repetido e recebe só o resultado.
  *
- * A senha é usada uma vez, no login, e não é guardada. A sessão (ou o token) fica no navegador (localStorage), separada por conta, e só é
- * enviada para o endereço do próprio Sigma. Rotas e formatos: os mesmos do panel-sigma-login.js e do panel-sigma.js no backend. Pedido que muda algo sai uma vez só; na dúvida, relemos o cliente.
+ * A senha é usada uma vez, no login, e não é guardada. A sessão fica no navegador (localStorage), separada por conta, por 15 minutos sem uso; o token
+ * da API fica até desligar. Os dois só são enviados
+ * para o endereço do próprio Sigma. Rotas e formatos: os mesmos do panel-sigma-login.js e do panel-sigma.js no backend. Pedido que muda algo sai uma vez só; na dúvida, relemos o cliente.
  */
 const key = () => `sigma-direto:${getSession()?.user?.id || ''}`;
 export const savedLink = () => { try { return JSON.parse(localStorage.getItem(key())); } catch { return null; } };
+const KEEP_MS = 15 * 60_000; // sessão do Sigma: tempo sem uso até ser encerrada
 const HALF_DAY = 43200; const BEAT = 4000; const PART = 200; const MAX_PAGES = 200;
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const now = () => Math.floor(Date.now() / 1000);
@@ -194,23 +196,35 @@ const expire = (cfg) => { const now = savedLink(); if (now?.token === cfg.token)
 /** Ficha para a janela de edição: do Sigma direto para esta tela, sem passar pelo Revenda Pro. */
 export async function readCustomer(username) {
   const cfg = savedLink(); if (!cfg?.token) throw new Error('Conecte o Sigma de novo.');
+  touch(cfg);
   try { const c = await the(cfg, username); return { name: word(c.name, 120), phone: digits(c.whatsapp), notes: word(c.note, 500) }; }
   catch (e) { if (e instanceof Expired) { expire(cfg); tell(); } throw e; }
+}
+
+/** Uso de verdade (pedido ou ficha aberta) recomeça a contagem; o sinal de vida não conta. */
+const touch = (cfg) => { const now = savedLink(); if (now?.login && now.token && now.token === cfg.token) localStorage.setItem(key(), JSON.stringify({ ...now, keepUntil: Date.now() + KEEP_MS })); };
+/** Passou do tempo sem uso: apaga a sessão daqui e encerra no Sigma. Nunca no meio de um pedido. */
+function idle() {
+  const c = savedLink(); if (!c?.login || !c.token || working) return;
+  if (!c.keepUntil) return void touch(c); // sessão guardada antes desta regra
+  if (Date.now() < c.keepUntil) return;
+  expire(c); sigma(c, '/auth/logout', { method: 'POST', body: {} }); tell();
 }
 
 let timer = null; let beating = null; let working = false;
 const tell = () => window.dispatchEvent(new Event('sigma-direct'));
 const leaving = (e) => { e.preventDefault(); };
 async function beat() {
+  idle();
   const cfg = savedLink(); if (!cfg) return stopDirect(); const out = cfg.login && !cfg.token;
   let op = null;
   try { op = (await talk(cfg.link, '/sinal', out ? { state: 'login', text: 'A sessão do Sigma venceu. Digite a senha de novo.' } : { state: 'conectado' })).operation; }
   catch (e) { if (e.status === 401) { localStorage.removeItem(key()); stopDirect(); tell(); } return undefined; } // desligado no Revenda Pro, ou ligado em outro navegador
   if (!op || working) return undefined;
-  working = true; const changes = !['clientes', 'testes', 'pacotes'].includes(op.kind); if (changes) window.addEventListener('beforeunload', leaving);
+  touch(cfg); working = true; const changes = !['clientes', 'testes', 'pacotes'].includes(op.kind); if (changes) window.addEventListener('beforeunload', leaving);
   // Segue em segundo plano: os sinais de vida continuam enquanto o Sigma responde.
   (async () => { let r; try { r = DO[op.kind] ? await DO[op.kind](cfg, op.params || {}) : { ok: false, reason: 'Atualize a página do Revenda Pro para usar isto.' }; } catch (e) { if (e instanceof Expired) expire(cfg); r = { ok: false, reason: e instanceof Stop ? e.message : 'Algo inesperado aconteceu nesta página. Atualize e tente de novo.', ...(e instanceof Stop || !changes ? {} : { unsure: true }) }; } await answer(cfg.link, op.id, r); })()
-    .finally(() => { working = false; window.removeEventListener('beforeunload', leaving); tell(); });
+    .finally(() => { working = false; touch(cfg); window.removeEventListener('beforeunload', leaving); tell(); });
   return undefined;
 }
 /** Dá sinal agora (ao abrir, ao voltar para a aba e logo depois de um pedido). */
@@ -263,7 +277,7 @@ export async function connectDirect({ address, token: raw = '', username = '', p
   const old = savedLink(); let link = old?.origin === origin ? old.link : ''; // só a sessão venceu: a ligação com o Revenda Pro continua a mesma
   if (link) link = await talk(link, '/sinal', { state: 'abrindo' }).then(() => link, () => '');
   if (!link) link = (await talk('', '/parear', { code: (await newCode()).code, origin, computer: `Navegador ${navigator.userAgentData?.platform || ''}`.trim() })).token;
-  localStorage.setItem(key(), JSON.stringify({ ...cfg, link })); startDirect(); await kick();
+  localStorage.setItem(key(), JSON.stringify({ ...cfg, link, ...(login ? { keepUntil: Date.now() + KEEP_MS } : {}) })); startDirect(); await kick();
 }
 /** Desliga: encerra a sessão no Sigma e apaga tudo daqui. */
 export function forgetDirect() { const c = savedLink(); if (c?.login && c.token) sigma(c, '/auth/logout', { method: 'POST', body: {} }); localStorage.removeItem(key()); stopDirect(); tell(); }

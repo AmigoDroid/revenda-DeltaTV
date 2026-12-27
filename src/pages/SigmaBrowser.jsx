@@ -66,7 +66,7 @@ function Connect({ onDone, other }) {
         {error && <p className="error" role="alert">{error}</p>}
         <div className="btn-row"><button className="btn primary" disabled={busy}>{busy ? 'Conectando…' : 'Conectar'}</button>
           {(capFailed || byToken) && <button type="button" className="btn ghost" disabled={busy} onClick={() => { setByToken(!byToken); setError(''); }}>{byToken ? 'Usar usuário e senha' : 'Conectar com token'}</button>}</div>
-        <Callout icon="shield-check">{byToken ? 'O token fica guardado só neste navegador.' : 'A senha vai direto para o Sigma e não fica guardada. A sessão fica só neste navegador.'} Não use em computador de outras pessoas.</Callout>
+        <Callout icon="shield-check">{byToken ? 'O token fica guardado só neste navegador.' : 'A senha vai direto para o Sigma e não fica guardada. A sessão fica só neste navegador e termina depois de 15 minutos sem uso.'} Não use em computador de outras pessoas.</Callout>
       </form>
     </Card>
   );
@@ -217,7 +217,7 @@ export default function SigmaBrowser() {
       {load.data && (!mine || out) && <Connect key={mine ? 'de-novo' : 'novo'} onDone={reload} other={mine ? null : load.data.browser?.computer} />}
       {b && (
         <Box icon="monitor" title={b.host} extra={<Badge tone={tone}>{label}</Badge>}>
-          <p className="muted">Usa a internet deste navegador. Funciona enquanto o Revenda Pro estiver aberto aqui.</p>
+          <p className="muted">Usa a internet deste navegador. Funciona enquanto o Revenda Pro estiver aberto aqui.{mine.login ? ' Depois de 15 minutos sem uso, pede a senha de novo.' : ''}</p>
           <div className="btn-row">
             <button type="button" className="btn primary" disabled={b.state !== 'conectado' || asking || !!open} onClick={consult}><Icon name="refresh-cw" />{open?.kind === 'clientes' ? 'Consultando…' : 'Consultar clientes'}</button>
             <button type="button" className="btn" disabled={b.state !== 'conectado' || asking || !!open} onClick={newCustomer}><Icon name="user-plus" />Novo cliente</button>
