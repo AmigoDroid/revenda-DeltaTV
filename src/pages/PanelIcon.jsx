@@ -6,7 +6,7 @@ const LOGO = { neey };
 // Sem logotipo: um desenho do que aquele tipo é, com a cor dele.
 const DRAWN = {
   login: [345, 'list-video'], xui: [32, 'server'], xtream: [205, 'monitor'], sigma: [160, 'Σ'], sigma_login: [160, 'Σ'], activation: [262, 'zap'],
-  client_api: [290, 'key-round'], chatbot: [135, 'message-circle'], custom: [222, 'sliders-horizontal'],
+  client_api: [290, 'key-round'], chatbot: [135, 'message-circle'], custom: [222, 'sliders-horizontal'], navegador: [200, 'monitor'],
 };
 
 /** Ícone de um painel IPTV pelo tipo dele. Só enfeite: o nome sempre aparece ao lado. */

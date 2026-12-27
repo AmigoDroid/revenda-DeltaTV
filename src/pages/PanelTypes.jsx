@@ -14,14 +14,15 @@ export const shortLabel = (t) => String(t?.label || '').replace(/\s*\([^)]*\)\s*
 const level = (caps) => (!caps ? null : caps.source === 'panel' ? (caps.edit?.includes('packageName') || caps.edit?.includes('connections') || !caps.block ? ['ok', 'Completo'] : ['info', 'Quase completo']) : caps.create ? ['info', 'Cria e renova'] : ['muted', 'Só renova']);
 
 /** Passo 1: qual é o painel. Cada opção diz o que ela pede e até onde o DeltaTV vai com ela. */
-export default function PanelTypes({ types, value, onPick }) {
+export default function PanelTypes({ types, value, onPick, onBrowser }) {
   const extra = Object.keys(types || {}).filter((k) => !known.has(k));
   const groups = [...GROUPS, ...(extra.length ? [['Outros', '', Object.fromEntries(extra.map((k) => [k, '']))]] : [])];
   return (
     <div className="pf-types">
       {groups.map(([title, note, items]) => {
         const list = Object.entries(items).filter(([k]) => types?.[k]);
-        return list.length > 0 && (
+        const browserHere = !!onBrowser && title === 'Com usuário e senha'; // Sigma no navegador entra junto dos que usam usuário e senha
+        return (list.length > 0 || browserHere) && (
           <section key={title}>
             <h3>{title}{note && <small>{note}</small>}</h3>
             <div className="pf-list">
@@ -36,6 +37,13 @@ export default function PanelTypes({ types, value, onPick }) {
                   </button>
                 );
               })}
+              {browserHere && (
+                <button type="button" className="pf-type" onClick={onBrowser}>
+                  <PanelIcon type="navegador" />
+                  <span className="pf-type-text"><b>Sigma no navegador</b><small>Entrar pelo navegador deste computador, com usuário e senha</small></span>
+                  <Icon name="chevron-right" className="icon--sm" />
+                </button>
+              )}
             </div>
           </section>
         );

@@ -19,7 +19,6 @@ import { useFeature } from '../features.jsx';
 export default function Panels({ sub }) {
   const { form, run, toast, openDrawer } = useUi();
   const canTest = useFeature('teste-integracao');
-  const canBrowse = useFeature('sigma-navegador');
   const list = useLoad(async () => {
     const [providers, codes, iptv, trial] = await Promise.all([rp('/providers'), rp('/codes'), rp('/panels'), rp('/trial-generators').catch(() => null)]);
     const live = codes.data.filter((c) => c.status !== 'revoked' && !c.revokedAt);
@@ -154,7 +153,6 @@ export default function Panels({ sub }) {
   return (
     <Page title="Painéis" sub="Cadastre seus painéis IPTV e, dentro de cada um, os DNS dele."
       actions={<>
-        {canBrowse && <a className="btn" href="#/sigma-navegador"><Icon name="monitor" />Sigma no navegador</a>}
         <button type="button" className="btn" onClick={() => openDrawer({ kicker: 'Testes', title: 'Histórico de testes', body: () => <TrialHistory /> })}><Icon name="history" />Histórico de testes</button>
         <button type="button" className="btn" disabled={!list.data} onClick={() => editServer()}><Icon name="server" />Novo DNS</button>
         <button type="button" className="btn primary" disabled={!list.data} onClick={() => addPanel()}><Icon name="plus" />Adicionar painel</button>
