@@ -242,6 +242,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
 
         {error && <div className="tg-check bad" role="alert" ref={problem}><b><Icon name="circle-alert" />{error}</b>{needToken && <><span>Dá para ligar pelo token, que você cria uma vez no seu Sigma. A próxima tela mostra onde.</span><button type="button" className="btn small" onClick={useToken}>Ligar pelo token</button></>}</div>}
         {failed && <details className="pf-more"><summary>Gerar relatório para o suporte</summary><PanelIntegration config={failed} label={def.label} /></details>}
+        {busy && f.type === 'sigma_login' && <Callout icon="info">Entrando no seu Sigma. Isso pode levar até 1 minuto: não feche esta tela.</Callout>}
         {login && <div className={`tg-check ${login.ok ? 'ok' : 'bad'}`} role="status"><b><Icon name={login.ok ? 'circle-check' : 'circle-alert'} />{login.ok ? ['Acesso certo', login.clients != null && `${login.clients} cliente${login.clients === 1 ? '' : 's'} no painel`].filter(Boolean).join(' · ') : login.reason}</b>
           {!login.ok && <span>O painel ficou salvo, mas ainda não funciona. Corrija e tente de novo.</span>}</div>}
       </form>

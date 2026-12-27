@@ -15,13 +15,16 @@ function setSession(value) {
 // Outra aba entrou, renovou a sessão ou saiu.
 window.addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { session = read(); window.dispatchEvent(new Event('session')); } });
 
+// Ações que falam com o painel IPTV podem demorar: no Sigma por usuário e senha, a entrada é pela tela dele, digitando devagar.
+const slow = (path, method) => path.startsWith('/revenda-pro/') && (method !== 'GET' || path.startsWith('/revenda-pro/panels/'));
+
 async function request(path, { method = 'GET', body, raw, query, token } = {}) {
   const url = new URL(BASE + path);
   Object.entries(query || {}).forEach(([k, v]) => { if (v !== '' && v != null) url.searchParams.set(k, v); });
   let res;
   try {
     res = await fetch(url, {
-      method, cache: 'no-store', signal: AbortSignal.timeout(raw ? 120000 : 30000), // raw = arquivo (Blob) enviado como está
+      method, cache: 'no-store', signal: AbortSignal.timeout(raw ? 120000 : slow(path, method) ? 100000 : 30000), // raw = arquivo (Blob) enviado como está
       headers: { 'Content-Type': raw ? 'application/octet-stream' : 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       body: raw || (body ? JSON.stringify(body) : undefined),
     });
