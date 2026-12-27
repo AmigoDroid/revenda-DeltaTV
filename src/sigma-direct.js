@@ -382,7 +382,7 @@ export async function connectDirect({ address, token: raw = '', username = '', p
   const old = savedLink(); let link = old?.origin === origin && (old.panelId || '') === panelId && (!panelId || old.username === cfg.username) ? old.link : ''; // só a sessão venceu: a ligação com o Revenda Pro continua a mesma
   if (link) link = await talk(link, '/sinal', { state: 'abrindo' }).then(() => link, () => '');
   if (!link) link = (await talk('', '/parear', { code: (await newCode()).code, origin, computer: `Navegador ${navigator.userAgentData?.platform || ''}`.trim() })).token;
-  localStorage.setItem(key(), JSON.stringify({ ...cfg, link, ...(login ? { keepUntil: Date.now() + KEEP_MS } : {}) })); startDirect(); await kick();
+  localStorage.setItem(key(), JSON.stringify({ ...cfg, link, ...(login ? { keepUntil: Date.now() + KEEP_MS } : {}) })); startDirect(); await kick(); tell();
 }
 /** Desliga: encerra a sessão no Sigma e apaga tudo daqui. */
 export function forgetDirect() { const c = savedLink(); if (c?.login && c.token) sigma(c, '/auth/logout', { method: 'POST', body: {} }); localStorage.removeItem(key()); stopDirect(); tell(); }

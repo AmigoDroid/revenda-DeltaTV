@@ -23,6 +23,7 @@ import Tutorials from './pages/Tutorials.jsx';
 import Support from './pages/Support.jsx';
 import { BetaExample, useFeatures } from './features.jsx';
 import { startDirect } from './sigma-direct.js';
+import SigmaAuto from './pages/SigmaAuto.jsx';
 import Shell from './Shell.jsx';
 import { useChatAlerts } from './chatAlerts.js';
 import { Callout } from './ui.jsx';
@@ -109,7 +110,7 @@ function Panel({ route }) {
     if (!live) return undefined;
     let on = true;
     const check = () => Promise.all([rp('/panels'), hasSigma ? rp('/panels/integracao-sigma').catch(() => null) : null]).then(([r, s]) => {
-      if (on) setPanels([...r.panels, ...(s?.panels || []).map((p) => ({ id: p.id, name: p.name, label: `Sigma · ${p.host || ''}`, type: 'sigma', host: p.host, page: 'sigma-navegador' }))]);
+      if (on) setPanels([...r.panels, ...(s?.panels || []).map((p) => ({ id: p.id, name: p.name, label: `Sigma · ${p.host || ''}`, type: 'sigma', host: p.host, page: 'sigma-navegador', active: p.status === 'ativo' }))]);
     }, () => {});
     check(); window.addEventListener('panel-config', check);
     return () => { on = false; window.removeEventListener('panel-config', check); };
@@ -149,6 +150,7 @@ function Panel({ route }) {
           </Callout>
         </div>
       )}
+      {!disabled && <SigmaAuto panels={panels.filter((p) => p.page === 'sigma-navegador' && p.active)} opened={current?.id === 'sigma-navegador' ? subRoute : ''} />}
       <BetaExample />
       <Current me={me} reload={reload} sub={subRoute} chat={chat} />
     </Shell>

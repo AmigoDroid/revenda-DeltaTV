@@ -366,6 +366,10 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .pc-search .control { flex: 1 1 220px; }
 .pc-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .act-enter { margin-top: 14px; }
+.sg-auto { position: fixed; right: 18px; bottom: 18px; z-index: 40; display: grid; gap: 8px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--r-md, 12px); background: var(--surface, #fff); box-shadow: 0 8px 28px rgb(0 0 0 / .16); font-size: 13.5px; }
+.sg-auto[hidden] { display: none; }
+.sg-auto span { display: inline-flex; gap: 8px; align-items: center; }
+@media (max-width: 820px) { .sg-auto { right: 12px; bottom: 84px; } }
 .pc-new { display: flex; flex-wrap: wrap; gap: 8px; }
 .pc-card .cl-head { grid-template-columns: auto minmax(0, 1fr) auto; }
 .pc-card .cl-avatar { cursor: default; }

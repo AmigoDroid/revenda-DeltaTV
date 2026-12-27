@@ -3,6 +3,7 @@ import { rp } from '../api.js';
 import { useFeature } from '../features.jsx';
 import { Icon } from '../icons.jsx';
 import { drainPaid, forgetDirect, savedLink, startDirect } from '../sigma-direct.js';
+import { leftSigma } from '../sigma-auto.js';
 import { operate, sigmaAsk } from '../sigma-panel.js';
 import { Callout, Card, Empty, LoadError, Page, useLoad, useUi } from '../ui.jsx';
 import PanelClients from './PanelClients.jsx';
@@ -43,7 +44,7 @@ export default function SigmaPanelPage({ id, me }) {
       onSubmit: (v) => operate({ kind: 'teste', packageId: v.packageId, label: tests.find((t) => t.id === v.packageId).name.slice(0, 128) }) })) { toast('Teste criado.'); reload(); window.dispatchEvent(new Event('sigma-paid')); }
   };
   const leave = async () => {
-    if (await form({ title: 'Sair do Sigma?', submit: 'Sim, sair', cancel: 'Não', fields: [], text: 'A sessão termina neste navegador. O painel continua cadastrado e nada muda nos clientes, mas quem pagar só é renovado quando você entrar de novo.', onSubmit: () => rp(AT, { method: 'DELETE' }) })) { forgetDirect(); setLink(null); reload(); }
+    if (await form({ title: 'Sair do Sigma?', submit: 'Sim, sair', cancel: 'Não', fields: [], text: 'A sessão termina neste navegador. O painel continua cadastrado e nada muda nos clientes, mas quem pagar só é renovado quando você entrar de novo. Na próxima vez que abrir o Revenda Pro, ele entra sozinho.', onSubmit: () => rp(AT, { method: 'DELETE' }) })) { leftSigma(true); forgetDirect(); setLink(null); reload(); }
   };
 
   return (

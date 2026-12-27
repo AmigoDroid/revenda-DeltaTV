@@ -1,27 +1,24 @@
-import { useRef, useState } from 'react';
-import { rp } from '../api.js';
-import { connectDirect, savedLink } from '../sigma-direct.js';
+import { useEffect, useRef, useState } from 'react';
+import { autoState, enterPanel, lastRefusal } from '../sigma-auto.js';
+import { savedLink } from '../sigma-direct.js';
 import { Callout, Card, Field } from '../ui.jsx';
 
-const AT = '/panels/navegador';
-
-/** O acesso já está salvo no painel, então é um toque. Uma tentativa por clique; código e verificação aparecem se o Sigma pedir. */
+/** O Revenda Pro entra sozinho ao abrir (sigma-auto.js); aqui a pessoa acompanha, ou entra num toque se ele não conseguiu. Código e verificação aparecem se o Sigma pedir. */
 export default function SigmaEnter({ panel, queue = 0, again = false, onDone }) {
   const other = savedLink(); const swaps = !!other?.token && other.panelId !== panel.id; // só um Sigma conectado por navegador
-  const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [ask, setAsk] = useState(false); const [code, setCode] = useState(''); const capBox = useRef(null);
+  const [auto, setAuto] = useState(autoState); const [mine, setMine] = useState(false); const [code, setCode] = useState(''); const capBox = useRef(null);
+  useEffect(() => { const up = () => setAuto(autoState()); window.addEventListener('sigma-auto', up); up(); return () => window.removeEventListener('sigma-auto', up); }, []);
+  const here = auto.panelId === panel.id; const busy = mine || auto.busy; const error = busy ? '' : (here && auto.error) || lastRefusal(panel.id); const ask = here && auto.code2fa;
   const go = async (e) => {
-    e.preventDefault(); setBusy(true); setError('');
-    try {
-      const a = await rp(`/panels/integracao-sigma/paineis/${panel.id}/acesso`, { method: 'POST' });
-      await connectDirect({ address: a.url, username: a.username, password: a.password, code: ask ? code : '', panelId: panel.id }, () => rp(`${AT}/codigo`, { method: 'POST' }), capBox.current);
-      await onDone();
-    } catch (ex) { setError(ex.message); if (ex.code2fa) setAsk(true); setBusy(false); }
+    e.preventDefault(); setMine(true);
+    try { await enterPanel(panel.id, { code: ask ? code : '', capBox: capBox.current }); await onDone(); } catch { /* o motivo aparece embaixo */ } finally { setMine(false); }
   };
   return (
     <Card icon="monitor" title={again ? 'Entrar no Sigma de novo' : 'Entrar no Sigma'}>
       <form className="sb-form" onSubmit={go} autoComplete="off">
         <p>{panel.host} · <b className="mono">{panel.username}</b></p>
         {queue > 0 && <Callout icon="hourglass">{queue === 1 ? 'Há 1 cliente que pagou esperando' : `Há ${queue} clientes que pagaram esperando`} a renovação. Ao entrar, {queue === 1 ? 'ele é renovado' : 'eles são renovados'}.</Callout>}
+        {here && auto.other && !busy && <Callout icon="info">O Sigma já está ligado em outro aparelho ({auto.other}). Entrar aqui desliga o de lá.</Callout>}
         {swaps && <Callout icon="info">Você está em outro Sigma neste navegador. Entrar neste sai do outro.</Callout>}
         {ask && <Field label="Código em duas etapas" icon="shield-check"><input value={code} onChange={(e) => setCode(e.target.value)} required inputMode="numeric" autoComplete="one-time-code" maxLength={12} /></Field>}
         <div ref={capBox} className="sb-cap" aria-live="polite" />
