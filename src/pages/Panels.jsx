@@ -12,10 +12,13 @@ import PanelSummary from './PanelStats.jsx';
 import { day as dueDay, ExtraBadge, ExtraPay, ExtraStrip, isLocked } from './PanelExtra.jsx';
 import PanelForm, { removePanel } from './PanelForm.jsx';
 import TrialHistory from './TrialHistory.jsx';
+import PanelIntegration from './PanelIntegration.jsx';
+import { useFeature } from '../features.jsx';
 
 /** Painéis IPTV da revenda, cada um com os DNS dele. Cada DNS tem um código, que o cliente digita no aplicativo. */
 export default function Panels({ sub }) {
   const { form, run, toast, openDrawer } = useUi();
+  const canTest = useFeature('teste-integracao');
   const list = useLoad(async () => {
     const [providers, codes, iptv, trial] = await Promise.all([rp('/providers'), rp('/codes'), rp('/panels'), rp('/trial-generators').catch(() => null)]);
     const live = codes.data.filter((c) => c.status !== 'revoked' && !c.revokedAt);
@@ -78,6 +81,7 @@ export default function Panels({ sub }) {
   };
   const payPanel = (panel) => openDrawer({ kicker: 'Painel extra', title: panel.name, meta: panel.label, body: () => <ExtraPay panel={panel} extra={list.data.extra} onPaid={changed} /> });
   const findDns = (panel) => openDrawer({ kicker: 'DNS do painel', title: panel.name, meta: panel.label, body: () => <PanelDns panel={panel} onAdd={(preset) => editServer(null, panel, preset)} onChanged={changed} /> });
+  const testPanel = (panel) => openDrawer({ kicker: 'Teste de integração', title: panel.name, meta: panel.label, body: () => <PanelIntegration panel={panel} label={panel.label} /> });
   const dropPanel = async (panel) => { if (await removePanel(form, panel)) { toast('Painel removido.'); list.reload(); } };
   // Atalho vindo de outras telas: #/paineis/novo-painel
   useEffect(() => { if (sub === 'novo-painel' && list.data) { window.history.replaceState(null, '', '#/paineis'); window.dispatchEvent(new Event('hashchange')); /* sem isto o atalho só abre uma vez */ addPanel(); } }, [sub, !!list.data]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -176,6 +180,7 @@ export default function Panels({ sub }) {
               <div className="cl-quick">
                 {!isLocked(p) && <a className="btn small primary" href={`#/clientes-painel/${p.id}`}><Icon name="users" className="icon--sm" />Clientes</a>}
                 <button type="button" className="btn small" onClick={() => panelForm(p)}><Icon name="pencil" className="icon--sm" />Editar e testar</button>
+                {canTest && p.caps?.check && !p.unreadable && !isLocked(p) && <button type="button" className="btn small" onClick={() => testPanel(p)}><Icon name="activity" className="icon--sm" />Testar integração</button>}
                 <button type="button" className="btn small ghost icon-only" aria-label={`Remover o painel ${p.name}`} title="Remover painel" onClick={() => dropPanel(p)}><Icon name="trash-2" className="icon--sm" /></button>
               </div>
             </header>

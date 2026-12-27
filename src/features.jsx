@@ -1,10 +1,14 @@
-import { createContext, useContext } from 'react';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { Callout, useUi } from './ui.jsx';
 
 /** Novidades ligadas para esta conta. Quem é beta recebe antes; o superadmin libera para todos no painel do admin (Revenda Pro > Novidades). */
-export const Features = createContext([]);
+let on = []; const watching = new Set();
+const watch = (fn) => { watching.add(fn); return () => watching.delete(fn); };
+const set = (list) => { if (list.join() === on.join()) return; on = list; watching.forEach((fn) => fn()); };
+/** Fica no topo do painel. A lista vale também nas janelas laterais, que são desenhadas fora dele. */
+export function useFeatures(list) { const key = (list || []).join(); useLayoutEffect(() => set(key ? key.split(',') : []), [key]); useLayoutEffect(() => () => set([]), []); }
 /** `if (useFeature('chave'))` mostra a novidade só para quem já tem. A rota nova no servidor usa requireFeature com a mesma chave. */
-export const useFeature = (key) => useContext(Features).includes(key);
+export const useFeature = (key) => useSyncExternalStore(watch, () => on).includes(key);
 
 /** Selo de quem é beta: abre a lista do que está em teste. */
 export function BetaChip({ testing = [] }) {

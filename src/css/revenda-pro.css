@@ -938,3 +938,15 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .beta-item { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-md); } .beta-item p { font-size: 13.5px; color: var(--text-2); }
 .beta-example { margin-bottom: 18px; }
 .pf-token { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 18px; line-height: 1.5; } .tg-check .btn { justify-self: start; }
+
+/* Teste de integração do painel */
+.it, .it-more, .it-report { display: grid; gap: 14px; min-width: 0; } .it p { margin: 0; }
+.it-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+.it-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 12px 14px; } .it-list li + li { border-top: 1px solid var(--line); }
+.it-list b { font-size: 14px; } .it-list small { display: block; margin-top: 2px; color: var(--text-2); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; } .it-list em { font-size: 12.5px; font-style: normal; font-weight: 600; }
+.it-list .is-ok > .icon, .it-list .is-ok em { color: var(--ok); } .it-list .is-warn > .icon, .it-list .is-warn em { color: var(--warn); } .it-list .is-fail > .icon, .it-list .is-fail em { color: var(--danger); } .it-list .is-skip, .it-list .is-run { color: var(--text-3); }
+.it-more, .it-report { gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.it-act { display: flex; gap: 12px; align-items: center; justify-content: space-between; font-size: 13.5px; } .it-act .btn { flex: none; }
+.it-renew { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 10px; align-items: start; } .it-renew .field + .field { margin-top: 0; } .it-renew .btn { justify-self: start; }
+.it-report summary { cursor: pointer; color: var(--accent-text); font-size: 13.5px; font-weight: 600; } .it-report pre { max-height: 280px; margin: 8px 0 0; padding: 12px; overflow: auto; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); border-radius: var(--r-md); }
+.it-report .btn-row { flex-wrap: wrap; }

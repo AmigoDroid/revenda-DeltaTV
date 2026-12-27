@@ -7,6 +7,8 @@ import PanelRenewTest, { PERIODS } from './PanelRenewTest.jsx';
 import { forgetStats, PanelStats, rememberStats } from './PanelStats.jsx';
 import { ExtraPay, day, isLocked } from './PanelExtra.jsx';
 import PanelIcon from './PanelIcon.jsx';
+import PanelIntegration from './PanelIntegration.jsx';
+import { useFeature } from '../features.jsx';
 import PanelTypes, { shortLabel } from './PanelTypes.jsx';
 
 const PLACEHOLDER = {
@@ -88,6 +90,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
   const [f, setF] = useState({ type: panel?.type || '', url: '', apiKey: '', secret: '', headers: '', userId: panel?.userId || '',
     method: panel?.method || '', message: panel?.message || '', body: panel?.body || '', bouquets: panel?.bouquets || '', newPackage: panel?.newPackage || '', packages: panel?.packages || {} });
   const [busy, setBusy] = useState(false);
+  const canTest = useFeature('teste-integracao'); const [failed, setFailed] = useState(null); // acesso recusado, para o relatório
   const [error, setError] = useState('');
   const [needToken, setNeedToken] = useState(false); // o Sigma pediu captcha ou código no login
   const [guide, setGuide] = useState(false); // veio do login recusado: mostra o passo a passo do token
@@ -103,8 +106,8 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
   const shownDns = [...new Map([...(saved?.dns || []), ...added, ...dns].map((d) => [d.id, d])).values()];
   const ownerOf = (id) => panels.find((p) => p.id !== saved?.id && p.dns.some((d) => d.id === id));
   const keep = (k) => (kept[k] ? 'Já salvo. Deixe em branco para manter.' : undefined);
-  const pick = (type) => { setF((s) => ({ ...s, type })); setLogin(null); setError(''); setOwnUrl(false); setNeedToken(false); setGuide(false); setStep('access'); };
-  const useToken = () => { setF((s) => ({ ...s, type: 'sigma', apiKey: '', userId: '' })); setError(''); setLogin(null); setNeedToken(false); setGuide(true); };
+  const pick = (type) => { setFailed(null); setF((s) => ({ ...s, type })); setLogin(null); setError(''); setOwnUrl(false); setNeedToken(false); setGuide(false); setStep('access'); };
+  const useToken = () => { setFailed(null); setF((s) => ({ ...s, type: 'sigma', apiKey: '', userId: '' })); setError(''); setLogin(null); setNeedToken(false); setGuide(true); };
 
   // Cadastra um DNS novo e já deixa marcado. Ele entra no painel junto com os outros, ao salvar.
   const newDns = async () => {
@@ -124,19 +127,20 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
     try { const r = await rp(`/panels/${id}/check`, { method: 'POST', body: { fresh: true } }); rememberStats(id, r); return r; } catch (ex) { forgetStats(id); return { ok: false, reason: ex.message }; }
   };
   const save = async (e) => {
-    e.preventDefault(); setError(''); setNeedToken(false); setLogin(null); setBusy(true);
+    e.preventDefault(); setError(''); setNeedToken(false); setFailed(null); let sent = null; setLogin(null); setBusy(true);
     try {
       const body = { type: f.type };
       for (const k of ['url', 'apiKey', 'secret', 'headers']) if (has(k) && f[k].trim()) body[k] = f[k].trim();
       for (const k of ['userId', 'method', 'message', 'body', 'bouquets', 'newPackage']) if (has(k)) body[k] = f[k];
       if (has('packages')) body.packages = Object.fromEntries(PERIODS.map(([m]) => [m, String(f.packages[m] || '').trim()]));
+      sent = body;
       const next = await rp(saved ? `/panels/${saved.id}` : '/panels', { method: saved ? 'PATCH' : 'POST', body: { name: name.trim() || shortLabel(def).slice(0, 60), config: body, providerIds: [...picked] } });
       setSaved(next); setName(next.name); setF((s) => ({ ...s, url: '', apiKey: '', secret: '', headers: '' }));
       onSaved?.(); window.dispatchEvent(new Event('panel-config'));
       const check = next.check || (next.caps?.check && !isLocked(next) ? await tryLogin(next.id) : null);
       setLogin(check);
       if (!panel && (!check || check.ok)) setStep('done'); else if (check?.ok !== false) toast('Painel salvo.');
-    } catch (ex) { setError(ex.message); setNeedToken(f.type === 'sigma_login' && NEEDS_TOKEN.includes(ex.code)); } finally { setBusy(false); }
+    } catch (ex) { setError(ex.message); setNeedToken(f.type === 'sigma_login' && NEEDS_TOKEN.includes(ex.code)); if (canTest && def.caps?.check && sent && /^(PANEL_|RENEW_(LOGIN|PANEL))/.test(ex.code || '')) setFailed(sent); } finally { setBusy(false); }
   };
   const remove = async () => { if (await removePanel(form, saved)) { toast('Painel removido.'); onSaved?.(); close(); } };
   // Os DNS que entraram agora também ficam marcados, para o próximo Salvar não tirá-los.
@@ -237,6 +241,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
           : <fieldset className="pf-group"><legend>DNS deste painel</legend>{dnsList}</fieldset>}
 
         {error && <div className="tg-check bad" role="alert" ref={problem}><b><Icon name="circle-alert" />{error}</b>{needToken && <><span>Dá para ligar pelo token, que você cria uma vez no seu Sigma. A próxima tela mostra onde.</span><button type="button" className="btn small" onClick={useToken}>Ligar pelo token</button></>}</div>}
+        {failed && <details className="pf-more"><summary>Gerar relatório para o suporte</summary><PanelIntegration config={failed} label={def.label} /></details>}
         {login && <div className={`tg-check ${login.ok ? 'ok' : 'bad'}`} role="status"><b><Icon name={login.ok ? 'circle-check' : 'circle-alert'} />{login.ok ? ['Acesso certo', login.clients != null && `${login.clients} cliente${login.clients === 1 ? '' : 's'} no painel`].filter(Boolean).join(' · ') : login.reason}</b>
           {!login.ok && <span>O painel ficou salvo, mas ainda não funciona. Corrija e tente de novo.</span>}</div>}
       </form>

@@ -20,7 +20,7 @@ import Store from './pages/Store.jsx';
 import Receiving from './pages/Receiving.jsx';
 import Tutorials from './pages/Tutorials.jsx';
 import Support from './pages/Support.jsx';
-import { BetaExample, Features } from './features.jsx';
+import { BetaExample, useFeatures } from './features.jsx';
 import Shell from './Shell.jsx';
 import { useChatAlerts } from './chatAlerts.js';
 import { Callout } from './ui.jsx';
@@ -81,6 +81,7 @@ function Panel({ route }) {
   const [me, setMe] = useState(null);
   const chat = useChatAlerts(me);
   const newVersion = useUpdate();
+  useFeatures(me?.features);
   const [error, setError] = useState('');
   const reload = useCallback(async () => {
     try { setMe(await rp('/me')); setError(''); } catch (e) { setError(e.message); }
@@ -126,7 +127,6 @@ function Panel({ route }) {
   const current = pages.find((p) => p.id === section) || (disabled ? null : pages[0]);
   const Current = current?.page || Disabled;
   return (
-    <Features.Provider value={me.features || []}>
     <Shell me={me} nav={pages} route={current?.id || ''} sub={subRoute} panels={disabled ? null : panels} badges={{ suporte: chat.total }}>
       {newVersion && (
         <div className="page" style={{ marginBottom: 18 }}>
@@ -146,6 +146,5 @@ function Panel({ route }) {
       <BetaExample />
       <Current me={me} reload={reload} sub={subRoute} chat={chat} />
     </Shell>
-    </Features.Provider>
   );
 }
