@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { rp } from '../api.js';
-import { connectDirect, forgetDirect, kick, originOf, savedLink, startDirect } from '../sigma-direct.js';
+import { connectDirect, forgetDirect, kick, originOf, readCustomer, savedLink, startDirect } from '../sigma-direct.js';
 import { ago, dateTime } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, Callout, Card, CopyButton, Empty, Field, LoadError, Page, Secret, Table, useLoad, useUi } from '../ui.jsx';
@@ -11,8 +11,10 @@ const Box = ({ children, ...card }) => <Card {...card}><div className="card-body
 const AT = '/panels/navegador';
 const STATE = { conectado: ['Conectado', 'ok'], login: ['Falta entrar no Sigma', 'warn'], abrindo: ['Abrindo', 'info'], parado: ['Parou', 'bad'], desligado: ['Conectando', 'info'] };
 const STATUS = { queued: ['Na fila', 'info'], running: ['Em andamento', 'info'], done: ['Concluído', 'ok'], failed: ['Falhou', 'bad'], unsure: ['Confira no Sigma', 'alert'] };
-const KIND = { clientes: 'Consultar clientes', testes: 'Ver testes disponíveis', renovar: 'Renovar', teste: 'Criar teste' };
-const BUSY = { clientes: 'Consultando clientes…', testes: 'Buscando os testes…', renovar: 'Renovando no Sigma…', teste: 'Criando o teste…' };
+const KIND = { clientes: 'Consultar clientes', testes: 'Ver testes disponíveis', renovar: 'Renovar', teste: 'Criar teste', pacotes: 'Ver pacotes', criar: 'Criar cliente', editar: 'Editar cliente', bloquear: 'Bloquear ou liberar', apagar: 'Apagar cliente' };
+const BUSY = { clientes: 'Consultando clientes…', testes: 'Buscando os testes…', renovar: 'Renovando no Sigma…', teste: 'Criando o teste…', pacotes: 'Buscando os pacotes…', criar: 'Criando o cliente…', editar: 'Salvando no Sigma…', bloquear: 'Mudando a situação…', apagar: 'Apagando no Sigma…' };
+const READS = ['clientes', 'testes', 'pacotes'];
+const kindText = (o) => (o.kind === 'bloquear' && o.summary?.on != null ? (o.summary.on ? 'Bloquear cliente' : 'Liberar cliente') : KIND[o.kind] || o.kind);
 const when = (sec) => dateTime(sec * 1000);
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const PAGE = 50;
@@ -32,7 +34,7 @@ const statusText = (s) => ({ ACTIVE: 'Ativo', INACTIVE: 'Bloqueado' })[s] || s |
 /** Faltou parte da lista: diz quanto, para ninguém achar que um cliente não existe. */
 const partial = (s) => s?.total != null && s.read < s.total;
 
-const SCOPES = [['customers.read', 'ver clientes'], ['packages.read', 'ver pacotes'], ['customers.renew', 'renovar'], ['customers.create', 'criar testes']];
+const SCOPES = [['customers.read', 'ver clientes'], ['packages.read', 'ver pacotes'], ['customers.renew', 'renovar'], ['customers.create', 'criar'], ['customers.update', 'editar'], ['customers.delete', 'apagar']];
 function Connect({ onDone, other }) {
   const old = savedLink(); // sessão vencida: já traz o endereço e o usuário
   const [f, setF] = useState({ url: old?.origin || '', username: old?.username || '', password: '', code: '', token: '' });
@@ -70,22 +72,22 @@ function Connect({ onDone, other }) {
   );
 }
 
-/** Acesso do teste criado. A senha não fica guardada: some em 15 minutos. */
-function Trial({ op }) {
+/** Acesso do teste ou cliente criado. A senha não fica guardada: some em 15 minutos. */
+function Access({ op }) {
   const load = useLoad(() => rp(`${AT}/operacoes/${op.id}`), [op.id], { live: false });
-  const t = load.data?.result?.trial;
+  const t = load.data?.result?.trial || load.data?.result?.created;
   if (!t) return <LoadError load={load} />;
   return (
-    <Box icon="user-plus" title="Teste criado" extra={<CopyButton text={`Usuário: ${t.username}\nSenha: ${t.password}${t.until ? `\nVálido até: ${when(t.until)}` : ''}`} label="Copiar acesso" />}>
+    <Box icon="user-plus" title={op.kind === 'criar' ? 'Cliente criado' : 'Teste criado'} extra={<CopyButton text={`Usuário: ${t.username}\nSenha: ${t.password}${t.until ? `\nVálido até: ${when(t.until)}` : ''}`} label="Copiar acesso" />}>
       <p>Usuário <b className="mono">{t.username}</b> · senha <b className="mono">{t.password}</b></p>
       <p className="muted">{t.package}{t.until ? ` · válido até ${when(t.until)}` : ''}. Copie agora: esta senha some daqui em 15 minutos.</p>
     </Box>
   );
 }
 
-/** `renewed`: vencimentos novos, conferidos depois desta leitura. */
-function Result({ op, renewed, onRenew, busy }) {
-  const load = useLoad(() => rp(`${AT}/operacoes/${op.id}`), [op.id], { live: false });
+/** `version`: última mudança concluída; a lista guardada no servidor já veio com ela. `renewed`: vencimentos novos, conferidos depois desta leitura. */
+function Result({ op, version, renewed, onRenew, onEdit, onBlock, onDelete, busy }) {
+  const load = useLoad(() => rp(`${AT}/operacoes/${op.id}`), [op.id, version], { live: false });
   const [q, setQ] = useState(''); const [due, setDue] = useState('all'); const [shown, setShown] = useState(PAGE);
   const all = (load.data?.result?.clients || []).map((c) => (renewed.has(c.username) ? { ...c, until: renewed.get(c.username) } : c));
   const rows = all.filter(DUE[due][1]).filter((c) => plain(`${c.name} ${c.username}`).includes(plain(q.trim()))).sort((a, b) => (a.until ?? Infinity) - (b.until ?? Infinity));
@@ -105,7 +107,12 @@ function Result({ op, renewed, onRenew, busy }) {
         ['Situação', (c) => <>{statusText(c.status)}{c.trial && <> · teste</>}</>],
         ['Pacote', (c) => <>{c.package || '—'}{c.server && <small className="sb-sub">{c.server}</small>}</>],
         ['Telas', (c) => c.screens || '—'],
-        ['Ações', (c) => (c.trial || !c.until ? null : <button type="button" className="btn small" disabled={busy} onClick={() => onRenew(c)}><Icon name="refresh-cw" className="icon--sm" />Renovar</button>)],
+        ['Ações', (c) => <div className="sb-acts">
+          {!c.trial && c.until && <button type="button" className="btn small" disabled={busy} onClick={() => onRenew(c)}><Icon name="refresh-cw" className="icon--sm" />Renovar</button>}
+          <button type="button" className="btn small" disabled={busy} onClick={() => onEdit(c)}><Icon name="pencil" className="icon--sm" />Editar</button>
+          {['ACTIVE', 'INACTIVE'].includes(c.status) && <button type="button" className="btn small" disabled={busy} onClick={() => onBlock(c)}><Icon name={c.status === 'INACTIVE' ? 'lock-open' : 'lock'} className="icon--sm" />{c.status === 'INACTIVE' ? 'Liberar' : 'Bloquear'}</button>}
+          <button type="button" className="btn small ghost" disabled={busy} onClick={() => onDelete(c)}><Icon name="trash-2" className="icon--sm" />Apagar</button>
+        </div>],
       ]} />
       {rows.length > shown && <div className="btn-row"><button type="button" className="btn" onClick={() => setShown(shown + PAGE)}>Mostrar mais</button></div>}
     </Box>
@@ -127,7 +134,8 @@ export default function SigmaBrowser() {
 
   const mine = savedLink(); const out = !!mine?.login && !mine.token; const b = mine && !out ? load.data?.browser : null; const ops = load.data?.operations || [];
   const open = ops.find((o) => ['queued', 'running'].includes(o.status)); const ready = ops.find((o) => o.kind === 'clientes' && o.hasResult);
-  const trial = ops.find((o) => o.kind === 'teste' && o.hasResult);
+  const access = ops.find((o) => ['teste', 'criar'].includes(o.kind) && o.hasResult);
+  const version = ops.find((o) => ['criar', 'editar', 'bloquear', 'apagar'].includes(o.kind) && o.status === 'done')?.id;
   const renewed = new Map(ops.filter((o) => ready && o.kind === 'renovar' && o.status === 'done' && o.createdAt > ready.createdAt).reverse().map((o) => [o.target, o.summary.until]));
   const send = async (body) => { await kick(); const op = await rp(`${AT}/operacoes`, { method: 'POST', body }); kick(); return op; }; // o sinal antes evita recusa por aba que ficou parada
   const consult = async () => {
@@ -144,16 +152,54 @@ export default function SigmaBrowser() {
     if (ok && again) return renew(c, again);
     reload(); return undefined;
   };
-  const newTrial = async () => {
+  /** Lê uma lista curta do Sigma (testes ou pacotes) e espera a resposta. */
+  const pick = async (kind, field) => {
     setAsking(true);
-    const tests = await run(async () => {
-      let op = ops.find((o) => o.kind === 'testes' && o.hasResult) || await send({ id: crypto.randomUUID(), kind: 'testes' });
+    const list = await run(async () => {
+      let op = ops.find((o) => o.kind === kind && o.hasResult) || await send({ id: crypto.randomUUID(), kind });
       op = await rp(`${AT}/operacoes/${op.id}`); reload();
       while (['queued', 'running'].includes(op.status)) { await wait(1500); op = await rp(`${AT}/operacoes/${op.id}`); }
-      if (!op.result?.tests) throw new Error(op.reason || 'Não consegui ler os testes. Tente de novo.');
-      return op.result.tests;
+      if (!op.result?.[field]) throw new Error(op.reason || 'Não consegui ler o Sigma. Tente de novo.');
+      return op.result[field];
     });
-    setAsking(false);
+    setAsking(false); return list;
+  };
+  const newCustomer = async () => {
+    const packs = await pick('pacotes', 'packages'); if (!packs) return;
+    const id = crypto.randomUUID(); // o mesmo pedido enquanto a janela estiver aberta: apertar de novo não cria outro
+    await form({ title: 'Novo cliente', submit: 'Criar cliente', text: 'Cliente definitivo, não é teste: pode gastar crédito da sua conta. A senha é gerada e aparece aqui quando o cadastro estiver conferido.',
+      fields: [
+        { name: 'packageId', label: 'Pacote', value: packs[0].id, options: packs.map((p) => [p.id, [p.name, p.server, p.screens ? `${p.screens} tela${p.screens === 1 ? '' : 's'}` : '', p.credits != null && p.screens <= 1 /* com mais telas o Sigma pode multiplicar */ ? `${num(p.credits)} crédito${p.credits === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')]) },
+        { name: 'username', label: 'Usuário', hint: 'De 4 a 64 letras, números, ponto, hífen ou @, sem espaço.', value: `dtv${Array.from(crypto.getRandomValues(new Uint8Array(8)), (x) => x % 10).join('')}`, required: true, minLength: 4, maxLength: 64, pattern: '[A-Za-z0-9_.@\\-]+', spellCheck: false, autoCapitalize: 'none', autoComplete: 'off' },
+        { name: 'name', label: 'Nome', value: '', required: true, maxLength: 120, autoComplete: 'off' },
+        { name: 'phone', label: 'WhatsApp (opcional)', value: '', inputMode: 'tel', maxLength: 30, autoComplete: 'off' },
+        { name: 'notes', label: 'Observação (opcional)', value: '', maxLength: 500, autoComplete: 'off' }],
+      onSubmit: (v) => send({ id, kind: 'criar', username: v.username.trim(), packageId: v.packageId, data: { name: v.name.trim(), phone: v.phone.trim(), notes: v.notes.trim() }, confirm: true }) });
+    reload();
+  };
+  /** A ficha vem do Sigma na hora; só o que mudou é enviado. */
+  const edit = async (c) => {
+    setAsking(true); const old = await run(() => readCustomer(c.username)); setAsking(false); if (!old) return;
+    const id = crypto.randomUUID();
+    await form({ title: `Cliente ${c.username}`, submit: 'Salvar', text: `${c.package || 'Sem pacote'}${c.server ? ` · ${c.server}` : ''} · vence em ${c.until ? when(c.until) : '—'}.`,
+      fields: [{ name: 'name', label: 'Nome', value: old.name, maxLength: 120, autoComplete: 'off' }, { name: 'phone', label: 'WhatsApp', value: old.phone, inputMode: 'tel', maxLength: 30, autoComplete: 'off' }, { name: 'notes', label: 'Observação', value: old.notes, type: 'textarea', rows: 3, maxLength: 500 }],
+      onSubmit: async (v) => { const patch = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim()]).filter(([k, x]) => x !== old[k])); if (Object.keys(patch).length) await send({ id, kind: 'editar', username: c.username, data: { patch }, confirm: true }); } });
+    reload();
+  };
+  const block = async (c) => {
+    const id = crypto.randomUUID(); const on = c.status !== 'INACTIVE';
+    await form({ title: `${on ? 'Bloquear' : 'Liberar'} ${c.name || c.username}?`, submit: on ? 'Sim, bloquear' : 'Sim, liberar', cancel: 'Não', danger: on, fields: [], text: `Usuário ${c.username}. ${on ? 'Ele para de assistir até você liberar. O vencimento não muda.' : 'Ele volta a assistir, se não estiver vencido.'}`,
+      onSubmit: () => send({ id, kind: 'bloquear', username: c.username, data: { on }, confirm: true }) });
+    reload();
+  };
+  const remove = async (c) => {
+    const id = crypto.randomUUID();
+    await form({ title: `Apagar ${c.name || c.username}?`, submit: 'Sim, apagar', cancel: 'Não', danger: true, fields: [], text: `O usuário ${c.username} é apagado do Sigma e para de assistir${c.until > now() ? `, mesmo com vencimento em ${when(c.until)}` : ''}. Não dá para desfazer por aqui.`,
+      onSubmit: () => send({ id, kind: 'apagar', username: c.username, confirm: true }) });
+    reload();
+  };
+  const newTrial = async () => {
+    const tests = await pick('testes', 'tests');
     if (!tests) return;
     const id = crypto.randomUUID();
     await form({ title: 'Criar um teste', submit: 'Criar teste', text: 'O Sigma escolhe o usuário, a senha e a duração. O acesso aparece aqui quando estiver conferido.',
@@ -166,7 +212,7 @@ export default function SigmaBrowser() {
   };
   const [label, tone] = STATE[b?.state] || STATE.desligado;
   return (
-    <Page title="Sigma no navegador" sub="Consulte, renove e crie testes no seu Sigma, direto deste navegador." actions={back}>
+    <Page title="Sigma no navegador" sub="Crie, consulte, edite, renove, bloqueie e apague clientes do seu Sigma, direto deste navegador." actions={back}>
       <LoadError load={load} />
       {load.data && (!mine || out) && <Connect key={mine ? 'de-novo' : 'novo'} onDone={reload} other={mine ? null : load.data.browser?.computer} />}
       {b && (
@@ -174,21 +220,22 @@ export default function SigmaBrowser() {
           <p className="muted">Usa a internet deste navegador. Funciona enquanto o Revenda Pro estiver aberto aqui.</p>
           <div className="btn-row">
             <button type="button" className="btn primary" disabled={b.state !== 'conectado' || asking || !!open} onClick={consult}><Icon name="refresh-cw" />{open?.kind === 'clientes' ? 'Consultando…' : 'Consultar clientes'}</button>
+            <button type="button" className="btn" disabled={b.state !== 'conectado' || asking || !!open} onClick={newCustomer}><Icon name="user-plus" />Novo cliente</button>
             <button type="button" className="btn" disabled={b.state !== 'conectado' || asking || !!open} onClick={newTrial}><Icon name="plus" />Novo teste</button>
             <button type="button" className="btn ghost" onClick={off}>Desligar</button>
           </div>
-          {open && <Callout icon="hourglass">{BUSY[open.kind]}{open.target ? ` ${open.target}.` : ''}{['renovar', 'teste'].includes(open.kind) ? ' Não feche esta página até terminar.' : ''}</Callout>}
+          {open && <Callout icon="hourglass">{BUSY[open.kind]}{open.target ? ` ${open.target}.` : ''}{!READS.includes(open.kind) ? ' Não feche esta página até terminar.' : ''}</Callout>}
         </Box>
       )}
-      {trial && <Trial key={trial.id} op={trial} />}
-      {ready && <Result key={ready.id} op={ready} renewed={renewed} onRenew={renew} busy={b?.state !== 'conectado' || asking || !!open} />}
+      {access && <Access key={access.id} op={access} />}
+      {ready && <Result key={ready.id} op={ready} version={version} renewed={renewed} onRenew={renew} onEdit={edit} onBlock={block} onDelete={remove} busy={b?.state !== 'conectado' || asking || !!open} />}
       {ops.length > 0 && (
         <Box icon="history" title="Histórico">
           <Table load={{ loading: false }} rows={ops} columns={[
             ['Quando', (o) => dateTime(o.createdAt)],
-            ['Operação', (o) => <>{KIND[o.kind] || o.kind}{o.target && <small className="sb-sub">{o.target}</small>}</>],
+            ['Operação', (o) => <>{kindText(o)}{o.target && <small className="sb-sub">{o.target}</small>}</>],
             ['Quem pediu', (o) => o.by || '—'],
-            ['Resultado', (o) => { const [text, t] = STATUS[o.status]; const part = o.status === 'done' && partial(o.summary); return <><Badge tone={part ? 'warn' : t}>{part ? 'Parcial' : text}</Badge>{o.status === 'done' && o.kind === 'renovar' && <small className="sb-sub">De {when(o.summary.before)} para {when(o.summary.until)}</small>}{o.status === 'done' && o.kind === 'teste' && <small className="sb-sub">Usuário {o.summary.username}</small>}{(o.reason || o.summary?.read != null) && <small className="sb-sub">{o.reason || (o.kind === 'testes' ? `${num(o.summary.read)} disponíveis` : part ? `${num(o.summary.read)} de ${num(o.summary.total)} clientes` : `${num(o.summary.read)} cliente${o.summary.read === 1 ? '' : 's'}`)}</small>}</>; }],
+            ['Resultado', (o) => { const [text, t] = STATUS[o.status]; const part = o.status === 'done' && partial(o.summary); return <><Badge tone={part ? 'warn' : t}>{part ? 'Parcial' : text}</Badge>{o.status === 'done' && o.kind === 'renovar' && <small className="sb-sub">De {when(o.summary.before)} para {when(o.summary.until)}</small>}{o.status === 'done' && o.kind === 'teste' && <small className="sb-sub">Usuário {o.summary.username}</small>}{o.status === 'done' && o.kind === 'criar' && o.summary.until && <small className="sb-sub">Vence em {when(o.summary.until)}</small>}{(o.reason || o.summary?.read != null) && <small className="sb-sub">{o.reason || (['testes', 'pacotes'].includes(o.kind) ? `${num(o.summary.read)} disponíveis` : part ? `${num(o.summary.read)} de ${num(o.summary.total)} clientes` : `${num(o.summary.read)} cliente${o.summary.read === 1 ? '' : 's'}`)}</small>}</>; }],
           ]} />
         </Box>
       )}

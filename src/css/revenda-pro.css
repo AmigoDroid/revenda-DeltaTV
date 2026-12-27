@@ -957,4 +957,5 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .sb-cap:empty { display: none; }
 .sb-steps { display: grid; gap: 8px; margin: 10px 0 0; padding-left: 22px; }
 .sb-sub { display: block; margin-top: 2px; font-size: 12.5px; color: var(--text-3); }
+.sb-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .sb-due { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }

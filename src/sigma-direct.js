@@ -80,6 +80,30 @@ async function find(cfg, username) {
 /** Senha, telefone e link do cliente não saem daqui. */
 const view = (c) => ({ username: word(c.username, 128), name: word(c.name, 160), until: seconds(c.expires_at), status: word(c.status, 30), trial: c.is_trial === 'YES', package: word(c.package, 160), server: word(c.server, 160), screens: Math.min(Math.max(Math.trunc(Number(c.connections)) || 0, 0), 999) });
 const trials = async (cfg) => (await packages(cfg)).filter((p) => p.is_trial === 'YES' && !/^(inactive|disabled|inativo)$/i.test(p.status || ''));
+const paid = async (cfg) => (await packages(cfg)).filter((p) => p.is_trial !== 'YES' && !/^(inactive|disabled|inativo)$/i.test(p.status || ''));
+const screensOf = (v) => Math.min(Math.max(Math.trunc(Number(v)) || 0, 0), 999);
+const digits = (v) => String(v ?? '').replace(/\D/g, '');
+const withDdi = (v) => { const d = digits(v); return d ? (d.length <= 11 ? `55${d}` : d) : null; };
+const newPassword = () => random(10, 'abcdefghjkmnpqrstuvwxyz23456789');
+const denied = (r) => !r.ok && r.status >= 400 && r.status < 500;
+/** Cadastra e só confirma lendo o cliente de volta. */
+async function register(cfg, p, { username, name, phone = '', note, hours }, what) {
+  const password = newPassword();
+  const r = await sigma(cfg, '/customers', { method: 'POST', body: { server_id: p.server_id, package_id: p.id, username, password, connections: Number(p.connections) || 1, name, ...(phone ? { whatsapp: withDdi(phone) } : {}), note, ...(hours ? { trial_hours: hours } : {}) } });
+  if (denied(r)) { // resposta perdida: o navegador pode ter reenviado sozinho, e a recusa ser do segundo envio
+    const c = [409, 422].includes(r.status) ? await find(cfg, username).catch(() => null) : null;
+    if (c && c.password === password) return { c, made: username, password };
+    refuse(cfg, r, what, 'customers.create');
+  }
+  const made = word(r.data?.username || username, 128);
+  for (const ms of [0, 2500, 5000]) { await wait(ms); const c = await find(cfg, made).catch(() => null); if (c) return { c, made, password: word(c.password || r.data?.password || password, 128) }; }
+  return { c: null, made };
+}
+/** O cliente certo, ou para sem mexer em nada. */
+async function the(cfg, username) { const c = await find(cfg, username); if (!c) stop(`Não achei o usuário ${username} no Sigma. Nada foi alterado.`); return c; }
+const unsure = (reason) => ({ ok: false, unsure: true, reason });
+/** Ficha completa pelo id. gone: o Sigma disse que não existe mais. */
+async function card(cfg, id) { const r = await sigma(cfg, `/customers/${enc(id)}`); return { data: r.ok && r.data?.id ? r.data : null, gone: r.status === 404 || !!(r.ok && r.data?.deleted_at) }; }
 const random = (n, from) => Array.from(crypto.getRandomValues(new Uint32Array(n)), (x) => from[x % from.length]).join('');
 
 /** Dias que um pacote soma, com folga para meses de 31. null = não sei. */
@@ -102,12 +126,53 @@ const DO = {
   },
   async teste(cfg, { packageId }) {
     const p = (await trials(cfg)).find((x) => String(x.id) === packageId); if (!p) stop('Este teste não existe mais no Sigma. Nada foi criado.');
-    const username = `dtv${random(8, '0123456789')}`; const password = random(10, 'abcdefghjkmnpqrstuvwxyz23456789');
-    const r = await sigma(cfg, '/customers', { method: 'POST', body: { server_id: p.server_id, package_id: p.id, username, password, connections: Number(p.connections) || 1, name: 'Teste', note: 'Criado pelo Revenda Pro', trial_hours: /^(hour|hora)/i.test(p.duration_in || '') ? Number(p.duration) || 1 : 1 } });
-    if (!r.ok && r.status >= 400 && r.status < 500) refuse(cfg, r, 'o teste', 'customers.create');
-    const name = word(r.data?.username || username, 128);
-    for (const ms of [0, 2500, 5000]) { await wait(ms); const c = await find(cfg, name).catch(() => null); if (c?.is_trial === 'YES') return { ok: true, trial: { username: name, password: word(c.password || r.data?.password || password, 128), until: seconds(c.expires_at), package: word(p.name, 160) } }; }
-    return { ok: false, unsure: true, reason: `Não consegui confirmar o teste. Procure o usuário ${name} no Sigma antes de criar outro.` };
+    const { c, made, password } = await register(cfg, p, { username: `dtv${random(8, '0123456789')}`, name: 'Teste', note: 'Criado pelo Revenda Pro', hours: /^(hour|hora)/i.test(p.duration_in || '') ? Number(p.duration) || 1 : 1 }, 'o teste');
+    if (c?.is_trial === 'YES') return { ok: true, trial: { username: made, password, until: seconds(c.expires_at), package: word(p.name, 160) } };
+    return unsure(`Não consegui confirmar o teste. Procure o usuário ${made} no Sigma antes de criar outro.`);
+  },
+  async pacotes(cfg) {
+    const list = await paid(cfg); if (!list.length) stop('Este Sigma não tem pacote ativo para clientes.');
+    return { ok: true, packages: list.slice(0, 500).map((p) => ({ id: word(p.id, 80), name: word(p.name, 160), server: word(p.server, 160), screens: screensOf(p.connections), credits: p.credits != null && Number(p.credits) >= 0 ? Number(p.credits) : null })) };
+  },
+  async criar(cfg, { username, packageId, name, phone, notes }) {
+    const p = (await paid(cfg)).find((x) => String(x.id) === packageId); if (!p) stop('Este pacote não existe mais no Sigma. Nada foi criado.');
+    if (await find(cfg, username)) stop(`Já existe um cliente com o usuário ${username} no Sigma. Nada foi criado.`); // também segura um segundo pedido depois de uma dúvida
+    const { c, made, password } = await register(cfg, p, { username, name: name || username, phone, note: notes || 'Criado pelo Revenda Pro', hours: cfg.login ? 1 : 0 /* a tela do Sigma sempre manda; só vale para teste */ }, 'o cadastro');
+    if (!c) return unsure(`Não consegui confirmar o cadastro. Procure o usuário ${made} no Sigma antes de criar de novo.`);
+    if (made !== username) return unsure(`O Sigma criou o cliente com outro usuário: ${made}. Confira nele antes de criar de novo.`);
+    if (c.is_trial === 'YES' || String(c.package_id) !== String(p.id)) return unsure(`O usuário ${made} foi criado, mas não no pacote escolhido. Confira no Sigma.`);
+    return { ok: true, created: { username: made, password, until: seconds(c.expires_at), package: word(p.name, 160), server: word(p.server, 160), screens: screensOf(c.connections) } };
+  },
+  async editar(cfg, { username, patch }) {
+    const { id } = await the(cfg, username); const { data: old } = await card(cfg, id); if (!old || String(old.username) !== username) stop('Não consegui ler a ficha deste cliente. Nada foi alterado.');
+    const body = { ...(patch.name !== undefined ? { name: patch.name } : {}), ...(patch.phone !== undefined ? { whatsapp: withDdi(patch.phone) } : {}), ...(patch.notes !== undefined ? { note: patch.notes || null } : {}) };
+    // A tela do Sigma grava a ficha inteira: vai a de agora, trocando só o que mudou. O preço volta em outro formato, então fica de fora.
+    const { plan_price: _price, ...whole } = old;
+    const r = await sigma(cfg, `/customers/${enc(id)}`, { method: 'PUT', body: cfg.login ? { ...whole, ...body } : body });
+    if (denied(r)) refuse(cfg, r, 'a edição', 'customers.update');
+    const same = (x) => Object.entries(body).every(([k, v]) => (k === 'whatsapp' ? digits(x[k]) === digits(v) : String(x[k] ?? '').trim() === String(v ?? '')));
+    let after = null; for (const ms of [0, 2500]) { await wait(ms); after = (await card(cfg, id)).data; if (after && same(after)) break; }
+    if (!after) return unsure('A edição saiu, mas não consegui reler o cliente. Confira no Sigma.');
+    const odd = Object.entries({ plan_price: 'o preço', package_id: 'o pacote', connections: 'as telas', expires_at: 'o vencimento', username: 'o usuário', password: 'a senha', status: 'a situação' }).filter(([k]) => String(after[k] ?? '') !== String(old[k] ?? '')).map(([, t]) => t);
+    if (odd.length) return unsure(`O Sigma salvou, mas também mudou ${odd.join(', ')} deste cliente. Confira a ficha dele no painel.`);
+    return same(after) ? { ok: true, changed: { username } } : unsure('O Sigma respondeu, mas os dados novos não apareceram. Confira a ficha no painel.');
+  },
+  /** O botão do Sigma só inverte: lê antes, manda uma vez e confere. */
+  async bloquear(cfg, { username, on }) {
+    if (!cfg.login) stop('Bloquear só funciona com o Sigma conectado por usuário e senha.');
+    const want = on ? 'INACTIVE' : 'ACTIVE'; const c = await the(cfg, username); if (c.status === want) return { ok: true, changed: { username } };
+    if (!['ACTIVE', 'INACTIVE'].includes(c.status)) stop(`A situação deste cliente no Sigma é “${word(c.status, 30)}”. Mude direto nele. Nada foi alterado.`);
+    const r = await sigma(cfg, `/customers/${enc(c.id)}/toggle-status`, { method: 'PUT', body: {} });
+    if (denied(r)) refuse(cfg, r, on ? 'o bloqueio' : 'a liberação', 'customers.update');
+    for (const ms of [0, 2500]) { await wait(ms); if ((await card(cfg, c.id)).data?.status === want) return { ok: true, changed: { username } }; }
+    return unsure(`O Sigma não confirmou ${on ? 'o bloqueio' : 'a liberação'}. Confira no painel antes de tentar de novo.`);
+  },
+  async apagar(cfg, { username }) {
+    const c = await the(cfg, username);
+    const r = await sigma(cfg, `/customers/${enc(c.id)}`, { method: 'DELETE' });
+    if (denied(r) && r.status !== 404) refuse(cfg, r, 'a exclusão', 'customers.delete');
+    for (const ms of [0, 2500]) { await wait(ms); if ((await card(cfg, c.id)).gone) return { ok: true, changed: { username } }; }
+    return unsure('O Sigma não confirmou a exclusão. Confira no painel antes de tentar de novo.');
   },
 };
 
@@ -122,7 +187,15 @@ async function answer(link, id, { clients, total = null, ...rest }) {
     if (!clients) return void await send(link, `/operacoes/${id}`, rest.ok ? rest : { ...rest, reason: rest.reason.slice(0, 400) });
     const parts = Math.ceil(clients.length / PART); for (let n = 0; n < parts; n += 1) await send(link, `/operacoes/${id}/partes`, { n, clients: clients.slice(n * PART, (n + 1) * PART) });
     await send(link, `/operacoes/${id}`, { ok: true, total, parts });
-  } catch (e) { await talk(link, `/operacoes/${id}`, { ok: false, reason: `O resultado não chegou: ${e.message}`.slice(0, 400), ...(rest.renewed || rest.trial || rest.unsure ? { unsure: true } : {}) }).catch(() => {}); }
+  } catch (e) { await talk(link, `/operacoes/${id}`, { ok: false, reason: `O resultado não chegou: ${e.message}`.slice(0, 400), ...(rest.renewed || rest.trial || rest.created || rest.changed || rest.unsure ? { unsure: true } : {}) }).catch(() => {}); }
+}
+
+const expire = (cfg) => { const now = savedLink(); if (now?.token === cfg.token) localStorage.setItem(key(), JSON.stringify({ ...now, token: '' })); };
+/** Ficha para a janela de edição: do Sigma direto para esta tela, sem passar pelo Revenda Pro. */
+export async function readCustomer(username) {
+  const cfg = savedLink(); if (!cfg?.token) throw new Error('Conecte o Sigma de novo.');
+  try { const c = await the(cfg, username); return { name: word(c.name, 120), phone: digits(c.whatsapp), notes: word(c.note, 500) }; }
+  catch (e) { if (e instanceof Expired) { expire(cfg); tell(); } throw e; }
 }
 
 let timer = null; let beating = null; let working = false;
@@ -134,9 +207,9 @@ async function beat() {
   try { op = (await talk(cfg.link, '/sinal', out ? { state: 'login', text: 'A sessão do Sigma venceu. Digite a senha de novo.' } : { state: 'conectado' })).operation; }
   catch (e) { if (e.status === 401) { localStorage.removeItem(key()); stopDirect(); tell(); } return undefined; } // desligado no Revenda Pro, ou ligado em outro navegador
   if (!op || working) return undefined;
-  working = true; const changes = ['renovar', 'teste'].includes(op.kind); if (changes) window.addEventListener('beforeunload', leaving);
+  working = true; const changes = !['clientes', 'testes', 'pacotes'].includes(op.kind); if (changes) window.addEventListener('beforeunload', leaving);
   // Segue em segundo plano: os sinais de vida continuam enquanto o Sigma responde.
-  (async () => { let r; try { r = DO[op.kind] ? await DO[op.kind](cfg, op.params || {}) : { ok: false, reason: 'Atualize a página do Revenda Pro para usar isto.' }; } catch (e) { if (e instanceof Expired) { const now = savedLink(); if (now?.token === cfg.token) localStorage.setItem(key(), JSON.stringify({ ...now, token: '' })); } r = { ok: false, reason: e instanceof Stop ? e.message : 'Algo inesperado aconteceu nesta página. Atualize e tente de novo.', ...(e instanceof Stop || !changes ? {} : { unsure: true }) }; } await answer(cfg.link, op.id, r); })()
+  (async () => { let r; try { r = DO[op.kind] ? await DO[op.kind](cfg, op.params || {}) : { ok: false, reason: 'Atualize a página do Revenda Pro para usar isto.' }; } catch (e) { if (e instanceof Expired) expire(cfg); r = { ok: false, reason: e instanceof Stop ? e.message : 'Algo inesperado aconteceu nesta página. Atualize e tente de novo.', ...(e instanceof Stop || !changes ? {} : { unsure: true }) }; } await answer(cfg.link, op.id, r); })()
     .finally(() => { working = false; window.removeEventListener('beforeunload', leaving); tell(); });
   return undefined;
 }
