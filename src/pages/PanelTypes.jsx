@@ -32,7 +32,7 @@ export default function PanelTypes({ types, value, onPick, onBrowser }) {
                 return (
                   <button key={k} type="button" className={`pf-type${value === k ? ' is-on' : ''}`} aria-pressed={value === k} onClick={() => onPick(k)}>
                     <PanelIcon type={k} />
-                    <span className="pf-type-text"><b>{shortLabel(t)}</b><small>{need}</small></span>
+                    <span className="pf-type-text"><b>{k === 'sigma' && onBrowser ? 'Sigma por token' : shortLabel(t)}</b><small>{need}</small></span>
                     {lv && <Badge tone={lv[0]}>{lv[1]}</Badge>}
                     <Icon name="chevron-right" className="icon--sm" />
                   </button>
@@ -40,8 +40,9 @@ export default function PanelTypes({ types, value, onPick, onBrowser }) {
               })}
               {browserHere && (
                 <button type="button" className="pf-type" onClick={onBrowser}>
-                  <PanelIcon type="navegador" />
-                  <span className="pf-type-text"><b>Sigma</b><small>Entra pelo seu navegador ou pelo PC executor, com usuário e senha</small></span>
+                  <PanelIcon type="sigma" />
+                  <span className="pf-type-text"><b>Sigma</b><small>Endereço, usuário e senha do seu Sigma</small></span>
+                  <Badge tone="ok">Completo</Badge>
                   <Icon name="chevron-right" className="icon--sm" />
                 </button>
               )}

@@ -92,7 +92,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
   const [busy, setBusy] = useState(false);
   const canTest = useFeature('teste-integracao'); const [failed, setFailed] = useState(null); // acesso recusado, para o relatório
   const [error, setError] = useState('');
-  const canBrowse = useFeature('sigma-navegador'); const [blocked, setBlocked] = useState(false); // o Sigma barrou a VPS: o caminho é o navegador do computador
+  const canBrowse = useFeature('integracao-sigma'); const [blocked, setBlocked] = useState(false); // o Sigma barrou a VPS: o caminho é o navegador do computador
   const [needToken, setNeedToken] = useState(false); // o Sigma pediu captcha ou código no login
   const [guide, setGuide] = useState(false); // veio do login recusado: mostra o passo a passo do token
   const top = useRef(null); const problem = useRef(null);

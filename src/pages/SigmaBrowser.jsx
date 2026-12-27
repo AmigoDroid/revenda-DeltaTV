@@ -165,7 +165,7 @@ export function History({ ops }) {
 /** Com um painel cadastrado no endereço, a tela dele; sem painel, a ligação avulsa. */
 export default function SigmaRoute({ sub, me }) { return sub ? <SigmaPanelPage key={sub} id={sub} me={me} /> : <SigmaBrowser />; }
 function SigmaBrowser() {
-  const panels = useFeature('integracao-sigma'); const on = useFeature('sigma-navegador') || panels;
+  const on = useFeature('integracao-sigma');
   const { run, form, toast } = useUi();
   const load = useLoad(() => rp(AT), [on], { live: false });
   const [asking, setAsking] = useState(false);
