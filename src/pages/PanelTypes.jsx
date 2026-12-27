@@ -11,7 +11,7 @@ const GROUPS = [
 ];
 const known = new Set(GROUPS.flatMap(([, , items]) => Object.keys(items)));
 export const shortLabel = (t) => String(t?.label || '').replace(/\s*\([^)]*\)\s*$/, '');
-const level = (caps) => (!caps ? null : caps.source === 'panel' ? (caps.edit?.length ? ['ok', 'Completo'] : ['info', 'Lista, cria e renova']) : caps.create ? ['info', 'Cria e renova'] : ['muted', 'Só renova']);
+const level = (caps) => (!caps ? null : caps.source === 'panel' ? (caps.edit?.includes('packageName') || caps.edit?.includes('connections') || !caps.block ? ['ok', 'Completo'] : ['info', 'Quase completo']) : caps.create ? ['info', 'Cria e renova'] : ['muted', 'Só renova']);
 
 /** Passo 1: qual é o painel. Cada opção diz o que ela pede e até onde o DeltaTV vai com ela. */
 export default function PanelTypes({ types, value, onPick }) {
