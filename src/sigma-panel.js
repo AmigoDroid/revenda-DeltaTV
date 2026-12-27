@@ -1,5 +1,5 @@
 import { rp } from './api.js';
-import { kick, readAccess, readAccount, readCustomers, readOne, readPackages } from './sigma-direct.js';
+import { kick, readAccess, readAccount, readCustomers, readDomains, readOne, readPackages } from './sigma-direct.js';
 /**
  * Um painel Sigma respondendo como os outros painéis: a tela de clientes (PanelClients.jsx) é a mesma do Neey Imports, e aqui cada pedido dela
  * vira uma leitura do Sigma por esta página ou uma operação registrada no Revenda Pro (uma vez só, conferida, com histórico).
@@ -20,6 +20,19 @@ export async function operate(body) {
   if (op.status !== 'done') throw new Error(op.reason || 'O Sigma não confirmou. Confira no painel.');
   if (!op.result) op = await rp(`${OPS}/${op.id}`); // a primeira resposta não traz o resultado
   return op.result || op.summary || {};
+}
+
+/** Números da conta para o cartão do painel. */
+export async function sigmaStats() { const a = await readAccount(); if (!a) throw new Error('Entre no Sigma de novo.'); if (a.error) throw new Error(a.error); return a.stats; }
+
+/** DNS que o Sigma informa, cruzados com os cadastrados. Os que já existem e estão sem painel entram neste; os de outro painel só aparecem. */
+async function domains(id) {
+  const [found, provs, iptv, reg] = await Promise.all([readDomains(), rp('/providers'), rp('/panels'), rp('/panels/integracao-sigma')]);
+  const owner = new Map(); for (const p of iptv.panels) for (const d of p.dns) owner.set(d.id, { name: p.name }); for (const p of reg.panels) for (const d of p.dns) owner.set(d.id, { name: p.name, here: p.id === id });
+  const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase(); } catch { return ''; } }; let joined = 0;
+  for (const d of found) for (const p of provs.data.filter((x) => hostOf(x.baseUrl) === d.host && !owner.has(x.id))) { await rp(`/panels/integracao-sigma/paineis/${id}/dns`, { method: 'PUT', body: { providerId: p.id, on: true } }); owner.set(p.id, { here: true }); joined += 1; }
+  return { joined, domains: found.map((d) => { const own = provs.data.filter((x) => hostOf(x.baseUrl) === d.host);
+    return { host: d.host, name: d.name, dns: own.map((p) => { const o = owner.get(p.id); return { id: p.id, name: p.name, here: !!o?.here, panel: o && !o.here ? o.name : null }; }), suggested: own.length ? null : d.url }; }) };
 }
 
 export function sigmaAsk(id) {
@@ -56,6 +69,7 @@ export function sigmaAsk(id) {
     switch (what) {
       case 'GET /clients': return clients();
       case 'GET /tvs': { const r = await rp(`/panels/integracao-sigma/paineis/${id}/tvs`); tvs = r.tvs; return r; }
+      case 'POST /domains': return domains(id);
       case 'GET /packages': { const list = await readPackages(); const many = new Set(list.map((p) => p.serverId)).size > 1; return { period: 'package', screens: false, packages: list.map((p) => ({ ...p, name: many && p.server ? `${p.name} · ${p.server}` : p.name })) }; }
       case 'POST /clients/renew': {
         const r = await operate({ kind: 'renovar', username: body.username, ...(body.packageId ? { packageId: body.packageId } : {}), again: !!body.again }); changed(body.username);

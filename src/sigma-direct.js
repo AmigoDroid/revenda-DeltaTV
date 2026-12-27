@@ -269,6 +269,14 @@ const full = (c) => ({ id: String(c.id), username: word(c.username, 128), name: 
 export const readCustomers = () => reading(async (cfg) => { const { rows, total } = await all(cfg, '/customers', 'a consulta de clientes'); const live = rows.filter((c) => !c.deleted_at && c.username); return { clients: live.map(full), missing: total != null && rows.length < total ? total - rows.length : 0 }; });
 export const readOne = (username) => reading(async (cfg) => { const c = await find(cfg, username); return c && full(c); });
 export const readPackages = () => reading(async (cfg) => (await paid(cfg)).map((p) => ({ id: String(p.id), name: word(p.name, 160), server: word(p.server, 160), serverId: String(p.server_id ?? ''), months: monthsOf(p), screens: screensOf(p.connections), credits: Number(p.credits) > 0 ? Number(p.credits) : 0 })));
+/** DNS de cada servidor, como o Sigma informa: [{ host, name, url }]. */
+export const readDomains = () => reading(async (cfg) => {
+  const out = new Map();
+  for (const s of (await all(cfg, '/servers', 'a consulta de servidores')).rows) for (const t of String(cfg.dns?.[s.id] || s.dns_list || '').split(/[\s,;]+/).filter(Boolean)) {
+    try { const u = new URL(/^https?:\/\//i.test(t) ? t : `http://${t}`); if (!out.has(u.hostname)) out.set(u.hostname, { host: u.hostname, name: word(s.name, 60), url: u.origin }); } catch { /* não é endereço */ }
+  }
+  return [...out.values()];
+});
 /** Usuário e senha de um cliente, só quando a pessoa pede. */
 export const readAccess = (username) => reading(async (cfg) => { const c = await the(cfg, username); const f = c.password ? c : (await card(cfg, c.id)).data; if (!f?.password) stop('O Sigma não mostrou a senha deste cliente.'); return { username, password: String(f.password), until: seconds(c.expires_at), trial: c.is_trial === 'YES', name: word(c.name, 120), phone: digits(c.whatsapp) }; });
 
@@ -365,7 +373,7 @@ async function enter(origin, { username, password, code }, capBox) {
       body: JSON.stringify({ username, password, ...(approval ? { 'cap-token': approval } : {}), ...(code ? { twofactor_code: code } : {}) }) });
     j = await r.json().catch(() => null);
   } catch { throw fault('O Sigma não respondeu ao login. Confira o endereço e a sua internet.'); }
-  const token = r.ok ? j?.token || j?.data?.token : ''; if (typeof token === 'string' && token) return token;
+  const token = r.ok ? j?.token || j?.data?.token : ''; if (typeof token === 'string' && token) return { token, dns: j.servers_dns || j.data?.servers_dns || null }; // o DNS próprio de cada servidor só vem aqui
   const said = JSON.stringify(j || {});
   if (/cap[-_]token|captcha|n[ãa]o (é|sou) um rob[ôo]|not a robot/i.test(said)) throw fault(approval ? 'O Sigma não aceitou a verificação CAP feita por esta página.' : 'O Sigma exige a verificação CAP, e não achei onde ela fica neste painel.', { cap: true });
   if (/two.?factor|2fa|duas etapas|dois fatores/i.test(said)) throw fault(code ? 'O Sigma não aceitou o código. Confira e tente de novo.' : 'Digite o código em duas etapas e conecte de novo.', { code2fa: true });
@@ -376,8 +384,8 @@ async function enter(origin, { username, password, code }, capBox) {
 /** Entra (ou confere o token) e só então guarda. `newCode`: pede ao servidor o código de uso único. A senha não é guardada. */
 export async function connectDirect({ address, token: raw = '', username = '', password = '', code = '', panelId = '' }, newCode, capBox) {
   const origin = originOf(address); if (!origin) throw new Error('Confira o endereço. Ex.: https://seu-sigma.com');
-  const login = !raw; const token = login ? await enter(origin, { username: username.trim(), password, code: code.trim() }, capBox) : raw.trim().replace(/^Bearer\s+/i, '');
-  const cfg = { origin, token, ...(login ? { login: true, username: username.trim() } : {}), ...(panelId ? { panelId } : {}) };
+  const login = !raw; const { token, dns } = login ? await enter(origin, { username: username.trim(), password, code: code.trim() }, capBox) : { token: raw.trim().replace(/^Bearer\s+/i, '') };
+  const cfg = { origin, token, ...(login ? { login: true, username: username.trim() } : {}), ...(panelId ? { panelId } : {}), ...(dns ? { dns } : {}) };
   await get(cfg, `/customers?page=1&${login ? 'perPage' : 'per_page'}=1`, 'a consulta de clientes', 'customers.read'); if (!login) await get(cfg, '/packages?page=1&per_page=1', 'a consulta de pacotes', 'packages.read');
   const old = savedLink(); let link = old?.origin === origin && (old.panelId || '') === panelId && (!panelId || old.username === cfg.username) ? old.link : ''; // só a sessão venceu: a ligação com o Revenda Pro continua a mesma
   if (link) link = await talk(link, '/sinal', { state: 'abrindo' }).then(() => link, () => '');

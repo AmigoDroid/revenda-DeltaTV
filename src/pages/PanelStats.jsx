@@ -37,14 +37,14 @@ const KEEP = 300_000; const cache = new Map(); const EVENT = 'panel-stats';
 export const rememberStats = (id, stats) => { cache.set(id, { at: Date.now(), stats }); window.dispatchEvent(new CustomEvent(EVENT, { detail: id })); };
 export const forgetStats = (id) => cache.delete(id);
 
-/** Os números de um painel, lidos ao abrir a tela. */
-export default function PanelSummary({ id }) {
+/** Os números de um painel, lidos ao abrir a tela. `source`: quem lê, quando não é o servidor (Sigma). */
+export default function PanelSummary({ id, source = null }) {
   const [state, setState] = useState(() => ({ stats: cache.get(id)?.stats || null, error: '', busy: false }));
   const read = useCallback(async () => {
     setState((s) => ({ ...s, busy: true, error: '' }));
-    try { const stats = await rp(`/panels/${id}/check`, { method: 'POST', body: {} }); rememberStats(id, stats); setState({ stats, error: '', busy: false }); }
+    try { const stats = source ? await source() : await rp(`/panels/${id}/check`, { method: 'POST', body: {} }); rememberStats(id, stats); setState({ stats, error: '', busy: false }); }
     catch (ex) { setState((s) => ({ ...s, error: ex.message, busy: false })); }
-  }, [id]);
+  }, [id, source]);
   useEffect(() => {
     if (!(Date.now() - (cache.get(id)?.at || 0) < KEEP)) read();
     const onStats = (e) => { if (e.detail === id) setState((s) => ({ ...s, stats: cache.get(id).stats, error: '' })); };

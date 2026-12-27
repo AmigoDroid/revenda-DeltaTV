@@ -29,12 +29,18 @@ export default function Panels({ sub }) {
     const byId = new Map(dns.map((d) => [d.id, d]));
     const used = new Set([...iptv.panels, ...(sigma?.panels || [])].flatMap((p) => (p.dns || []).map((d) => d.id)));
     return { providers: providers.data, types: iptv.types, extra: iptv.extra, trialPanels: trial?.panels, panels: iptv.panels.map((p) => ({ ...p, rows: p.dns.map((d) => byId.get(d.id)).filter(Boolean) })),
-      sigma: sigma && { ...sigma, panels: sigma.panels.map((p) => ({ ...p, dns: p.dns || [], rows: (p.dns || []).map((d) => byId.get(d.id)).filter(Boolean) })) },
+      sigma: sigma && { ...sigma, panels: sigma.panels.map((p) => ({ ...p, sigma: true, label: 'Sigma', dns: p.dns || [], rows: (p.dns || []).map((d) => byId.get(d.id)).filter(Boolean) })) },
       loose: dns.filter((d) => !used.has(d.id)),
       // Códigos que ficaram sem DNS (servidor excluído sem substituto) continuam visíveis para exclusão.
       orphans: live.filter((c) => !byId.has(c.providerId)) };
   }, [canResidential]);
   const panels = list.data?.panels || [];
+  const every = [...panels, ...(list.data?.sigma?.panels || [])]; // os Sigma guardam a ligação com o DNS em outro lugar
+  const place = async (dnsId, from, to) => {
+    if (from?.sigma && from.id !== to?.id) await rp(`/panels/integracao-sigma/paineis/${from.id}/dns`, { method: 'PUT', body: { providerId: dnsId, on: false } });
+    if ((from && !from.sigma && to?.sigma) || (to && !to.sigma) || (from && !from.sigma && !to)) await rp(`/providers/${dnsId}/panel`, { method: 'PUT', body: { panelId: to && !to.sigma ? to.id : null } });
+    if (to?.sigma) await rp(`/panels/integracao-sigma/paineis/${to.id}/dns`, { method: 'PUT', body: { providerId: dnsId, on: true } });
+  };
   const changed = () => { list.reload(); window.dispatchEvent(new Event('panel-config')); };
 
   const editServer = async (p, panel = null, preset = null) => {
@@ -44,27 +50,27 @@ export default function Panels({ sub }) {
       fields: [
         { name: 'name', label: 'Nome', value: p?.name || preset?.name || '', required: true, minLength: 2, maxLength: 120 },
         { name: 'baseUrl', label: 'Endereço (DNS)', value: p?.baseUrl || preset?.baseUrl || '', required: true, maxLength: 500, placeholder: 'http://servidor.com:8080' },
-        ...(!p && !panel && panels.length ? [{ name: 'panelId', label: 'Painel', value: panels[0].id, options: [...panels.map((x) => [x.id, x.name]), ['', 'Sem painel']] }] : []),
+        ...(!p && !panel && every.length ? [{ name: 'panelId', label: 'Painel', value: every[0].id, options: [...every.map((x) => [x.id, x.name]), ['', 'Sem painel']] }] : []),
         ...(p ? [{ name: 'status', label: 'Situação', value: p.status, options: [['active', 'Ativo'], ['disabled', 'Desativado']] }] : []),
       ],
       onSubmit: async (v) => {
         const body = { name: v.name.trim(), baseUrl: v.baseUrl.trim(), ...(p ? { status: v.status } : {}) };
         // `made` guarda o DNS já criado: se só a ligação com o painel falhar, tentar de novo não cria outro.
         made = p ? await rp(`/providers/${p.id}`, { method: 'PATCH', body }) : made || await rp('/providers', { method: 'POST', body });
-        const panelId = panel?.id || v.panelId;
-        if (!p && panelId) await rp(`/providers/${made.id}/panel`, { method: 'PUT', body: { panelId } });
+        const to = panel || every.find((x) => x.id === v.panelId);
+        if (!p && to) await place(made.id, null, to);
       },
     })) { changed(); return true; }
     if (made) changed();
     return !!made;
   };
   const moveServer = async (r, current) => {
-    const others = panels.filter((x) => x.id !== current?.id);
+    const others = every.filter((x) => x.id !== current?.id);
     if (await form({
       title: `Painel do DNS ${r.provider.name}`, submit: 'Salvar',
       text: 'O painel é quem renova os clientes deste DNS quando o Pix é pago. As TVs não mudam.',
       fields: [{ name: 'panelId', label: 'Painel', value: others[0]?.id || '', options: [...others.map((x) => [x.id, x.name]), ...(current ? [['', 'Tirar do painel']] : [])] }],
-      onSubmit: (v) => rp(`/providers/${r.id}/panel`, { method: 'PUT', body: { panelId: v.panelId || null } }),
+      onSubmit: (v) => place(r.id, current, every.find((x) => x.id === v.panelId)),
     })) { toast('DNS atualizado.'); changed(); }
   };
   const panelForm = (panel = null, startDns = []) => openDrawer({
@@ -125,7 +131,7 @@ export default function Panels({ sub }) {
     })) list.reload();
   };
 
-  const dnsRow = (r, panel = null, sigma = false) => (
+  const dnsRow = (r, panel = null) => (
     <div key={r.id} className={`pn-dns${r.provider.status === 'disabled' ? ' is-off' : ''}`}>
       <div className="pn-dns-who">
         <b><Icon name="server" className="icon--sm" />{r.provider.name}{r.provider.status === 'disabled' && <Badge tone="bad">Desativado</Badge>}</b>
@@ -137,7 +143,7 @@ export default function Panels({ sub }) {
       <div className="pn-cell"><small>TVs ativadas</small><span>{r.code ? `${r.code.activationCount ?? 0}${r.code.maxActivations ? ` de ${r.code.maxActivations}` : ''}` : '—'}{r.code?.expiresAt && <em> · código até {day(r.code.expiresAt)}</em>}</span></div>
       <div className="pn-cell"><small>Teste grátis</small><button type="button" className="pn-link" onClick={() => trialSetup(r)}>{!r.trial ? 'Configurar' : r.trial.lastError ? <Badge tone="bad">Com erro</Badge> : r.trial.enabled ? <Badge tone="ok">{r.trial.hours} h · ligado</Badge> : <Badge>Desligado</Badge>}</button></div>
       <div className="pn-dns-act">
-        {!panel && !sigma && (panels.length
+        {!panel && (every.length
           ? <button type="button" className="btn small primary" onClick={() => moveServer(r)}>Colocar num painel</button>
           : <button type="button" className="btn small primary" onClick={() => addPanel([r.id])}>Adicionar o painel dele</button>)}
         <RowActions items={[
@@ -198,7 +204,7 @@ export default function Panels({ sub }) {
             </div>
           </section>
         ))}
-        {list.data.sigma && <SigmaPanels data={list.data.sigma} loose={list.data.loose} dnsRow={dnsRow} reload={list.reload} />}
+        {list.data.sigma && <SigmaPanels data={list.data.sigma} dnsRow={dnsRow} reload={list.reload} onAddDns={(p) => editServer(null, p)} onFindDns={findDns} />}
         {list.data.loose.length > 0 && (
           <section className="pn-card pn-loose" aria-label="DNS sem painel">
             <header className="pn-head"><span className="cl-avatar pn-ico" style={{ '--h': 220 }} aria-hidden="true"><Icon name="server" /></span>

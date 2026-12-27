@@ -8,7 +8,7 @@ import { Badge, LoadError, useLoad } from '../ui.jsx';
  * os que faltam podem ser cadastrados com um toque. DNS de outro painel só é mostrado.
  */
 export default function PanelDns({ panel, onAdd, onChanged }) {
-  const load = useLoad(() => rp(`/panels/${panel.id}/domains`, { method: 'POST', body: { join: true } }), [panel.id], { live: false });
+  const load = useLoad(() => (panel.ask || rp)(`/panels/${panel.id}/domains`, { method: 'POST', body: { join: true } }), [panel.id], { live: false });
   const [joined, setJoined] = useState(0);
   useEffect(() => { if (load.data?.joined) { setJoined((n) => n + load.data.joined); onChanged?.(); } }, [load.data]); // eslint-disable-line react-hooks/exhaustive-deps
   if (load.error) return <LoadError load={load} />;

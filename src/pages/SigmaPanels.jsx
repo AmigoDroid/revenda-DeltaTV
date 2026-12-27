@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import { rp } from '../api.js';
+import { autoState } from '../sigma-auto.js';
 import { drainPaid, savedLink } from '../sigma-direct.js';
+import { sigmaAsk, sigmaStats } from '../sigma-panel.js';
 import { dateTime, day } from '../format.js';
 import { Icon } from '../icons.jsx';
-import { Badge, Callout, useUi } from '../ui.jsx';
+import { Badge, RowActions, useUi } from '../ui.jsx';
 import PanelIcon from './PanelIcon.jsx';
+import PanelSummary from './PanelStats.jsx';
 
 /*
  * Painéis Sigma na lista de painéis. Quem entra no Sigma é o navegador da revenda
@@ -53,13 +56,14 @@ export function PaidQueue({ rows }) {
   </>;
 }
 
-export default function SigmaPanels({ data, loose, dnsRow, reload }) {
+/** Um cartão por painel Sigma, no mesmo desenho dos outros painéis (Panels.jsx). */
+export default function SigmaPanels({ data, dnsRow, reload, onAddDns, onFindDns }) {
   const { form, run, toast } = useUi();
   const { panels, worker, renovacoes = [] } = data; const online = worker?.state === 'online';
   const moving = renovacoes.some((r) => ['fila', 'enviado', 'executando'].includes(r.status));
   useEffect(() => { if (!moving) return undefined; const t = setInterval(() => { if (!document.hidden) reload(); }, 8000); return () => clearInterval(t); }, [moving, reload]);
   const [link0, setLink] = useState(savedLink); const here = link0?.token ? link0.panelId : ''; // painel com sessão aberta neste navegador
-  useEffect(() => { const up = () => setLink(savedLink()); const paid = () => reload(); window.addEventListener('sigma-direct', up); window.addEventListener('sigma-paid', paid); return () => { window.removeEventListener('sigma-direct', up); window.removeEventListener('sigma-paid', paid); }; }, [reload]);
+  useEffect(() => { const up = () => setLink(savedLink()); const paid = () => reload(); window.addEventListener('sigma-direct', up); window.addEventListener('sigma-auto', up); window.addEventListener('sigma-paid', paid); return () => { window.removeEventListener('sigma-direct', up); window.removeEventListener('sigma-auto', up); window.removeEventListener('sigma-paid', paid); }; }, [reload]);
   if (!panels.length) return null; // a criação é pelo botão Adicionar painel → Sigma
 
   const page = (p) => `#/sigma-navegador/${p.id}`;
@@ -84,9 +88,6 @@ export default function SigmaPanels({ data, loose, dnsRow, reload }) {
   };
   const toggle = async (p) => { if (await run(() => rp(`${AT}/paineis/${p.id}`, { method: 'PATCH', body: { autoRenovar: !p.autoRenovar } }))) reload(); };
   const remove = async (p) => { if (await form({ title: `Remover ${p.name}?`, submit: 'Sim, remover', cancel: 'Não', danger: true, fields: [], text: 'O DeltaTV esquece o acesso deste Sigma. Nada muda no painel nem nas TVs.', onSubmit: () => rp(`${AT}/paineis/${p.id}`, { method: 'DELETE' }) })) { window.dispatchEvent(new Event('panel-config')); reload(); } };
-  const link = async (p) => { if (await form({ title: `Ligar DNS a ${p.name}`, submit: 'Ligar', text: 'Quando um cliente deste DNS pagar, a renovação dele vai para este Sigma.',
-    fields: [{ name: 'dns', label: 'DNS', value: loose[0].id, options: loose.map((d) => [d.id, d.provider.name]) }], onSubmit: (v) => rp(`${AT}/paineis/${p.id}/dns`, { method: 'PUT', body: { providerId: v.dns, on: true } }) })) reload(); };
-  const unlink = async (p, d) => { if (await form({ title: `Tirar ${d.name} deste Sigma?`, submit: 'Sim, tirar', cancel: 'Não', fields: [], text: 'O DNS continua funcionando nas TVs, mas quem pagar nele não será mais renovado por aqui.', onSubmit: () => rp(`${AT}/paineis/${p.id}/dns`, { method: 'PUT', body: { providerId: d.id, on: false } }) })) reload(); };
   const pair = async () => {
     if (worker && !(await form({ title: 'Trocar o PC executor?', submit: 'Gerar código novo', cancel: 'Não', fields: [], text: `Quando o novo entrar, ${worker.computer || 'o atual'} é desligado.` }))) return;
     const r = await run(() => rp(`${AT}/executores/codigo`, { method: 'POST' })); if (!r) return;
@@ -95,44 +96,43 @@ export default function SigmaPanels({ data, loose, dnsRow, reload }) {
     reload();
   };
 
-  return (
-    <section className="pn-card" aria-label="Painéis Sigma">
-      <header className="pn-head">
-        <PanelIcon type="sigma" size={48} host={new Set(panels.map((p) => p.host)).size === 1 ? panels[0].host : ''} />
-        <div className="pn-who">
-          <h2>Sigma</h2>
-          <div className="cl-tags">{online ? <Badge tone="ok">PC {worker.computer || 'executor'} ligado</Badge> : <Badge tone="info">Pelo seu navegador</Badge>}</div>
-          <small>Só renova quem pagou. {online ? 'O PC executor renova mesmo com o Revenda Pro fechado.' : 'Funciona com o Revenda Pro aberto e o Sigma conectado aqui.'}</small>
+  const auto = autoState();
+  return panels.map((p) => {
+    const mine = renovacoes.filter((r) => r.panelId === p.id && r.status !== 'renovado'); const queue = mine.filter((r) => r.status === 'fila').length;
+    const active = p.status === 'ativo'; const inside = here === p.id;
+    return (
+      <section key={p.id} className="pn-card" aria-label={`Painel ${p.name}`}>
+        <header className="pn-head">
+          <PanelIcon type="sigma" size={48} host={p.host} />
+          <div className="pn-who">
+            <h2>{p.name}</h2>
+            <div className="cl-tags"><Badge tone="info">Sigma</Badge>
+              {!active ? <Badge tone="bad">Inativo</Badge> : !p.rows.length ? <Badge tone="warn">Sem DNS</Badge> : p.autoRenovar ? <Badge tone="ok">Renova sozinho</Badge> : <Badge>Renovação manual</Badge>}
+              {active && (inside ? <Badge tone="ok">Conectado</Badge> : online ? <Badge tone="ok">PC executor ligado</Badge> : <Badge tone="warn">Desconectado</Badge>)}</div>
+            <small className="mono">{[p.host, p.username].filter(Boolean).join(' · ')}</small>
+          </div>
+          <div className="cl-quick">
+            {queue > 0 && <button type="button" className="btn small primary" onClick={() => abrir(p)}><Icon name="refresh-cw" className="icon--sm" />Renovar pagos ({queue})</button>}
+            {active && <a className={`btn small${queue ? '' : ' primary'}`} href={page(p)}><Icon name="users" className="icon--sm" />Clientes</a>}
+            <button type="button" className="btn small" onClick={() => sigmaPanelForm(form, p).then((ok) => ok && reload())}><Icon name="pencil" className="icon--sm" />Editar</button>
+            <RowActions label="Mais" items={[
+              { label: p.autoRenovar ? 'Não renovar sozinho' : 'Renovar sozinho quem pagou', onClick: () => toggle(p) },
+              { label: worker ? 'Trocar PC executor' : 'Usar um PC executor (opcional)', onClick: pair },
+            ]} />
+            <button type="button" className="btn small ghost icon-only" aria-label={`Remover o painel ${p.name}`} title="Remover painel" onClick={() => remove(p)}><Icon name="trash-2" className="icon--sm" /></button>
+          </div>
+        </header>
+        {active && (inside ? <PanelSummary key={link0.token} id={p.id} source={sigmaStats} />
+          : <div className="ps ps-off" role="status"><span>{auto.busy && auto.panelId === p.id ? 'Entrando no Sigma…' : 'Os números aparecem quando o Sigma estiver conectado.'}</span>{!auto.busy && <a className="btn small" href={page(p)}>Entrar</a>}</div>)}
+        <div className="pn-body">
+          <PaidQueue rows={mine} />
+          {p.rows.map((r) => dnsRow(r, p))}
+          <div className="pn-adds">
+            <button type="button" className="pn-add" onClick={() => onAddDns(p)}><Icon name="plus" className="icon--sm" />Adicionar DNS neste painel</button>
+            {inside && <button type="button" className="pn-add" onClick={() => onFindDns({ ...p, ask: sigmaAsk(p.id) })}><Icon name="search" className="icon--sm" />Buscar DNS no painel</button>}
+          </div>
         </div>
-        <div className="cl-quick"><button type="button" className="btn small ghost" onClick={pair} title="Só para renovar com o Revenda Pro fechado"><Icon name="monitor" className="icon--sm" />{worker ? 'Trocar PC executor' : 'PC executor (opcional)'}</button></div>
-      </header>
-      <div className="pn-body">
-        {panels.map((p) => {
-          const mine = renovacoes.filter((r) => r.panelId === p.id); const queue = mine.filter((r) => r.status === 'fila').length;
-          return (
-            <div key={p.id} className="sg-panel">
-              <div className={`pn-dns${p.status !== 'ativo' ? ' is-off' : ''}`}>
-                <div className="pn-dns-who"><b><PanelIcon type="sigma" size={20} host={p.host} />{p.name}{p.status !== 'ativo' ? <Badge tone="bad">Inativo</Badge> : here === p.id && <Badge tone="ok">Conectado</Badge>}</b><span className="mono">{[p.host, p.username].filter(Boolean).join(' · ')}</span></div>
-                <div className="pn-cell"><small>Renovar sozinho quem pagou</small><button type="button" className="pn-link" aria-pressed={p.autoRenovar} onClick={() => toggle(p)}>{p.autoRenovar ? <Badge tone="ok">Ligado</Badge> : <Badge>Desligado</Badge>}</button></div>
-                <div className="pn-cell"><small>Pagos na fila</small><b>{queue}</b></div>
-                <div className="pn-dns-act">
-                  {queue > 0 && <button type="button" className="btn small primary" onClick={() => abrir(p)}><Icon name="refresh-cw" className="icon--sm" />Renovar pagos agora</button>}
-                  {p.status === 'ativo' && <a className={`btn small${queue ? '' : ' primary'}`} href={page(p)}><Icon name="users" className="icon--sm" />Abrir painel</a>}
-                  <button type="button" className="btn small" onClick={() => sigmaPanelForm(form, p)}><Icon name="pencil" className="icon--sm" />Editar</button>
-                  <button type="button" className="btn small ghost icon-only" aria-label={`Remover ${p.name}`} title="Remover" onClick={() => remove(p)}><Icon name="trash-2" className="icon--sm" /></button>
-                </div>
-              </div>
-              {!p.dns.length && <Callout icon="info">Ligue os DNS deste Sigma. Sem isso, o DeltaTV não sabe que o pagamento é de um cliente daqui.</Callout>}
-              {p.rows.map((r) => dnsRow(r, null, true))}
-              <div className="pn-adds">
-                {loose.length > 0 && <button type="button" className="pn-add" onClick={() => link(p)}><Icon name="plus" className="icon--sm" />Ligar DNS a este Sigma</button>}
-                {p.dns.map((d) => <button key={d.id} type="button" className="pn-add" onClick={() => unlink(p, d)}><Icon name="x" className="icon--sm" />Tirar {d.name}</button>)}
-              </div>
-              <PaidQueue rows={mine} />
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
+      </section>
+    );
+  });
 }

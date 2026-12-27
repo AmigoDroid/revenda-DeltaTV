@@ -54,7 +54,7 @@ export default function SigmaPanelPage({ id, me }) {
       {load.data && !reg && <Empty icon="monitor" title="Painel não encontrado" text="Ele pode ter sido removido. Volte para Painéis." />}
       {!on && <Empty icon="lock" title="Ainda não liberado para a sua conta" text="Esta novidade está em teste com algumas contas." />}
       {reg && !inside && <SigmaEnter panel={reg} queue={queue} again={!!mine} onDone={entered} />}
-      {reg && !reg.dns.length && <Callout icon="info">Este painel ainda não tem DNS. Em <a href="#/paineis"><b>Painéis</b></a>, toque em “Ligar DNS a este Sigma” para ver as TVs de cada cliente e renovar quem pagar.</Callout>}
+      {reg && !reg.dns.length && <Callout icon="info">Este painel ainda não tem DNS. Em <a href="#/paineis"><b>Painéis</b></a>, toque em “Adicionar DNS neste painel” ou “Buscar DNS no painel” para ver as TVs de cada cliente e renovar quem pagar.</Callout>}
       {pending.length > 0 && <Card icon="wallet" title="Renovações pagas" extra={inside && queue > 0 && <button type="button" className="btn small primary" disabled={busy} onClick={renewPaid}><Icon name="refresh-cw" className="icon--sm" />Renovar pagos agora</button>}><div className="card-body"><PaidQueue rows={pending} /></div></Card>}
       {inside && trial && <Access key={trial.id} op={trial} />}
       {inside && panel && <PanelClients key={mine.link} panel={panel} me={me}
