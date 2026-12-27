@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { rp } from '../api.js';
-import { connectDirect, forgetDirect, kick, originOf, readAccount, readCustomer, savedLink, startDirect } from '../sigma-direct.js';
+import { connectDirect, drainPaid, forgetDirect, kick, originOf, readAccount, readCustomer, savedLink, startDirect } from '../sigma-direct.js';
 import { ago, dateTime } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, Callout, Card, CopyButton, Empty, Field, LoadError, Page, Secret, Table, useLoad, useUi } from '../ui.jsx';
 import { useFeature } from '../features.jsx';
 import { PanelStats } from './PanelStats.jsx';
+import { PaidQueue } from './SigmaPanels.jsx';
 
 const Box = ({ children, ...card }) => <Card {...card}><div className="card-body">{children}</div></Card>;
 
@@ -87,6 +88,32 @@ function Connect({ onDone, other, saved }) {
   );
 }
 
+/** Painel cadastrado: o acesso já está salvo, então é um toque. Uma tentativa por clique; código e verificação aparecem se o Sigma pedir. */
+function Enter({ panel, queue, onDone, again }) {
+  const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [ask, setAsk] = useState(false); const [code, setCode] = useState(''); const capBox = useRef(null);
+  const go = async (e) => {
+    e.preventDefault(); setBusy(true); setError('');
+    try {
+      const a = await rp(`/panels/integracao-sigma/paineis/${panel.id}/acesso`, { method: 'POST' });
+      await connectDirect({ address: a.url, username: a.username, password: a.password, code: ask ? code : '', panelId: panel.id }, () => rp(`${AT}/codigo`, { method: 'POST' }), capBox.current);
+      await onDone();
+    } catch (ex) { setError(ex.message); if (ex.code2fa) setAsk(true); setBusy(false); }
+  };
+  return (
+    <Card icon="monitor" title={again ? 'Entrar no Sigma de novo' : 'Entrar no Sigma'}>
+      <form className="sb-form" onSubmit={go} autoComplete="off">
+        <p>{panel.host} · <b className="mono">{panel.username}</b></p>
+        {queue > 0 && <Callout icon="hourglass">{queue === 1 ? 'Há 1 cliente que pagou esperando' : `Há ${queue} clientes que pagaram esperando`} a renovação. Ao entrar, {queue === 1 ? 'ele é renovado' : 'eles são renovados'}.</Callout>}
+        {ask && <Field label="Código em duas etapas" icon="shield-check"><input value={code} onChange={(e) => setCode(e.target.value)} required inputMode="numeric" autoComplete="one-time-code" maxLength={12} /></Field>}
+        <div ref={capBox} className="sb-cap" aria-live="polite" />
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="btn-row"><button className="btn primary" disabled={busy}>{busy ? 'Entrando…' : queue > 0 ? 'Entrar e renovar quem pagou' : 'Entrar'}</button></div>
+        <p className="muted">Usa a internet deste navegador, sem PC executor. A sessão dura enquanto o Revenda Pro estiver aberto.</p>
+      </form>
+    </Card>
+  );
+}
+
 /** Acesso do teste ou cliente criado. A senha não fica guardada: some em 15 minutos. */
 function Access({ op }) {
   const load = useLoad(() => rp(`${AT}/operacoes/${op.id}`), [op.id], { live: false });
@@ -149,17 +176,27 @@ function useAccount(token, version) {
 }
 
 /** Sigma direto deste navegador: ligação, consultas, renovação, testes e histórico. Quem fala com o Sigma é a página (sigma-direct.js). */
-export default function SigmaBrowser() {
-  const on = useFeature('sigma-navegador');
+export default function SigmaBrowser({ sub }) { // sub: painel cadastrado em Painéis; sem ele, ligação avulsa
+  const hasPanels = useFeature('integracao-sigma'); const on = useFeature('sigma-navegador') || hasPanels;
   const { run, form, toast } = useUi();
-  const load = useLoad(() => rp(AT), [on], { live: false });
+  const load = useLoad(async () => {
+    const [mineData, reg] = await Promise.all([rp(AT), sub && hasPanels ? rp('/panels/integracao-sigma') : null]);
+    return { ...mineData, reg: reg && { panel: reg.panels.find((p) => p.id === sub) || null, paid: reg.renovacoes.filter((r) => r.panelId === sub) } };
+  }, [on, sub, hasPanels], { live: false });
   const [asking, setAsking] = useState(false);
   const { reload } = load;
   // O estado e o histórico vêm do servidor: a tela acompanha enquanto está à vista.
   useEffect(() => { if (!on) return undefined; const t = setInterval(() => { if (!document.hidden) reload(); }, 3000); return () => clearInterval(t); }, [on, reload]);
   useEffect(() => { if (!on) return undefined; startDirect(); window.addEventListener('sigma-direct', reload); return () => window.removeEventListener('sigma-direct', reload); }, [on, reload]);
-  const mine = savedLink(); const ops = load.data?.operations || [];
+  const linked = savedLink(); const mine = sub && linked?.panelId !== sub ? null : linked; // cada painel mostra só a própria ligação
+  const reg = load.data?.reg; const panel = reg?.panel; const paid = reg?.paid || []; const queue = paid.filter((r) => r.status === 'fila').length;
+  const since = sub ? load.data?.browser?.pairedAt : ''; const ops = sub && !mine ? [] : (load.data?.operations || []).filter((o) => !since || o.createdAt >= since); // nada do painel que estava ligado antes
   const { account, busy: reading, read } = useAccount(on ? mine?.token || '' : '', ops.find((o) => !READS.includes(o.kind) && ['done', 'unsure'].includes(o.status))?.id);
+  const renewPaid = async () => {
+    setAsking(true); const r = await run(() => drainPaid()); setAsking(false); reload();
+    if (r) toast(r.bad ? `${r.done} renovado(s). ${r.reason}` : r.done ? `${r.done === 1 ? '1 cliente renovado' : `${r.done} clientes renovados`}.` : 'Ninguém pago esperando.', r.bad ? 'bad' : 'ok');
+  };
+  const entered = async () => { await reload(); if (sub && queue > 0) await renewPaid(); };
   const back = <a className="btn" href="#/paineis"><Icon name="chevron-left" />Painéis</a>;
   if (!on) return <Page title="Sigma no navegador" actions={back}><Empty icon="lock" title="Ainda não liberado para a sua conta" text="Esta novidade está em teste com algumas contas." /></Page>;
 
@@ -239,19 +276,22 @@ export default function SigmaBrowser() {
     reload();
   };
   const off = async () => {
-    if (await form({ title: 'Desligar o Sigma?', submit: 'Sim, desligar', cancel: 'Não', danger: true, fields: [], text: 'A sessão é encerrada e apagada deste navegador. Nada muda nos seus clientes. O acesso salvo continua; para tirar, use “Apagar acesso salvo” na próxima tela.', onSubmit: () => rp(AT, { method: 'DELETE' }) })) { forgetDirect(); toast('Sigma desligado.'); reload(); }
+    if (await form({ title: 'Desligar o Sigma?', submit: 'Sim, desligar', cancel: 'Não', danger: true, fields: [], text: sub ? 'A sessão é encerrada neste navegador. Nada muda nos seus clientes, e o painel continua cadastrado.' : 'A sessão é encerrada e apagada deste navegador. Nada muda nos seus clientes. O acesso salvo continua; para tirar, use “Apagar acesso salvo” na próxima tela.', onSubmit: () => rp(AT, { method: 'DELETE' }) })) { forgetDirect(); toast('Sigma desligado.'); reload(); }
   };
   const [label, tone] = STATE[b?.state] || STATE.desligado;
   return (
-    <Page title="Sigma no navegador" sub="Crie, consulte, edite, renove, bloqueie e apague clientes do seu Sigma, direto deste navegador." actions={back}>
+    <Page title={sub ? panel?.name || 'Sigma' : 'Sigma no navegador'} sub="Crie, consulte, edite, renove, bloqueie e apague clientes do seu Sigma, direto deste navegador." actions={back}>
       <LoadError load={load} />
-      {load.data && (!mine || out) && <Connect key={mine ? 'de-novo' : 'novo'} onDone={reload} saved={load.data.saved} other={mine ? null : load.data.browser?.computer} />}
+      {sub && load.data && !panel && <Empty icon="monitor" title="Painel não encontrado" text="Ele pode ter sido removido. Volte para Painéis." />}
+      {sub && panel && (!mine || out) && <Enter key={panel.id} panel={panel} queue={queue} again={!!mine} onDone={entered} />}
+      {!sub && load.data && (!mine || out) && <Connect key={mine ? 'de-novo' : 'novo'} onDone={reload} saved={load.data.saved} other={mine ? null : load.data.browser?.computer} />}
       {b && (
         <Box title={<><Mark key={account?.icons.join() || ''} icons={account?.icons} />{b.host}</>} extra={<Badge tone={tone}>{label}</Badge>}>
-          <p className="muted">Usa a internet deste navegador. Funciona enquanto o Revenda Pro estiver aberto aqui.{mine.login ? ' Depois de 15 minutos sem uso, pede para conectar de novo.' : ''}</p>
+          <p className="muted">Usa a internet deste navegador. Funciona enquanto o Revenda Pro estiver aberto aqui.{sub ? (panel?.autoRenovar ? ' Quem pagar é renovado sozinho.' : '') : mine.login ? ' Depois de 15 minutos sem uso, pede para conectar de novo.' : ''}</p>
           {account?.error && <p className="muted" role="status">{account.error}</p>}
           {account ? <PanelStats stats={account.stats} action={<button type="button" className="btn small ghost icon-only" onClick={read} disabled={reading} aria-label="Atualizar os números do Sigma" title="Atualizar"><Icon name="refresh-cw" className="icon--sm" /></button>} /> : <div className="ps ps-off" aria-busy={reading}><span>{reading ? 'Lendo a conta no Sigma…' : 'Não consegui ler os números da conta.'}</span></div>}
           <div className="btn-row sb-main">
+            {queue > 0 && <button type="button" className="btn primary" disabled={b.state !== 'conectado' || asking || !!open} onClick={renewPaid}><Icon name="refresh-cw" />Renovar pagos agora ({queue})</button>}
             <button type="button" className="btn primary" disabled={b.state !== 'conectado' || asking || !!open} onClick={consult}><Icon name="refresh-cw" />{open?.kind === 'clientes' ? 'Consultando…' : 'Consultar clientes'}</button>
             <button type="button" className="btn" disabled={b.state !== 'conectado' || asking || !!open} onClick={newCustomer}><Icon name="user-plus" />Novo cliente</button>
             <button type="button" className="btn" disabled={b.state !== 'conectado' || asking || !!open} onClick={newTrial}><Icon name="plus" />Novo teste</button>
@@ -260,6 +300,7 @@ export default function SigmaBrowser() {
           {open && <Callout icon="hourglass">{BUSY[open.kind]}{open.target ? ` ${open.target}.` : ''}{!READS.includes(open.kind) ? ' Não feche esta página até terminar.' : ''}</Callout>}
         </Box>
       )}
+      {paid.length > 0 && <Box icon="wallet" title="Renovações pagas"><PaidQueue rows={paid} /></Box>}
       {access && <Access key={access.id} op={access} />}
       {ready && <Result key={ready.id} op={ready} version={version} renewed={renewed} onRenew={renew} onEdit={edit} onBlock={block} onDelete={remove} busy={b?.state !== 'conectado' || asking || !!open} />}
       {ops.length > 0 && (

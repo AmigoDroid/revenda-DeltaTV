@@ -1,4 +1,4 @@
-import { getSession, serverUrl } from './api.js';
+import { getSession, rp, serverUrl } from './api.js';
 /**
  * Sigma direto do navegador: quem fala com o painel é ESTA página, pela internet da pessoa, com o usuário e a senha dela (as mesmas
  * rotas da tela do Sigma) ou, como alternativa, com o token da API de Revenda.
@@ -178,6 +178,62 @@ const DO = {
   },
 };
 
+/* ---------- fila de pagos (painel cadastrado, sem PC executor) ---------- */
+const DAY = 86400; const PANELS = '/panels/integracao-sigma';
+function monthsOf(p) { const n = Number(p?.duration); const u = String(p?.duration_in || ''); if (!(n > 0)) return null; return /^(month|m[eê]s)/i.test(u) ? n : /^(year|ano)/i.test(u) ? n * 12 : /^(day|dia)/i.test(u) ? (n % 365 === 0 ? (n / 365) * 12 : n % 30 === 0 ? n / 30 : null) : null; }
+/** Pacote que soma os meses pagos: o atual, se for desse período; ou o único do mesmo servidor, tipo e telas. Mesma regra do PC executor. */
+function packFor(list, c, months) {
+  const cur = list.find((p) => String(p.id) === String(c.package_id ?? '')); if (cur && cur.is_trial !== 'YES' && monthsOf(cur) === months) return cur.id;
+  let fit = list.filter((p) => String(p.server_id) === String(c.server_id ?? cur?.server_id ?? '') && p.is_trial !== 'YES' && !/^(inactive|disabled|inativo)$/i.test(p.status || '') && monthsOf(p) === months);
+  for (const rule of [(p) => !cur || !!p.is_adult === !!cur.is_adult, (p) => (Number(p.connections) || 1) === Number(c.connections)]) { const some = fit.filter(rule); if (some.length) fit = some; }
+  if (fit.length === 1) return fit[0].id;
+  const span = months === 1 ? '1 mês' : `${months} meses`; return stop(fit.length ? `Há ${fit.length} pacotes de ${span} para este cliente. Renove no Sigma e marque como feita.` : `Não há pacote de ${span} no servidor deste cliente.`);
+}
+/** Renova um item pago. O pedido sai uma vez só; quem confirma é o vencimento relido. */
+async function renewPaid(cfg, item) {
+  let sent = false; let c; let pack;
+  try {
+    try { c = await find(cfg, item.username); } catch (e) { return e instanceof Expired ? { r: 'adiado', motivo: e.message, expired: true } : { r: 'adiado', motivo: e.message }; }
+    if (!c) return { r: 'falhou', motivo: 'Não achei este usuário no Sigma.' };
+    const before = seconds(c.expires_at); if (!before) return { r: 'falhou', motivo: 'Cliente sem vencimento no Sigma.' };
+    const due = item.pagoAte ? Math.floor(Date.parse(`${item.pagoAte}T23:59:59-03:00`) / 1000) : 0;
+    if (item.conferirAntes && due && before >= due - 1.5 * DAY) return { r: 'renovado', until: before }; // a tentativa anterior deu certo
+    let list; try { list = await packages(cfg); } catch (e) { return { r: 'adiado', motivo: e.message, expired: e instanceof Expired }; }
+    try { pack = packFor(list, c, item.months); } catch (e) { return { r: 'falhou', motivo: e.message }; }
+    const base = Math.max(before, now()); sent = true;
+    const r = await sigma(cfg, `/customers/${enc(c.id)}/renew`, { method: 'POST', body: { package_id: pack, connections: Number(c.connections) || 1 } });
+    if (r.status === 401) return { r: 'adiado', motivo: 'A sessão do Sigma venceu.', expired: true };
+    if (denied(r)) return { r: 'falhou', motivo: r.status === 402 ? 'O Sigma recusou: sem crédito suficiente.' : `O Sigma recusou a renovação (HTTP ${r.status})${r.said ? `: ${r.said}` : ''}.` };
+    for (const ms of [0, 2500, 5000]) {
+      await wait(ms); const back = await find(cfg, item.username).catch(() => null); const until = back && String(back.id) === String(c.id) ? seconds(back.expires_at) : null;
+      if (until && until >= base + HALF_DAY) return until - base > item.months * 31 * 1.5 * DAY ? { r: 'conferir', motivo: 'O vencimento avançou mais do que foi pago: pode ter renovado duas vezes. Confira no Sigma.' } : { r: 'renovado', until };
+    }
+    return { r: 'conferir', motivo: 'A renovação saiu, mas não consegui confirmar. Confira no Sigma antes de tentar de novo.' };
+  } catch (e) { return sent ? { r: 'conferir', motivo: 'Algo inesperado aconteceu depois do pedido. Confira no Sigma.' } : { r: 'adiado', motivo: e.message }; }
+}
+let draining = null; let drainedAt = 0;
+/** Atende a fila do painel conectado. Sem clique (`auto`), o servidor só entrega com a opção ligada e o PC executor desligado. */
+export function drainPaid({ auto = false } = {}) {
+  if (draining) return draining;
+  const cfg = savedLink(); if (!cfg?.panelId || !cfg.login || !cfg.token || working) return Promise.resolve({ done: 0, bad: 0 });
+  draining = (async () => {
+    const sum = { done: 0, bad: 0, reason: '' };
+    for (let n = 0; n < 200 && !working; n += 1) { // um pedido da tela passa na frente
+      const cur = savedLink(); if (cur?.token !== cfg.token || cur.panelId !== cfg.panelId) break; // desligou ou trocou de painel
+      const { item } = await rp(`${PANELS}/paineis/${cfg.panelId}/fila/pegar`, { method: 'POST', body: { auto } }); if (!item) break;
+      touch(cfg); window.addEventListener('beforeunload', leaving);
+      const { expired, ...res } = await renewPaid(cfg, item); if (res.motivo) res.motivo = String(res.motivo).slice(0, 400);
+      try { for (let k = 0; ; k += 1) { try { await rp(`${PANELS}/fila/${item.id}/resultado`, { method: 'POST', body: { vez: item.vez, ...res } }); break; } catch (e) { if (k >= 4) throw e; await wait(1500 * (k + 1)); } } }
+      finally { window.removeEventListener('beforeunload', leaving); }
+      touch(cfg); if (res.r === 'renovado') sum.done += 1; else { sum.bad += 1; sum.reason = res.motivo; }
+      window.dispatchEvent(new Event('sigma-paid')); if (expired) { expire(cfg); tell(); }
+      if (res.r === 'adiado') break;
+    }
+    return sum;
+  })().finally(() => { draining = null; drainedAt = Date.now(); });
+  return draining;
+}
+
 /* ---------- conversa com o Revenda Pro ---------- */
 async function talk(link, path, body) {
   const r = await fetch(`${serverUrl()}/api/v1/revenda-pro/panels/navegador/programa${path}`, { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(30000), headers: { 'content-type': 'application/json', ...(link ? { authorization: `Bearer ${link}` } : {}) }, body: JSON.stringify(body) }).catch(() => { throw Object.assign(new Error('Sem conexão com o Revenda Pro.'), { status: 0 }); });
@@ -205,8 +261,9 @@ export async function readCustomer(username) {
 const touch = (cfg) => { const now = savedLink(); if (now?.login && now.token && now.token === cfg.token) localStorage.setItem(key(), JSON.stringify({ ...now, keepUntil: Date.now() + KEEP_MS })); };
 /** Passou do tempo sem uso: apaga a sessão daqui e encerra no Sigma. Nunca no meio de um pedido. */
 function idle() {
-  const c = savedLink(); if (!c?.login || !c.token || working) return;
-  if (!c.keepUntil) return void touch(c); // sessão guardada antes desta regra
+  const c = savedLink(); if (!c?.login || !c.token || working || draining) return;
+  // Painel cadastrado: a sessão dura enquanto o Revenda Pro estiver aberto, para renovar quem pagar. Fechado por 15 minutos, termina.
+  if (!c.keepUntil || (c.panelId && Date.now() < c.keepUntil)) return void touch(c); // sessão guardada antes desta regra
   if (Date.now() < c.keepUntil) return;
   expire(c); sigma(c, '/auth/logout', { method: 'POST', body: {} }); tell();
 }
@@ -239,10 +296,11 @@ async function beat() {
   let op = null;
   try { op = (await talk(cfg.link, '/sinal', out ? { state: 'login', text: 'A sessão do Sigma venceu. Conecte de novo.' } : { state: 'conectado' })).operation; }
   catch (e) { if (e.status === 401) { localStorage.removeItem(key()); stopDirect(); tell(); } return undefined; } // desligado no Revenda Pro, ou ligado em outro navegador
+  if (!op && cfg.panelId && !out && !working && Date.now() - drainedAt > 20_000) drainPaid({ auto: true }).catch(() => {});
   if (!op || working) return undefined;
   touch(cfg); working = true; const changes = !['clientes', 'testes', 'pacotes'].includes(op.kind); if (changes) window.addEventListener('beforeunload', leaving);
   // Segue em segundo plano: os sinais de vida continuam enquanto o Sigma responde.
-  (async () => { let r; try { r = DO[op.kind] ? await DO[op.kind](cfg, op.params || {}) : { ok: false, reason: 'Atualize a página do Revenda Pro para usar isto.' }; } catch (e) { if (e instanceof Expired) expire(cfg); r = { ok: false, reason: e instanceof Stop ? e.message : 'Algo inesperado aconteceu nesta página. Atualize e tente de novo.', ...(e instanceof Stop || !changes ? {} : { unsure: true }) }; } await answer(cfg.link, op.id, r); })()
+  (async () => { await draining?.catch(() => {}); let r; try { r = DO[op.kind] ? await DO[op.kind](cfg, op.params || {}) : { ok: false, reason: 'Atualize a página do Revenda Pro para usar isto.' }; } catch (e) { if (e instanceof Expired) expire(cfg); r = { ok: false, reason: e instanceof Stop ? e.message : 'Algo inesperado aconteceu nesta página. Atualize e tente de novo.', ...(e instanceof Stop || !changes ? {} : { unsure: true }) }; } await answer(cfg.link, op.id, r); })()
     .finally(() => { working = false; touch(cfg); window.removeEventListener('beforeunload', leaving); tell(); });
   return undefined;
 }
@@ -288,12 +346,12 @@ async function enter(origin, { username, password, code }, capBox) {
   throw fault(`O Sigma respondeu ao login de um jeito que não reconheço (HTTP ${r.status}).`);
 }
 /** Entra (ou confere o token) e só então guarda. `newCode`: pede ao servidor o código de uso único. A senha não é guardada. */
-export async function connectDirect({ address, token: raw = '', username = '', password = '', code = '' }, newCode, capBox) {
+export async function connectDirect({ address, token: raw = '', username = '', password = '', code = '', panelId = '' }, newCode, capBox) {
   const origin = originOf(address); if (!origin) throw new Error('Confira o endereço. Ex.: https://seu-sigma.com');
   const login = !raw; const token = login ? await enter(origin, { username: username.trim(), password, code: code.trim() }, capBox) : raw.trim().replace(/^Bearer\s+/i, '');
-  const cfg = { origin, token, ...(login ? { login: true, username: username.trim() } : {}) };
+  const cfg = { origin, token, ...(login ? { login: true, username: username.trim() } : {}), ...(panelId ? { panelId } : {}) };
   await get(cfg, `/customers?page=1&${login ? 'perPage' : 'per_page'}=1`, 'a consulta de clientes', 'customers.read'); if (!login) await get(cfg, '/packages?page=1&per_page=1', 'a consulta de pacotes', 'packages.read');
-  const old = savedLink(); let link = old?.origin === origin ? old.link : ''; // só a sessão venceu: a ligação com o Revenda Pro continua a mesma
+  const old = savedLink(); let link = old?.origin === origin && (old.panelId || '') === panelId && (!panelId || old.username === cfg.username) ? old.link : ''; // só a sessão venceu: a ligação com o Revenda Pro continua a mesma
   if (link) link = await talk(link, '/sinal', { state: 'abrindo' }).then(() => link, () => '');
   if (!link) link = (await talk('', '/parear', { code: (await newCode()).code, origin, computer: `Navegador ${navigator.userAgentData?.platform || ''}`.trim() })).token;
   localStorage.setItem(key(), JSON.stringify({ ...cfg, link, ...(login ? { keepUntil: Date.now() + KEEP_MS } : {}) })); startDirect(); await kick();

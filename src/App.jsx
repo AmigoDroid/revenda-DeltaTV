@@ -22,6 +22,7 @@ import Receiving from './pages/Receiving.jsx';
 import Tutorials from './pages/Tutorials.jsx';
 import Support from './pages/Support.jsx';
 import { BetaExample, useFeatures } from './features.jsx';
+import { startDirect } from './sigma-direct.js';
 import Shell from './Shell.jsx';
 import { useChatAlerts } from './chatAlerts.js';
 import { Callout } from './ui.jsx';
@@ -102,14 +103,17 @@ function Panel({ route }) {
   // Os painéis IPTV ficam no menu lateral. Confere de novo ao salvar/remover e ao entrar ou sair de Painéis e de DNS e códigos.
   const [panels, setPanels] = useState([]);
   const inDns = /^(codigos|paineis)/.exec(route)?.[0] || '';
-  const live = !!me && me.state !== 'disabled';
+  const live = !!me && me.state !== 'disabled'; const hasSigma = !!me?.features?.includes('integracao-sigma');
+  useEffect(() => { if (live) startDirect(); }, [live]); // Sigma conectado aqui: segue atendendo em qualquer tela
   useEffect(() => {
     if (!live) return undefined;
     let on = true;
-    const check = () => rp('/panels').then((r) => { if (on) setPanels(r.panels); }, () => {});
+    const check = () => Promise.all([rp('/panels'), hasSigma ? rp('/panels/integracao-sigma').catch(() => null) : null]).then(([r, s]) => {
+      if (on) setPanels([...r.panels, ...(s?.panels || []).map((p) => ({ id: p.id, name: p.name, label: `Sigma · ${p.host || ''}`, type: 'sigma', page: 'sigma-navegador' }))]);
+    }, () => {});
     check(); window.addEventListener('panel-config', check);
     return () => { on = false; window.removeEventListener('panel-config', check); };
-  }, [live, inDns]);
+  }, [live, inDns, hasSigma]);
 
   if (!me) return (
     <main className="login">

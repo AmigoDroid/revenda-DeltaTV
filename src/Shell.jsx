@@ -127,14 +127,14 @@ function DownloadMenu() {
 function PanelsMenu({ page, panels, route, sub }) {
   const [open, setOpen] = useState(() => { try { return localStorage.getItem('menu-paineis') !== '0'; } catch { return true; } });
   const toggle = () => { setOpen(!open); try { localStorage.setItem('menu-paineis', open ? '0' : '1'); } catch { /* sem armazenamento: vale só agora */ } };
-  const inside = route === 'clientes-painel'; const list = panels.length > 0;
+  const inside = ['clientes-painel', 'sigma-navegador'].includes(route); const list = panels.length > 0;
   return <>
     <div className="side-split">
       <a href={`#/${page.id}`} className={route === page.id || (inside && !open) ? 'active' : undefined} aria-current={route === page.id ? 'page' : undefined}><Icon name={page.icon} />{page.label}</a>
       {list && <button type="button" className="side-toggle" aria-expanded={open} aria-controls="menu-paineis" aria-label={open ? 'Esconder a lista de painéis' : 'Mostrar a lista de painéis'} onClick={toggle}><Icon name="chevron-down" className="side-chev" /></button>}
     </div>
     {list && open && <div className="side-panels" id="menu-paineis" role="group" aria-label="Clientes de cada painel">
-      {panels.map((x, i) => { const on = inside && (sub ? sub === x.id : i === 0); return <a key={x.id} href={`#/clientes-painel/${x.id}`} title={x.label} className={on ? 'active' : undefined} aria-current={on ? 'page' : undefined}><PanelIcon type={x.type} size={22} /><b>{x.name}</b></a>; })}
+      {panels.map((x, i) => { const to = x.page || 'clientes-painel'; const on = route === to && (sub ? sub === x.id : to === 'clientes-painel' && i === 0); return <a key={x.id} href={`#/${to}/${x.id}`} title={x.label} className={on ? 'active' : undefined} aria-current={on ? 'page' : undefined}><PanelIcon type={x.type} size={22} /><b>{x.name}</b></a>; })}
       <a href="#/paineis/novo-painel" className="side-add"><Icon name="plus" />Adicionar painel</a>
     </div>}
   </>;
