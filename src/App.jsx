@@ -109,7 +109,7 @@ function Panel({ route }) {
     if (!live) return undefined;
     let on = true;
     const check = () => Promise.all([rp('/panels'), hasSigma ? rp('/panels/integracao-sigma').catch(() => null) : null]).then(([r, s]) => {
-      if (on) setPanels([...r.panels, ...(s?.panels || []).map((p) => ({ id: p.id, name: p.name, label: `Sigma · ${p.host || ''}`, type: 'sigma', page: 'sigma-navegador' }))]);
+      if (on) setPanels([...r.panels, ...(s?.panels || []).map((p) => ({ id: p.id, name: p.name, label: `Sigma · ${p.host || ''}`, type: 'sigma', host: p.host, page: 'sigma-navegador' }))]);
     }, () => {});
     check(); window.addEventListener('panel-config', check);
     return () => { on = false; window.removeEventListener('panel-config', check); };

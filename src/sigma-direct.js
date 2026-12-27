@@ -270,11 +270,24 @@ function idle() {
 
 /** Ícone que o Sigma publica nas configurações abertas; o nome da opção varia, então vale o que parecer ícone ou logo. Quem confirma é a imagem carregar. */
 async function icons(cfg) {
-  const { data } = await sigma({ ...cfg, login: true }, '/settings/public'); const list = [];
+  const { data } = await fetch(`${cfg.origin}/api/settings/public`, { credentials: 'omit', referrerPolicy: 'no-referrer', headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) }).then((r) => (r.ok ? r.json() : {}), () => ({})).catch(() => ({})) || {}; const list = []; // aberto: vai sem a sessão
   const add = (v) => { try { const u = new URL(v, `${cfg.origin}/`); if (u.origin === cfg.origin || u.protocol === 'https:' || /^data:image\//i.test(v)) list.push(u.href); } catch { /* não é endereço */ } };
   const rows = (Array.isArray(data) ? data : []).filter((x) => typeof x?.value === 'string' && (/^(https?:\/\/|\/|data:image\/)/i.test(x.value) || /^[\w./-]+\.(png|jpe?g|webp|svg|ico|gif)$/i.test(x.value)));
   for (const rule of [/(^|[_-])(fav)?icon([_-]|$)/i, /logo/i]) for (const x of rows) if (rule.test(String(x.variable))) add(x.value);
   add('/favicon.ico'); return [...new Set(list)].slice(0, 8);
+}
+/** Ícones de um painel cadastrado, mesmo sem entrar nele. Guardados neste navegador por um dia; sem resposta, só o endereço padrão. */
+const ICONS = 'sigma-icones'; const asking = new Map();
+const iconStore = () => { try { return JSON.parse(localStorage.getItem(ICONS)) || {}; } catch { return {}; } };
+export const knownIcons = (host) => iconStore()[host]?.list || null;
+export function panelIcons(host) {
+  const had = iconStore()[host]; if (had && had.at > Date.now() - 86_400_000) return Promise.resolve(had.list);
+  if (!asking.has(host)) asking.set(host, icons({ origin: `${import.meta.env.DEV && host.startsWith('127.0.0.1') ? 'http' : 'https'}://${host}` }).then((all) => {
+    const list = all.filter((u) => u.length < 60_000); // imagem embutida grande demais não cabe guardar
+    try { localStorage.setItem(ICONS, JSON.stringify({ ...iconStore(), [host]: { at: Date.now(), list } })); } catch { /* sem espaço: vale só agora */ }
+    return list;
+  }).finally(() => asking.delete(host)));
+  return asking.get(host);
 }
 /** A conta no Sigma: créditos, vencimento, total de clientes e ícone. Vai do Sigma direto para esta tela. Não conta como uso da sessão. */
 export async function readAccount() {

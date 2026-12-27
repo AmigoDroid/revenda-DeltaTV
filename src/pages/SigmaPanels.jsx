@@ -98,7 +98,7 @@ export default function SigmaPanels({ data, loose, dnsRow, reload }) {
   return (
     <section className="pn-card" aria-label="Painéis Sigma">
       <header className="pn-head">
-        <PanelIcon type="navegador" size={48} />
+        <PanelIcon type="sigma" size={48} host={new Set(panels.map((p) => p.host)).size === 1 ? panels[0].host : ''} />
         <div className="pn-who">
           <h2>Sigma</h2>
           <div className="cl-tags">{online ? <Badge tone="ok">PC {worker.computer || 'executor'} ligado</Badge> : <Badge tone="info">Pelo seu navegador</Badge>}</div>
@@ -112,7 +112,7 @@ export default function SigmaPanels({ data, loose, dnsRow, reload }) {
           return (
             <div key={p.id} className="sg-panel">
               <div className={`pn-dns${p.status !== 'ativo' ? ' is-off' : ''}`}>
-                <div className="pn-dns-who"><b><Icon name="monitor" className="icon--sm" />{p.name}{p.status !== 'ativo' ? <Badge tone="bad">Inativo</Badge> : here === p.id && <Badge tone="ok">Conectado</Badge>}</b><span className="mono">{[p.host, p.username].filter(Boolean).join(' · ')}</span></div>
+                <div className="pn-dns-who"><b><PanelIcon type="sigma" size={20} host={p.host} />{p.name}{p.status !== 'ativo' ? <Badge tone="bad">Inativo</Badge> : here === p.id && <Badge tone="ok">Conectado</Badge>}</b><span className="mono">{[p.host, p.username].filter(Boolean).join(' · ')}</span></div>
                 <div className="pn-cell"><small>Renovar sozinho quem pagou</small><button type="button" className="pn-link" aria-pressed={p.autoRenovar} onClick={() => toggle(p)}>{p.autoRenovar ? <Badge tone="ok">Ligado</Badge> : <Badge>Desligado</Badge>}</button></div>
                 <div className="pn-cell"><small>Pagos na fila</small><b>{queue}</b></div>
                 <div className="pn-dns-act">
