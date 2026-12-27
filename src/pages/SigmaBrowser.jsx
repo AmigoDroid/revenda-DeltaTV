@@ -9,8 +9,11 @@ const Box = ({ children, ...card }) => <Card {...card}><div className="card-body
 
 const AT = '/panels/navegador';
 const STATE = { conectado: ['Conectado', 'ok'], login: ['Falta entrar no Sigma', 'warn'], abrindo: ['Abrindo', 'info'], parado: ['Parou', 'bad'], desligado: ['Programa fechado', 'bad'] };
-const STATUS = { queued: ['Na fila', 'info'], running: ['Em andamento', 'info'], done: ['Concluído', 'ok'], failed: ['Falhou', 'bad'] };
-const KIND = { clientes: 'Consultar clientes' };
+const STATUS = { queued: ['Na fila', 'info'], running: ['Em andamento', 'info'], done: ['Concluído', 'ok'], failed: ['Falhou', 'bad'], unsure: ['Confira no Sigma', 'alert'] };
+const KIND = { clientes: 'Consultar clientes', testes: 'Ver testes disponíveis', renovar: 'Renovar', teste: 'Criar teste' };
+const BUSY = { clientes: 'Consultando clientes…', testes: 'Buscando os testes…', renovar: 'Renovando no Sigma…', teste: 'Criando o teste…' };
+const when = (sec) => dateTime(sec * 1000);
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const PAGE = 50;
 const plain = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const num = (v) => Number(v).toLocaleString('pt-BR');
@@ -50,10 +53,24 @@ function Connect({ onDone }) {
   );
 }
 
-function Result({ op }) {
+/** Acesso do teste criado. A senha não fica guardada: some em 15 minutos. */
+function Trial({ op }) {
+  const load = useLoad(() => rp(`${AT}/operacoes/${op.id}`), [op.id], { live: false });
+  const t = load.data?.result?.trial;
+  if (!t) return <LoadError load={load} />;
+  return (
+    <Box icon="user-plus" title="Teste criado" extra={<CopyButton text={`Usuário: ${t.username}\nSenha: ${t.password}${t.until ? `\nVálido até: ${when(t.until)}` : ''}`} label="Copiar acesso" />}>
+      <p>Usuário <b className="mono">{t.username}</b> · senha <b className="mono">{t.password}</b></p>
+      <p className="muted">{t.package}{t.until ? ` · válido até ${when(t.until)}` : ''}. Copie agora: esta senha some daqui em 15 minutos.</p>
+    </Box>
+  );
+}
+
+/** `renewed`: vencimentos novos, conferidos depois desta leitura. */
+function Result({ op, renewed, onRenew, busy }) {
   const load = useLoad(() => rp(`${AT}/operacoes/${op.id}`), [op.id], { live: false });
   const [q, setQ] = useState(''); const [due, setDue] = useState('all'); const [shown, setShown] = useState(PAGE);
-  const all = load.data?.result?.clients || [];
+  const all = (load.data?.result?.clients || []).map((c) => (renewed.has(c.username) ? { ...c, until: renewed.get(c.username) } : c));
   const rows = all.filter(DUE[due][1]).filter((c) => plain(`${c.name} ${c.username}`).includes(plain(q.trim()))).sort((a, b) => (a.until ?? Infinity) - (b.until ?? Infinity));
   if (load.data && !load.data.result) return <Callout>Esta lista não está mais guardada. Consulte de novo.</Callout>;
   return (
@@ -71,6 +88,7 @@ function Result({ op }) {
         ['Situação', (c) => <>{statusText(c.status)}{c.trial && <> · teste</>}</>],
         ['Pacote', (c) => <>{c.package || '—'}{c.server && <small className="sb-sub">{c.server}</small>}</>],
         ['Telas', (c) => c.screens || '—'],
+        ['Ações', (c) => (c.trial || !c.until ? null : <button type="button" className="btn small" disabled={busy} onClick={() => onRenew(c)}><Icon name="refresh-cw" className="icon--sm" />Renovar</button>)],
       ]} />
       {rows.length > shown && <div className="btn-row"><button type="button" className="btn" onClick={() => setShown(shown + PAGE)}>Mostrar mais</button></div>}
     </Box>
@@ -90,18 +108,47 @@ export default function SigmaBrowser() {
   if (!on) return <Page title="Sigma no navegador" actions={back}><Empty icon="lock" title="Ainda não liberado para a sua conta" text="Esta novidade está em teste com algumas contas." /></Page>;
 
   const b = load.data?.browser; const ops = load.data?.operations || [];
-  const open = ops.find((o) => ['queued', 'running'].includes(o.status)); const ready = ops.find((o) => o.hasResult);
+  const open = ops.find((o) => ['queued', 'running'].includes(o.status)); const ready = ops.find((o) => o.kind === 'clientes' && o.hasResult);
+  const trial = ops.find((o) => o.kind === 'teste' && o.hasResult);
+  const renewed = new Map(ops.filter((o) => ready && o.kind === 'renovar' && o.status === 'done' && o.createdAt > ready.createdAt).reverse().map((o) => [o.target, o.summary.until]));
+  const send = (body) => rp(`${AT}/operacoes`, { method: 'POST', body });
   const consult = async () => {
     setAsking(true);
-    await run(() => rp(`${AT}/operacoes`, { method: 'POST', body: { id: crypto.randomUUID(), kind: 'clientes' } }));
+    await run(() => send({ id: crypto.randomUUID(), kind: 'clientes' }));
     await reload(); setAsking(false);
+  };
+  /** O id nasce com a janela: apertar de novo depois de uma queda de internet é o mesmo pedido, não outra renovação. */
+  const renew = async (c, warning = '') => {
+    const id = crypto.randomUUID(); let again = '';
+    const ok = await form({ title: warning ? 'Renovar de novo?' : `Renovar ${c.name || c.username}?`, submit: warning ? 'Sim, renovar de novo' : 'Sim, renovar', cancel: 'Não', danger: !!warning, fields: [],
+      text: `${warning ? `${warning} ` : ''}Usuário ${c.username}, vencimento ${when(c.until)}. O Sigma renova no pacote atual${c.package ? ` (${c.package})` : ''} e pode gastar crédito da sua conta.`,
+      onSubmit: async () => { try { await send({ id, kind: 'renovar', username: c.username, confirm: true, again: !!warning }); } catch (e) { if (e.code !== 'SIGMA_RENEW_AGAIN') throw e; again = e.message; } } });
+    if (ok && again) return renew(c, again);
+    reload(); return undefined;
+  };
+  const newTrial = async () => {
+    setAsking(true);
+    const tests = await run(async () => {
+      let op = ops.find((o) => o.kind === 'testes' && o.hasResult) || await send({ id: crypto.randomUUID(), kind: 'testes' });
+      op = await rp(`${AT}/operacoes/${op.id}`); reload();
+      while (['queued', 'running'].includes(op.status)) { await wait(1500); op = await rp(`${AT}/operacoes/${op.id}`); }
+      if (!op.result?.tests) throw new Error(op.reason || 'Não consegui ler os testes. Tente de novo.');
+      return op.result.tests;
+    });
+    setAsking(false);
+    if (!tests) return;
+    const id = crypto.randomUUID();
+    await form({ title: 'Criar um teste', submit: 'Criar teste', text: 'O Sigma escolhe o usuário, a senha e a duração. O acesso aparece aqui quando estiver conferido.',
+      fields: [{ name: 'packageId', label: 'Teste', value: tests[0].id, options: tests.map((t) => [t.id, `${t.name}${t.server ? ` · ${t.server}` : ''}`]) }],
+      onSubmit: (v) => send({ id, kind: 'teste', packageId: v.packageId, label: tests.find((t) => t.id === v.packageId).name.slice(0, 128), confirm: true }) });
+    reload();
   };
   const off = async () => {
     if (await form({ title: 'Desligar este computador?', submit: 'Sim, desligar', cancel: 'Não', danger: true, fields: [], text: 'O Revenda Pro para de receber dados do Sigma. Nada muda no Sigma. Para voltar, gere um comando novo.', onSubmit: () => rp(AT, { method: 'DELETE' }) })) { toast('Computador desligado.'); reload(); }
   };
   const [label, tone] = STATE[b?.state] || STATE.desligado;
   return (
-    <Page title="Sigma no navegador" sub="Consulte o seu Sigma pelo Chrome do seu computador." actions={back}>
+    <Page title="Sigma no navegador" sub="Consulte, renove e crie testes no seu Sigma pelo Chrome do seu computador." actions={back}>
       <LoadError load={load} />
       {load.data && !b && <Connect onDone={reload} />}
       {b && (
@@ -110,19 +157,22 @@ export default function SigmaBrowser() {
           {b.text && <Callout icon="info">{b.text}</Callout>}
           {b.state === 'desligado' && <Callout icon="info">Abra o programa no computador: <code>node index.js https://{b.host} --conectar</code></Callout>}
           <div className="btn-row">
-            <button type="button" className="btn primary" disabled={b.state !== 'conectado' || asking || !!open} onClick={consult}><Icon name="refresh-cw" />{open || asking ? 'Consultando…' : 'Consultar clientes'}</button>
+            <button type="button" className="btn primary" disabled={b.state !== 'conectado' || asking || !!open} onClick={consult}><Icon name="refresh-cw" />{open?.kind === 'clientes' ? 'Consultando…' : 'Consultar clientes'}</button>
+            <button type="button" className="btn" disabled={b.state !== 'conectado' || asking || !!open} onClick={newTrial}><Icon name="plus" />Novo teste</button>
             <button type="button" className="btn ghost" onClick={off}>Desligar computador</button>
           </div>
+          {open && <Callout icon="hourglass">{BUSY[open.kind]}{open.target ? ` ${open.target}.` : ''}{['renovar', 'teste'].includes(open.kind) ? ' Não mexa na janela do Sigma até terminar.' : ''}</Callout>}
         </Box>
       )}
-      {ready && <Result key={ready.id} op={ready} />}
+      {trial && <Trial key={trial.id} op={trial} />}
+      {ready && <Result key={ready.id} op={ready} renewed={renewed} onRenew={renew} busy={b?.state !== 'conectado' || asking || !!open} />}
       {ops.length > 0 && (
         <Box icon="history" title="Histórico">
           <Table load={{ loading: false }} rows={ops} columns={[
             ['Quando', (o) => dateTime(o.createdAt)],
-            ['Operação', (o) => KIND[o.kind] || o.kind],
+            ['Operação', (o) => <>{KIND[o.kind] || o.kind}{o.target && <small className="sb-sub">{o.target}</small>}</>],
             ['Quem pediu', (o) => o.by || '—'],
-            ['Resultado', (o) => { const [text, t] = STATUS[o.status]; const part = o.status === 'done' && partial(o.summary); return <><Badge tone={part ? 'warn' : t}>{part ? 'Parcial' : text}</Badge>{(o.reason || o.summary?.read != null) && <small className="sb-sub">{o.reason || (part ? `${num(o.summary.read)} de ${num(o.summary.total)} clientes` : `${num(o.summary.read)} cliente${o.summary.read === 1 ? '' : 's'}`)}</small>}</>; }],
+            ['Resultado', (o) => { const [text, t] = STATUS[o.status]; const part = o.status === 'done' && partial(o.summary); return <><Badge tone={part ? 'warn' : t}>{part ? 'Parcial' : text}</Badge>{o.status === 'done' && o.kind === 'renovar' && <small className="sb-sub">De {when(o.summary.before)} para {when(o.summary.until)}</small>}{o.status === 'done' && o.kind === 'teste' && <small className="sb-sub">Usuário {o.summary.username}</small>}{(o.reason || o.summary?.read != null) && <small className="sb-sub">{o.reason || (o.kind === 'testes' ? `${num(o.summary.read)} disponíveis` : part ? `${num(o.summary.read)} de ${num(o.summary.total)} clientes` : `${num(o.summary.read)} cliente${o.summary.read === 1 ? '' : 's'}`)}</small>}</>; }],
           ]} />
         </Box>
       )}
