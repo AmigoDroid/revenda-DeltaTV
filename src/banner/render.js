@@ -5,7 +5,7 @@ import montserrat from '../assets/banner/montserrat.woff2?url';
 import playfair from '../assets/banner/playfair.woff2?url';
 import { rpBlob } from '../api.js';
 import { FONTS, hexToHsl, luminance, mainColor, palette } from './draw.js';
-import { area } from './models.js';
+import { area } from './base.js';
 
 let fonts = null;
 export const loadFonts = () => fonts ||= Promise.all([[FONTS.anton, anton, '400'], [FONTS.bebas, bebas, '400'], [FONTS.mont, montserrat, '100 900'], [FONTS.play, playfair, '400 900']]
@@ -13,16 +13,16 @@ export const loadFonts = () => fonts ||= Promise.all([[FONTS.anton, anton, '400'
 
 /* ---------- imagens ---------- */
 const DIRECT = 'https://image.tmdb.org/t/p'; export const thumb = (file, size = 'w342') => `${DIRECT}/${size}/${file}`;
-const MAX = 60; const kept = new Map(); let direct = true; // direto do TMDB; se este navegador não alcança, passa pelo nosso servidor
+const MAX = 140; const kept = new Map(); let direct = true; // direto do TMDB; se este navegador não alcança, passa pelo nosso servidor
 async function open(blob) { const url = URL.createObjectURL(blob); try { const i = new Image(); i.src = url; await i.decode(); return i; } finally { setTimeout(() => URL.revokeObjectURL(url), 30_000); } }
 async function fetchImage(file, size) {
   if (direct) { try { const r = await fetch(thumb(file, size), { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20_000) }); if (r.ok) return open(await r.blob()); if (r.status !== 404) direct = false; } catch { direct = false; } }
-  return open(await rpBlob(`/banners/image/${size === 'original' ? 'w1280' : size}/${file}`));
+  return open(await rpBlob(`/banners/image/${size === 'original' ? 'w1280' : /^w(154|300)$/.test(size) ? 'w342' : size}/${file}`));
 }
 /** Imagem pronta para o canvas, guardada para trocar de modelo sem baixar de novo. */
-export function tmdb(file, size) {
+export function tmdb(file, size, guardar = true) {
   const key = `${size}/${file}`; if (kept.has(key)) { const v = kept.get(key); kept.delete(key); kept.set(key, v); return v; }
-  const p = fetchImage(file, size); kept.set(key, p); p.catch(() => kept.delete(key)); if (kept.size > MAX) kept.delete(kept.keys().next().value); return p;
+  const p = fetchImage(file, size); if (!guardar) return p; kept.set(key, p); p.catch(() => kept.delete(key)); if (kept.size > MAX) kept.delete(kept.keys().next().value); return p;
 }
 export const openUrl = async (url) => { const r = await fetch(url, { credentials: 'omit' }); if (!r.ok) throw new Error('imagem'); return open(await r.blob()); };
 /** A logo da revenda tem fundo transparente? Então entra solta, sem a caixinha. */

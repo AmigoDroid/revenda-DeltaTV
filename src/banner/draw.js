@@ -2,6 +2,8 @@
  * Peças de desenho dos banners (canvas 2D). Tudo em pixels do banner final; a prévia usa o mesmo desenho com escala.
  * Só recursos que o Safari do iPhone também tem: o desfoque é feito reduzindo e ampliando a imagem, sem ctx.filter.
  */
+import { ler } from './foco.js';
+
 export const FONTS = { anton: 'BannerAnton', bebas: 'BannerBebas', mont: 'BannerMontserrat', play: 'BannerPlayfair' };
 const FALL = { anton: 'Impact, sans-serif', bebas: 'Impact, sans-serif', mont: 'Geist, Inter, sans-serif', play: 'Georgia, serif' };
 export const setFont = (c, f, size, weight = 400) => { c.font = `${weight} ${size}px ${FONTS[f]}, ${FALL[f]}`; };
@@ -38,8 +40,9 @@ export const poly = (c, pts) => { c.beginPath(); pts.forEach(([x, y], i) => (i ?
 export function linear(c, x0, y0, x1, y1, stops) { const g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach(([p, v]) => g.addColorStop(p, v)); return g; }
 export function radial(c, x, y, r, stops) { const g = c.createRadialGradient(x, y, 0, x, y, r); stops.forEach(([p, v]) => g.addColorStop(p, v)); return g; }
 /** Preenche o quadro com a imagem, sem deformar. fy menor = mostra mais o alto (rostos). */
-export function cover(c, img, x, y, w, h, { fx = 0.5, fy = 0.3, zoom = 1 } = {}) {
-  const k = Math.max(w / img.width, h / img.height) * zoom; const sw = w / k, sh = h / k; c.imageSmoothingQuality = 'high'; c.drawImage(img, (img.width - sw) * fx, (img.height - sh) * fy, sw, sh, x, y, w, h);
+export function cover(c, img, x, y, w, h, { fx = null, fy = 0.3, zoom = 1 } = {}) {
+  const k = Math.max(w / img.width, h / img.height) * zoom; const sw = w / k, sh = h / k; fx ??= sw < img.width * 0.94 ? ler(img).x(sw / img.width) : 0.5; // corte lateral: segue o assunto da imagem
+  c.imageSmoothingQuality = 'high'; c.drawImage(img, (img.width - sw) * fx, (img.height - sh) * fy, sw, sh, x, y, w, h);
 }
 /** Imagem desfocada de verdade, ampliada em etapas para não aparecer quadriculado. */
 export function blurred(c, img, x, y, w, h, { forca = 1, fy = 0.35 } = {}) {

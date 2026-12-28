@@ -20,15 +20,16 @@ export function titulo(S, { w, maxH = 300, font = 'mont', weight = 900, color = 
     return { w: lw, h: lh, mb: mb + 8, draw: (x, y) => { c.save(); if (!claro) { const m = c.getTransform(), z = Math.hypot(m.a, m.b); c.shadowColor = glow || 'rgba(0,0,0,.55)'; c.shadowBlur = 28 * z; } c.imageSmoothingQuality = 'high'; c.drawImage(pic, x, y, lw, lh); c.restore(); } };
   }
   const s = upper ? (texto || d.title).toLocaleUpperCase('pt-BR') : texto || d.title; const L = lead ?? (font === 'anton' ? 1.08 : font === 'bebas' ? 0.94 : font === 'play' ? 1.06 : 1.0); const f = fit(c, s, { w, font, weight, max, min, lines, lead: L, h: maxH, track: font === 'mont' ? -0.02 : 0 });
-  const cap = font === 'play' ? 0.78 : font === 'anton' ? 0.86 : 0.72; const h = (f.lines.length - 1) * f.size * L + f.size * cap;
-  return { w: f.w, h, mb: mb + f.size * 0.1, size: f.size, draw: (x, y) => { c.save(); if (glow) { const m = c.getTransform(); c.shadowColor = glow; c.shadowBlur = 42 * Math.hypot(m.a, m.b); } setFont(c, font, f.size, weight); c.fillStyle = color; f.lines.forEach((l, i) => say(c, l, at(align, x, f.w, wide(c, l, f.track)), y + f.size * cap + i * f.size * L, { track: f.track })); c.restore(); } };
+  const cap = font === 'play' ? 0.78 : font === 'anton' ? 0.86 : 0.72; const ac = font === 'anton' && /[ÁÀÂÃÉÊÍÓÔÕÚ]/.test(f.lines[0]) ? f.size * 0.12 : 0; const h = ac + (f.lines.length - 1) * f.size * L + f.size * cap; // acento alto não encosta no que está em cima
+  return { w: f.w, h, mb: mb + f.size * 0.1, size: f.size, draw: (x, y) => { c.save(); if (glow) { const m = c.getTransform(); c.shadowColor = glow; c.shadowBlur = 42 * Math.hypot(m.a, m.b); } setFont(c, font, f.size, weight); c.fillStyle = color; f.lines.forEach((l, i) => say(c, l, at(align, x, f.w, wide(c, l, f.track)), y + ac + f.size * cap + i * f.size * L, { track: f.track })); c.restore(); } };
 }
 
 export function texto(S, s, { w, size = 32, weight = 500, font = 'mont', color = 'rgba(255,255,255,.86)', lines = 3, lead = 1.42, align = 'left', track = 0, upper = false, mb }) {
   if (!s) return null; const { c } = S; setFont(c, font, size, weight); const ls = wrap(c, upper ? s.toLocaleUpperCase('pt-BR') : s, w, lines, track); const bw = Math.max(...ls.map((l) => wide(c, l, track)));
   return { w: bw, h: size * 0.76 + (ls.length - 1) * size * lead + size * 0.12, mb, draw: (x, y) => { setFont(c, font, size, weight); c.fillStyle = color; ls.forEach((l, i) => say(c, l, at(align, x, bw, wide(c, l, track)), y + size * 0.76 + i * size * lead, { track })); } };
 }
-export const sinopse = (S, p) => (S.o.sinopse && S.d.overview ? texto(S, S.d.overview, p) : null);
+/** Texto de apoio: a frase de efeito (maior e curta) ou a sinopse, conforme a escolha. */
+export const sinopse = (S, p) => (S.o.texto === 'frase' ? texto(S, S.o.frase, { ...p, size: Math.round((p.size || 32) * 1.14), weight: 700, lines: 2, lead: 1.28 }) : S.o.texto === 'sinopse' && S.d.overview ? texto(S, S.d.overview, p) : null);
 
 /** Nota, classificação, ano, duração e gêneros numa linha só; o que não couber sai do fim. */
 export function dados(S, { w, size = 30, color = '#fff', claro = false, align = 'left', mb = 24, sem = [] }) {

@@ -3,18 +3,15 @@
  * Para criar outro: acrescente aqui { id, name, draw } (um título) ou { id, name, min, max, draw } (vários) e ele aparece na tela.
  */
 import { blurred, cover, frame, grain, linear, poly, radial, rr, say, setFont, shadow, star, wide as larg, fit } from './draw.js';
+import { arte, pick } from './base.js';
+import { celular, data, duotom, faixas, fotos, frase, futura, galeria, gibi, jornal, letras, notificacao, pelicula, vhs, vidro } from './modelos-filme.js';
+import { agenda, cabeca, fatias, podio, prateleira } from './modelos-lista.js';
 import { altura, botao, dados, duracao, marca, nota, pilha, rodape, selo, sinopse, texto, titulo } from './blocks.js';
 
 export const FORMATS = [
   { id: 'feed', name: 'Feed', hint: 'Instagram e Facebook', w: 1080, h: 1350 }, { id: 'stories', name: 'Stories', hint: 'Stories, Reels e status do WhatsApp', w: 1080, h: 1920 },
   { id: 'quadrado', name: 'Quadrado', hint: 'Feed, WhatsApp e anúncios', w: 1080, h: 1080 }, { id: 'horizontal', name: 'Horizontal', hint: 'Facebook, YouTube, TV e site', w: 1920, h: 1080 },
 ];
-/** Área útil: nos stories, o alto e o pé ficam livres para os botões do aplicativo. */
-export function area(W, H) { const tall = H / W > 1.6, wide = W / H > 1.3; return { tall, wide, quad: !tall && !wide && H / W < 1.1, p: wide ? 84 : 68, topo: tall ? 210 : 68, fundo: H - (tall ? 230 : wide ? 76 : 68) }; }
-/** Em pé, o cartaz sem texto enche o quadro sem cortar tanto quanto a imagem deitada. */
-const arte = (S) => (!S.wide && !S.quad && S.img.cartazLimpo) || S.img.fundo || S.img.cartaz;
-const pick = (S, tall, feed, quad, wide) => (S.tall ? tall : S.wide ? wide : S.quad ? quad : feed);
-
 /* ------------------------------------------------------------------ um título */
 function cinema(S) {
   const { c, W, H, pal, p } = S; cover(c, arte(S), 0, 0, W, H, { fy: 0.2 });
@@ -109,7 +106,6 @@ function cartaz(S) {
 }
 
 /* ------------------------------------------------------------------ vários títulos */
-const cabeca = (S, w, p = {}) => titulo(S, { w, font: 'anton', weight: 400, maxH: pick(S, 270, 190, 140, 300), max: pick(S, 130, 104, 84, 128), lines: S.wide ? 3 : 2, texto: S.o.titulo, ...p });
 function ranking(S) {
   const { c, W, H, pal, p } = S; const L = S.itens; blurred(c, L[0].fundo || L[0].cartaz, 0, 0, W, H); c.fillStyle = linear(c, 0, 0, W, H, [[0, pal.midA(0.9)], [1, pal.deepA(0.97)]]); c.fillRect(0, 0, W, H); grain(c, W, H); const num = (n, x, y, z, dir) => { setFont(c, 'anton', z, 400); const s = String(n); c.save(); c.strokeStyle = pal.hi; c.fillStyle = pal.deepA(0.7); say(c, s, x, y, { align: dir ? 'right' : 'left', stroke: 5 }); if (n === 1) { c.fillStyle = pal.a; say(c, s, x, y, { align: dir ? 'right' : 'left' }); } c.restore(); };
   if (S.wide) { const w = W - 2 * p; pilha(S, [selo(S, { size: 24, mb: 22 }), cabeca(S, w, { lines: 1, max: 110, maxH: 110 })], { x: p, w, y: 64 }); const g = 34, cw = (w - g * (L.length - 1)) / L.length; const ph = Math.min(520, (cw - 70) * 1.5), pw = ph / 1.5, y = 300; L.forEach((t, i) => { const x = p + i * (cw + g); num(i + 1, x - 6, y + ph + 6, 250); frame(c, t.cartaz, x + cw - pw, y, pw, ph, { r: 16, sombra: 40 }); const n = texto(S, t.title, { w: pw, size: 25, weight: 700, lines: 1, color: '#fff' }); n.draw(x + cw - pw, y + ph + 22); }); pilha(S, [rodape(S, { w })], { x: p, w, base: S.fundo }); return; }
@@ -140,12 +136,17 @@ function duelo(S) {
   if (S.tall) { shadow(c, 30, 0, 'rgba(0,0,0,.9)', () => nome(a, p, w * 0.62, vs[1] - 130, 'left')); nome(b, p, w, base, 'right'); } else { nome(a, p, w / 2 - 50, base, 'center'); nome(b, W / 2 + 50, w / 2 - 50, base, 'center'); }
 }
 
+const poucas = (d) => ((d.backdrops?.length || 0) < 3 ? 'Este título tem poucas cenas no TMDB.' : '');
+/** precisa(d, o): devolve o motivo quando o modelo não serve para o título. */
 export const SINGLE = [
-  { id: 'cinema', name: 'Cinema', draw: cinema }, { id: 'poster', name: 'Pôster', draw: poster }, { id: 'estreia', name: 'Estreia', draw: estreia }, { id: 'diagonal', name: 'Corte', draw: diagonal }, { id: 'ingresso', name: 'Ingresso', draw: ingresso },
-  { id: 'revista', name: 'Revista', draw: revista }, { id: 'neon', name: 'Neon', draw: neon }, { id: 'sala', name: 'Na TV', draw: sala }, { id: 'avaliacao', name: 'Nota', draw: avaliacao, precisa: (d) => (d.rating ? '' : 'Este título ainda não tem nota.') }, { id: 'cartaz', name: 'Cartaz oficial', draw: cartaz },
+  { id: 'cinema', name: 'Cinema', draw: cinema }, { id: 'vidro', name: 'Vidro', draw: vidro }, { id: 'poster', name: 'Pôster', draw: poster }, { id: 'faixas', name: 'Faixas', draw: faixas }, { id: 'estreia', name: 'Estreia', draw: estreia }, { id: 'duotom', name: 'Duas cores', draw: duotom },
+  { id: 'diagonal', name: 'Corte', draw: diagonal }, { id: 'letras', name: 'Letras', draw: letras, precisa: (d) => (d.title.length > 32 ? 'O nome é longo demais para este modelo.' : '') }, { id: 'celular', name: 'Celular', draw: celular }, { id: 'notificacao', name: 'Notificação', draw: notificacao }, { id: 'ingresso', name: 'Ingresso', draw: ingresso },
+  { id: 'pelicula', name: 'Película', draw: pelicula, precisa: poucas }, { id: 'fotos', name: 'Fotos', draw: fotos, precisa: poucas }, { id: 'revista', name: 'Revista', draw: revista }, { id: 'jornal', name: 'Jornal', draw: jornal, precisa: (d) => (d.overview ? '' : 'Este título está sem sinopse.') }, { id: 'galeria', name: 'Galeria', draw: galeria },
+  { id: 'gibi', name: 'Quadrinhos', draw: gibi }, { id: 'vhs', name: 'Fita VHS', draw: vhs }, { id: 'neon', name: 'Neon', draw: neon }, { id: 'sala', name: 'Na TV', draw: sala }, { id: 'frase', name: 'Frase', draw: frase, precisa: (_d, o) => (o?.frase ? '' : 'Escreva uma frase em Textos.') }, { id: 'data', name: 'Data de estreia', draw: data, precisa: (d) => (futura(d) ? '' : 'Só para títulos que ainda vão estrear.') },
+  { id: 'avaliacao', name: 'Nota', draw: avaliacao, precisa: (d) => (d.rating ? '' : 'Este título ainda não tem nota.') }, { id: 'cartaz', name: 'Cartaz oficial', draw: cartaz },
 ];
 export const MULTI = [
-  { id: 'ranking', name: 'Top da semana', min: 3, max: 5, titulo: 'Top 5 da semana', draw: ranking }, { id: 'mural', name: 'Mural', min: 4, max: 12, titulo: 'Catálogo atualizado', draw: mural },
-  { id: 'trio', name: 'Novidades', min: 2, max: 4, titulo: 'Novidades da semana', draw: trio }, { id: 'duelo', name: 'Duelo', min: 2, max: 2, titulo: 'Qual você escolhe?', draw: duelo },
+  { id: 'ranking', name: 'Top da semana', min: 3, max: 5, titulo: 'Top 5 da semana', draw: ranking }, { id: 'podio', name: 'Pódio', min: 3, max: 3, titulo: 'Pódio da semana', draw: podio }, { id: 'agenda', name: 'Agenda', min: 3, max: 7, titulo: 'Programação da semana', draw: agenda }, { id: 'prateleira', name: 'Catálogo', min: 5, max: 12, titulo: 'Tem muito para assistir', draw: prateleira },
+  { id: 'fatias', name: 'Fatias', min: 3, max: 5, titulo: 'Escolha o de hoje', draw: fatias }, { id: 'mural', name: 'Mural', min: 4, max: 12, titulo: 'Catálogo atualizado', draw: mural }, { id: 'trio', name: 'Novidades', min: 2, max: 4, titulo: 'Novidades da semana', draw: trio }, { id: 'duelo', name: 'Duelo', min: 2, max: 2, titulo: 'Qual você escolhe?', draw: duelo },
 ];
 export const GROUP_MAX = 12;
