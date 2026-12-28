@@ -120,11 +120,12 @@ function cenaMontagem(A, fotos, palavras) {
   const { W, H, pal } = A; const F = fotos.map(([img, z]) => assar(A, img, W, H, { folga: 1.2, zoom: z })); const T = palavras.slice(0, F.length).map((p) => peca(A, (s) => titulo(s, { w: W - 160, texto: p, font: A.est.id === 'elegante' ? 'play' : 'anton', weight: A.est.id === 'elegante' ? 800 : 400, max: 250, maxH: 520, lines: 2, align: 'center', color: '#fff', upper: true }), 80));
   return (c, q, d) => { const passo = d / F.length, i = Math.min(F.length - 1, Math.floor(q / passo)), u = (q - i * passo) / passo; mover(c, F[i], 0, 0, W, H, u, i % 2); c.fillStyle = 'rgba(0,0,0,.38)'; c.fillRect(0, 0, W, H); const e = sai(u / 0.35); if (T[i]) put(c, T[i], (W - T[i].w) / 2, (H - T[i].h) / 2, { a: e, s: 1.35 - 0.35 * e + 0.05 * u }); if (u < 0.3) { c.fillStyle = i % 2 ? pal.a : '#fff'; c.globalAlpha = (1 - u / 0.3) * 0.6; c.fillRect(0, 0, W, H); c.globalAlpha = 1; } };
 }
-function cenaFim(A, img, cartazes, nome) {
+function cenaFim(A, img, cartazes, nome, credito = '') {
   const { W, H, S } = A, K = tinta(A), fundo = fundoCalmo(A, img); const lado = S.wide; const n = cartazes.length; const pw = n > 1 ? pick(S, 270, 230, 190, 250) : pick(S, 470, 350, 270, 480); const P = cartazes.map((i) => quadroDe(A, i, pw)); const w = lado ? 860 : W - 2 * S.p, align = lado ? 'left' : 'center';
   const T = peca(A, (s) => titulo(s, { w, maxH: pick(S, 210, 150, 110, 260), max: pick(S, 104, 84, 66, 110), lines: 2, align, color: K.cor, claro: K.claro, texto: nome, ...fonteTitulo(A) })); const B = peca(A, (s) => botao(s, { size: pick(S, 46, 42, 36, 46), fill: K.fill, color: K.color, maxW: w })); const M = peca(A, (s) => marca(s, { size: pick(S, 150, 124, 100, 150), maxW: w, claro: K.claro }));
   const blocos = [[T, 44], [B, 54], [M, 0]].filter(([b]) => b); const alto = blocos.reduce((s, [b, m], i) => s + b.h + (i < blocos.length - 1 ? m : 0), 0); const lp = n * pw + (n - 1) * 26, ph = pw * 1.5; const y0 = lado ? (H - alto) / 2 : Math.max(S.tall ? 200 : 40, (H - ph - 60 - alto) / 2); const px = lado ? W - S.p - 60 - lp : (W - lp) / 2, py = lado ? (H - ph) / 2 : y0;
-  return (c, q, d, t) => { fundo(c, t, q, d); P.forEach((p, i) => { const e = mola((q - i * 0.12) / 0.6); put(c, p, px + i * (pw + 26), py + (1 - e) * 220, { a: cl((q - i * 0.12) / 0.2), s: 1 + 0.02 * (q / d) }); }); let y = lado ? y0 : y0 + ph + 60; blocos.forEach(([b, m], i) => { const e = sai((q - 0.35 - i * 0.25) / 0.45); const x = lado ? S.p + 30 : (W - b.w) / 2; put(c, b, x, y + (1 - e) * 40, { a: e, s: b === B && q > 1.2 ? 1 + 0.035 * Math.max(0, Math.sin((q - 1.2) * 4.2)) : 1 }); y += b.h + m; }); };
+  const C = credito ? peca(A, (s) => texto(s, credito, { w: W - 2 * S.p, size: pick(S, 24, 22, 20, 24), weight: 600, color: K.claro ? 'rgba(23,19,31,.62)' : 'rgba(255,255,255,.66)', lines: 1 })) : null; const cy = S.tall ? Math.min(H - 250, y0 + ph + 60 + alto + 60) : H - (C?.h || 0) - pick(S, 34, 30, 22, 34);
+  return (c, q, d, t) => { fundo(c, t, q, d); put(c, C, (W - (C?.w || 0)) / 2, cy, { a: sai((q - 0.8) / 0.4) }); P.forEach((p, i) => { const e = mola((q - i * 0.12) / 0.6); put(c, p, px + i * (pw + 26), py + (1 - e) * 220, { a: cl((q - i * 0.12) / 0.2), s: 1 + 0.02 * (q / d) }); }); let y = lado ? y0 : y0 + ph + 60; blocos.forEach(([b, m], i) => { const e = sai((q - 0.35 - i * 0.25) / 0.45); const x = lado ? S.p + 30 : (W - b.w) / 2; put(c, b, x, y + (1 - e) * 40, { a: e, s: b === B && q > 1.2 ? 1 + 0.035 * Math.max(0, Math.sin((q - 1.2) * 4.2)) : 1 }); y += b.h + m; }); };
 }
 /** Um título da lista: a foto do estilo e, por cima, posição, cartaz e nome. */
 function cenaItem(A, item, i, pos, pronto = null) {
@@ -184,10 +185,10 @@ function trocar(A, c, x, antes, depois, t) {
 const andar = () => new Promise((r) => setTimeout(r, 0));
 /**
  * job: o mesmo do banner (título, textos, marca e cor). fotos: funções que abrem cada imagem, da melhor para a pior.
- * cartazes: funções dos cartazes (um, ou um por item da lista). fala: plano da narração; as cenas duram o que a voz precisa e a legenda é o que ela diz.
+ * cartazes: funções dos cartazes (um, ou um por item da lista). fala: plano da narração; as cenas duram o que a voz precisa e a legenda é o que ela diz. credito: fonte do texto, pequena, na cena final.
  * Devolve o filme pronto para tocar ou gravar.
  */
-export async function montarFilme({ job, fotos, cartaz, estilo, largura, frases = [], fala = null, sinal }) {
+export async function montarFilme({ job, fotos, cartaz, estilo, largura, frases = [], fala = null, credito = '', sinal }) {
   const est = ESTILOS.find((e) => e.id === estilo) || ESTILOS[0], { format, pal, itens } = job, W = format.w, H = format.h, k = largura / W; const [, medida] = tela(4, 4, 1); const S = { c: medida, W, H, d: job.d, itens, img: job.img, o: job.o, pal, ...area(W, H) }; const A = { k, W, H, S, pal, est }; A.y0 = (S.tall ? 200 : 40) + 84; A.g = cenario(A); A.extra = tela(W, H, k); const abre = async (i) => { sinal?.throwIfAborted(); await andar(); const v = await fotos[i % fotos.length]();  const img = v?.img || v; return [img, 1 + 0.32 * Math.floor(i / fotos.length), est.figura ? v?.figura || null : null]; };
   const cenas = []; let t = 0; const poe = (d, fn, extra = {}) => { cenas.push({ t0: t, t1: t + d, draw: fn, ...extra }); t += d; };
   if (itens) {
@@ -200,7 +201,7 @@ export async function montarFilme({ job, fotos, cartaz, estilo, largura, frases 
     for (let i = 0; i < fotosN; i += 1) { const [img, z, fig] = await abre(2 + i); poe(dura('foto', R, i), cenaFoto(A, img, i + 1, z, legs[i], undefined, await planar(img, fig, i + 1), fala?.palavras.legs[i])); }
     { const [img] = await abre(1); poe(dura('dados', R), cenaDados(A, img, P), { limpa: true }); }
     if (dura('montagem', est.rapido ? 2 : 0)) { const L = []; for (const i of [5, 6, 0, 3]) L.push(await abre(i)); poe(dura('montagem', 2), cenaMontagem(A, L, [...(d.genres || []).slice(0, 2), d.seasons ? `${d.seasons} temporada${d.seasons > 1 ? 's' : ''}` : d.minutes && duracao(d.minutes), d.year].filter(Boolean)), { limpa: true }); }
-    { const [img] = await abre(0); poe(DUR - t, cenaFim(A, img, [P], null), { final: true, limpa: true }); }
+    { const [img] = await abre(0); poe(DUR - t, cenaFim(A, img, [P], null, credito), { final: true, limpa: true }); }
   }
   const canto = peca(A, (s) => marca(s, { size: 58, maxW: 420, claro: est.id === 'elegante', nome: true })); const relogio = est.id === 'vhs'; const dt = TROCA[est.troca];
   const cena = (i, c, tt) => { const x = cenas[i], q = tt - x.t0; c.globalAlpha = 1; x.draw(c, q, x.t1 - x.t0, tt); if (canto && !x.limpa && !(x.titulo && !itens)) put(c, canto, S.p, A.y0 - 84, { a: 0.94 }); };

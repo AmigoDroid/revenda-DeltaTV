@@ -105,11 +105,12 @@ export function meio(d, opcoes) { const r = resumo(d, opcoes); if (!r) return fa
 const generica = (d, f) => f !== d.tagline && frasePronta(f);
 /**
  * O texto em volta do resumo. frase: a da tela (vale se for a oficial do título ou escrita pela pessoa).
+ * ia: { abertura, fechamento } escritos pela IA junto com o resumo (ver escritor.js). A frase escrita pela pessoa continua valendo mais.
  * Devolve { abre, nome, dados, fecha }; nome é o que se diz antes do título.
  */
-export function moldura(d, { frase = '', cta = '', dados = true, temResumo = true, versao = 0 } = {}) {
+export function moldura(d, { frase = '', cta = '', dados = true, temResumo = true, versao = 0, ia = null } = {}) {
   const tv = d.type === 'tv', g = GENERO[generoDe(d)], que = g ? g[tv ? 1 : 0] : tv ? 'uma boa série' : 'um bom filme', vem = futura(d); const um = (l) => l[versao % l.length]; const sua = frase.trim() && !generica(d, frase.trim()) && frase.trim().length <= 90 ? frase.trim() : '';
-  const abre = sua || (vem ? 'Tem estreia chegando.' : um([...(g?.[2] === 'programa em família' ? ['Chame a família toda e anote esta dica.', 'Dica para ver com a família toda.'] : g ? [`Se você gosta de ${g[2]}, anote esta dica.`, `Dica para quem gosta de ${g[2]}.`] : []), `A dica de hoje é ${que}.`]));
+  const abre = (sua && !(ia?.abertura && sua === d.tagline) ? sua : ia?.abertura) || (vem ? 'Tem estreia chegando.' : um([...(g?.[2] === 'programa em família' ? ['Chame a família toda e anote esta dica.', 'Dica para ver com a família toda.'] : g ? [`Se você gosta de ${g[2]}, anote esta dica.`, `Dica para quem gosta de ${g[2]}.`] : []), `A dica de hoje é ${que}.`]));
   const N = dados && d.rating >= 7 ? nota(d.rating) : '', T = dados && tv && d.seasons > 1 && temResumo ? plural(d.seasons, 'temporada', 'temporadas') : ''; const L = T && N ? `São ${T}, com nota ${N} do público.` : N ? `O público deu nota ${N}.` : T ? `São ${T} para maratonar.` : '';
-  const verbo1 = (t) => limpa(t.split(' ')[0]); const F = vem ? ['Seja o primeiro a assistir.'] : temResumo ? FECHA[climaDe(d.genres).id] || FECHA.geral : ['Vale a pena conhecer.']; const semEco = F.filter((t) => verbo1(t) !== verbo1(cta || '-')); /* "Descubra... Descubra agora" */ return { abre, nome: vem ? 'Vem aí' : 'Conheça', dados: L, fecha: um(semEco.length ? semEco : F) };
+  const verbo1 = (t) => limpa(t.split(' ')[0]); const F = vem ? ['Seja o primeiro a assistir.'] : ia?.fechamento && verbo1(ia.fechamento) !== verbo1(cta || '-') ? [ia.fechamento] : temResumo ? FECHA[climaDe(d.genres).id] || FECHA.geral : ['Vale a pena conhecer.']; const semEco = F.filter((t) => verbo1(t) !== verbo1(cta || '-')); /* "Descubra... Descubra agora" */ return { abre, nome: vem ? 'Vem aí' : 'Conheça', dados: L, fecha: um(semEco.length ? semEco : F) };
 }
