@@ -1,0 +1,12 @@
+Voz da narração do vídeo, gerada no próprio aparelho:
+
+voz.bin      Piper, voz pt_BR "faber" (medium). Gravações com licença CC0 (domínio público).
+             Origem: OHF-Voice/voice-datasets e rhasspy/piper-voices. Pesos em 8 bits e compactados com gzip para baixar mais rápido.
+             "Locutor", "Voz grave" e "Voz de trailer" são este mesmo arquivo em três tons.
+
+Outras vozes brasileiras do Piper, já testadas:
+  cadu, jeff   Também CC0, mas erram palavras com "tr" e "dr" ("três" sai como "dez").
+  dii, miro    NÃO podem ser usadas aqui: a licença proíbe uso comercial.
+
+O programa que roda a voz é o mesmo do recorte: src/assets/recorte/motor.bin.
+A pronúncia vem do nosso servidor (backend: src/modules/revenda-pro/banner-fala.js).

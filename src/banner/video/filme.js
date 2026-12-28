@@ -5,6 +5,7 @@
 import { area, pick } from '../base.js';
 import { blurred, cover, fit, frame, linear, poly, radial, rr, say, setFont, shadow, star, wide as larg } from '../draw.js';
 import { empilhado } from '../modelos-filme.js';
+import { emContagem } from '../voz/roteiro.js';
 import { botao, dados, duracao, marca, nota, selo, texto, titulo } from '../blocks.js';
 
 export const DUR = 30; export const QPS = 30;
@@ -182,21 +183,22 @@ function trocar(A, c, x, antes, depois, t) {
 const andar = () => new Promise((r) => setTimeout(r, 0));
 /**
  * job: o mesmo do banner (título, textos, marca e cor). fotos: funções que abrem cada imagem, da melhor para a pior.
- * cartazes: funções dos cartazes (um, ou um por item da lista). Devolve o filme pronto para tocar ou gravar.
+ * cartazes: funções dos cartazes (um, ou um por item da lista). fala: plano da narração; as cenas duram o que a voz precisa e a legenda é o que ela diz.
+ * Devolve o filme pronto para tocar ou gravar.
  */
-export async function montarFilme({ job, fotos, cartaz, estilo, largura, frases = [], sinal }) {
+export async function montarFilme({ job, fotos, cartaz, estilo, largura, frases = [], fala = null, sinal }) {
   const est = ESTILOS.find((e) => e.id === estilo) || ESTILOS[0], { format, pal, itens } = job, W = format.w, H = format.h, k = largura / W; const [, medida] = tela(4, 4, 1); const S = { c: medida, W, H, d: job.d, itens, img: job.img, o: job.o, pal, ...area(W, H) }; const A = { k, W, H, S, pal, est }; A.y0 = (S.tall ? 200 : 40) + 84; A.g = cenario(A); A.extra = tela(W, H, k); const abre = async (i) => { sinal?.throwIfAborted(); await andar(); const v = await fotos[i % fotos.length]();  const img = v?.img || v; return [img, 1 + 0.32 * Math.floor(i / fotos.length), est.figura ? v?.figura || null : null]; };
   const cenas = []; let t = 0; const poe = (d, fn, extra = {}) => { cenas.push({ t0: t, t1: t + d, draw: fn, ...extra }); t += d; };
   if (itens) {
-    const lista = itens.slice(0, LISTA_MAX), n = lista.length, conta = /\btop\b|pódio|podio|melhores/i.test(job.o.titulo), ordem = conta ? lista.map((x, i) => [x, i + 1]).reverse() : lista.map((x) => [x, 0]); const ini = est.rapido ? 4 : 4.5, fim = est.rapido ? 4 : 4.5; poe(ini, cenaTitulo(A, lista[0].fundo || lista[0].cartaz, { nome: job.o.titulo, linha: n > 3 ? `${n} títulos para você escolher` : '', abre: true }), { titulo: true });
-    let i = 0; for (const [x, pos] of ordem) { sinal?.throwIfAborted(); await andar(); const alvo = ini + Math.round(((DUR - ini - fim) * (i + 1)) / n * 2) / 2; poe(alvo - t, cenaItem(A, x, i, pos, est.figura && x.figura ? await palco3d(A, x.fundo, x.figura, i) : null)); i += 1; }
+    const lista = itens.slice(0, LISTA_MAX), n = lista.length, conta = emContagem(job.o.titulo), ordem = conta ? lista.map((x, i) => [x, i + 1]).reverse() : lista.map((x) => [x, 0]); const ini = fala?.tempos[0] ?? (est.rapido ? 4 : 4.5), fim = est.rapido ? 4 : 4.5; poe(ini, cenaTitulo(A, lista[0].fundo || lista[0].cartaz, { nome: job.o.titulo, linha: n > 3 ? `${n} títulos para você escolher` : '', abre: true }), { titulo: true });
+    let i = 0; for (const [x, pos] of ordem) { sinal?.throwIfAborted(); await andar(); const alvo = ini + Math.round(((DUR - ini - fim) * (i + 1)) / n * 2) / 2; poe(fala ? fala.tempos[i + 1] : alvo - t, cenaItem(A, x, i, pos, est.figura && x.figura ? await palco3d(A, x.fundo, x.figura, i) : null)); i += 1; }
     poe(DUR - t, cenaFim(A, lista[0].fundo || lista[0].cartaz, lista.slice(0, S.wide ? 3 : 3).map((x) => x.cartaz), job.o.titulo), { final: true, limpa: true });
   } else {
-    const { d, o } = job; const P = await cartaz(); const extras = frases.filter((f) => f !== o.frase); const legs = o.texto === '' ? [] : [...(o.texto === 'sinopse' && d.overview ? trechos(d.overview) : []), ...extras].slice(0, 3); const gancho = o.texto === '' ? '' : o.frase || legs[0] || ''; const linha = o.dados ? [d.year, d.genres?.slice(0, 2).join(' · ')].filter(Boolean).join('  ·  ') : ''; const R = est.rapido ? 4 : 4.5;
-    const planar = (img, fig, i) => (fig ? palco3d(A, img, fig, i) : null); { const [img, z, fig] = await abre(0); poe(est.rapido ? 4 : 3, cenaFoto(A, img, 0, z, gancho, 1.45, await planar(img, fig, 0))); } { const [img, , fig] = await abre(1); poe(R, fig && !fig.info.cabeca && d.title.length <= 40 ? await titulo3d(A, img, fig, { linha }) : cenaTitulo(A, img, { linha }), { titulo: true, limpa: true }); }
-    for (let i = 0; i < 3; i += 1) { const [img, z, fig] = await abre(2 + i); poe(R, cenaFoto(A, img, i + 1, z, legs[i], undefined, await planar(img, fig, i + 1))); }
-    { const [img] = await abre(1); poe(R, cenaDados(A, img, P), { limpa: true }); }
-    if (est.rapido) { const L = []; for (const i of [5, 6, 0, 3]) L.push(await abre(i)); poe(2, cenaMontagem(A, L, [...(d.genres || []).slice(0, 2), d.seasons ? `${d.seasons} temporada${d.seasons > 1 ? 's' : ''}` : d.minutes && duracao(d.minutes), d.year].filter(Boolean)), { limpa: true }); }
+    const { d, o } = job; const P = await cartaz(); const extras = frases.filter((f) => f !== o.frase); const legs = o.texto === '' ? [] : [...(o.texto === 'sinopse' && d.overview ? trechos(d.overview) : []), ...extras].slice(0, 3); const gancho = o.texto === '' ? '' : fala ? fala.gancho : o.frase || legs[0] || ''; const linha = o.dados ? [d.year, d.genres?.slice(0, 2).join(' · ')].filter(Boolean).join('  ·  ') : ''; const R = est.rapido ? 4 : 4.5; const dura = (papel, normal, i = 0) => { if (!fala) return normal; const k = fala.papeis.indexOf(papel); return k < 0 ? 0 : fala.tempos[k + i]; }; const fotosN = fala ? fala.legs.length : 3; if (fala && o.texto !== '') legs.splice(0, 9, ...fala.legs);
+    const planar = (img, fig, i) => (fig ? palco3d(A, img, fig, i) : null); { const [img, z, fig] = await abre(0); poe(dura('abre', est.rapido ? 4 : 3), cenaFoto(A, img, 0, z, gancho, 1.45, await planar(img, fig, 0))); } { const [img, , fig] = await abre(1); poe(dura('titulo', R), fig && !fig.info.cabeca && d.title.length <= 40 ? await titulo3d(A, img, fig, { linha }) : cenaTitulo(A, img, { linha }), { titulo: true, limpa: true }); }
+    for (let i = 0; i < fotosN; i += 1) { const [img, z, fig] = await abre(2 + i); poe(dura('foto', R, i), cenaFoto(A, img, i + 1, z, legs[i], undefined, await planar(img, fig, i + 1))); }
+    { const [img] = await abre(1); poe(dura('dados', R), cenaDados(A, img, P), { limpa: true }); }
+    if (dura('montagem', est.rapido ? 2 : 0)) { const L = []; for (const i of [5, 6, 0, 3]) L.push(await abre(i)); poe(dura('montagem', 2), cenaMontagem(A, L, [...(d.genres || []).slice(0, 2), d.seasons ? `${d.seasons} temporada${d.seasons > 1 ? 's' : ''}` : d.minutes && duracao(d.minutes), d.year].filter(Boolean)), { limpa: true }); }
     { const [img] = await abre(0); poe(DUR - t, cenaFim(A, img, [P], null), { final: true, limpa: true }); }
   }
   const canto = peca(A, (s) => marca(s, { size: 58, maxW: 420, claro: est.id === 'elegante', nome: true })); const relogio = est.id === 'vhs'; const dt = TROCA[est.troca];
