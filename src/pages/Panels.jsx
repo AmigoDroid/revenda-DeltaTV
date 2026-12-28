@@ -75,7 +75,7 @@ export default function Panels({ sub }) {
   };
   const panelForm = (panel = null, startDns = []) => openDrawer({
     kicker: panel ? 'Editar painel' : 'Novo painel', title: panel?.name || 'Adicionar painel', meta: panel ? panel.label : '',
-    body: ({ close }) => <PanelForm key={panel?.id || 'novo'} panel={panel} extra={list.data.extra} types={list.data.types} dns={list.data.providers} panels={panels} startDns={startDns} close={close} onSaved={list.reload} onAddDns={(x, preset) => editServer(null, x, preset)} onSigma={canResidential ? () => sigmaPanelForm(form) : undefined} />,
+    body: ({ close }) => <PanelForm key={panel?.id || 'novo'} panel={panel} extra={list.data.extra} types={list.data.types} dns={list.data.providers} panels={panels} startDns={startDns} close={close} onSaved={list.reload} onAddDns={(x, preset) => editServer(null, x, preset)} onSigma={canResidential ? () => sigmaPanelForm(form).then((ok) => ok && list.reload()) : undefined} />,
   });
   // Cada revenda tem 1 painel incluído. Do segundo em diante, avisa o custo antes de abrir o cadastro.
   const addPanel = async (startDns = []) => {
