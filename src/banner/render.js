@@ -26,7 +26,7 @@ export function tmdb(file, size) {
 }
 export const openUrl = async (url) => { const r = await fetch(url, { credentials: 'omit' }); if (!r.ok) throw new Error('imagem'); return open(await r.blob()); };
 /** A logo da revenda tem fundo transparente? Então entra solta, sem a caixinha. */
-export function isCutout(img) { const k = document.createElement('canvas'); k.width = 24; k.height = 24; const c = k.getContext('2d', { willReadFrequently: true }); c.drawImage(img, 0, 0, 24, 24); const { data } = c.getImageData(0, 0, 24, 24); return [0, 23, 552, 575].filter((i) => data[i * 4 + 3] < 40).length >= 3; }
+export function isCutout(img) { const k = document.createElement('canvas'); k.width = 24; k.height = 24; const c = k.getContext('2d', { willReadFrequently: true }); c.drawImage(img, 0, 0, 24, 24); const { data } = c.getImageData(0, 0, 24, 24); if ([0, 23, 552, 575].filter((i) => data[i * 4 + 3] < 40).length >= 3) return true; let vazio = 0; for (let i = 3; i < data.length; i += 4) if (data[i] < 90) vazio += 1; return vazio > 86; } // cantos vazios, ou mais de 15% da imagem (logo recortada rente às letras)
 export { luminance };
 
 /* ---------- cor ---------- */

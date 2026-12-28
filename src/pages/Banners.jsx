@@ -4,6 +4,7 @@
  */
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { rp, rpBlob } from '../api.js';
+import { useAvatar } from '../avatar.jsx';
 import { logoSrc, useBrand } from '../brand.jsx';
 import { useFeature } from '../features.jsx';
 import { Icon } from '../icons.jsx';
@@ -15,7 +16,7 @@ import { duracao, nota } from '../banner/blocks.js';
 const LISTS = { movie: [['alta', 'Em alta'], ['cinema', 'Nos cinemas'], ['breve', 'Em breve'], ['populares', 'Populares'], ['avaliados', 'Mais bem avaliados']], tv: [['alta', 'Em alta'], ['noar', 'Com episódios novos'], ['populares', 'Populares'], ['avaliados', 'Mais bem avaliadas']] };
 const SELOS = ['Lançamento', 'Estreia', 'Em breve', 'Em alta', 'Imperdível', 'Já disponível', 'Nova temporada'];
 const CTAS = ['Assista agora', 'Já disponível', 'Chame no WhatsApp', 'Peça o seu teste', 'Ative o lembrete'];
-const KEY = 'banner-preferencias', LOGO = 'banner-logo';
+const KEY = 'banner-preferencias-2', LOGO = 'banner-logo';
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { if (v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); return true; } catch { return false; } };
 const phoneText = (v) => { let d = String(v || '').replace(/\D/g, ''); if (d.length > 11 && d.startsWith('55')) d = d.slice(2); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : ''; };
@@ -62,6 +63,19 @@ function Chooser({ many, picks, onPick, onReady }) {
   </>;
 }
 
+/**
+ * Logos que a revenda já tem no painel, na ordem de preferência: marca do painel, app (Personalizar Sistema) e foto de perfil.
+ * A da rede de cima só entra como opção: a propaganda é desta revenda, não da outra.
+ */
+function useLogos(own) {
+  const brand = useBrand(); const photo = useAvatar(); const [r, setR] = useState(null);
+  useEffect(() => { let on = true; Promise.all([rp('/brand').catch(() => null), rp('/app-theme').catch(() => null)]).then(([b, t]) => on && setR({ b, t })); return () => { on = false; }; }, [brand]);
+  return useMemo(() => {
+    const mine = logoSrc(r?.b?.own); const all = logoSrc(brand);
+    return { ready: !!r, name: r?.b?.own?.name || '', list: [own && ['enviada', own, 'Enviada'], mine && ['painel', mine, 'Do painel'], r?.t?.from === 'own' && r.t.images?.logo && ['app', r.t.images.logo, 'Do app'], r && photo && ['perfil', photo, 'Foto de perfil'], r && !mine && all && ['rede', all, brand.fromName ? `De ${brand.fromName}` : 'Da rede']].filter(Boolean).map(([id, url, label]) => ({ id, url, label })) };
+  }, [r, brand, photo, own]);
+}
+
 /* ------------------------------------------------------------------ montar */
 function Canvas({ job, largura, className, label }) {
   const ref = useRef(null); const [error, setError] = useState(false);
@@ -73,7 +87,7 @@ const strip = (list, on, pick, size, cls, label) => <div className={`bn-strip ${
 
 function Editor({ me, title, group, back }) {
   const { toast } = useUi(); const brand = useBrand(me.brand); const models = group ? MULTI : SINGLE;
-  const [pref, setPref] = useState(() => ({ marca: true, usarLogo: true, nome: me.brand?.name || me.name || '', contato: phoneText(me.phone), cta: 'Assista agora', sinopse: true, dados: true, logoFilme: true, cor: 'auto', formato: 'feed', ...read(KEY) }));
+  const [pref, setPref] = useState(() => ({ marca: true, logoDe: 'auto', nome: null, contato: null, cta: 'Assista agora', sinopse: true, dados: true, logoFilme: true, cor: 'auto', formato: 'feed', ...read(KEY) }));
   const [model, setModel] = useState(models[0].id); const [selo, setSelo] = useState(''); const [heading, setHeading] = useState(null); const [text, setText] = useState(null); // null = o texto sugerido
   const [d, setD] = useState(null); const [error, setError] = useState(''); const [bg, setBg] = useState(0); const [po, setPo] = useState(0); const [imgs, setImgs] = useState(null); const [items, setItems] = useState(null); const [mine, setMine] = useState(null); const [own, setOwn] = useState(() => read(LOGO)); const [busy, setBusy] = useState(''); const [fonts, setFonts] = useState(false);
   const set = (p) => setPref((o) => { const n = { ...o, ...p }; write(KEY, n); return n; }); const [cor, setCor] = useState(pref.cor); const pickCor = (c) => { setCor(c); set({ cor: c }); }; const file = useRef(null);
@@ -91,16 +105,18 @@ function Editor({ me, title, group, back }) {
   const pull = async (f, big) => { const [fundo, cartaz, cartazLimpo, logo] = await Promise.all([f.fundo ? tmdb(f.fundo, big ? 'original' : 'w1280').catch(() => null) : null, f.cartaz ? tmdb(f.cartaz, big ? 'original' : 'w780').catch(() => null) : null, f.limpo ? tmdb(f.limpo, big ? 'original' : 'w780').catch(() => null) : null, f.logo ? tmdb(f.logo, 'w500').catch(() => null) : null]);
     if (!cartaz && !fundo) throw new Error('Não consegui abrir as imagens deste título. Confira a internet e tente de novo.'); return { fundo, cartaz: cartaz || fundo, cartazLimpo, logo, logoLuz: logo ? luminance(logo) : 1 }; };
   useEffect(() => { if (!files) return undefined; let on = true; pull(files).then((r) => on && setImgs(r), (e) => on && setError(e.message)); return () => { on = false; }; }, [files]);
-  // logo da revenda: a enviada aqui ou a do painel
-  const logoUrl = own || logoSrc(brand); useEffect(() => { let on = true; setMine(null); if (logoUrl) openUrl(logoUrl).then((i) => on && setMine({ img: i, vazada: isCutout(i) }), () => {}); return () => { on = false; }; }, [logoUrl]);
+  // marca: logo escolhida, ou a primeira que a revenda já tem; nome e contato seguem o painel até a pessoa mudar
+  const logos = useLogos(own); const logo = pref.logoDe === 'sem' ? null : logos.list.find((l) => l.id === pref.logoDe) || logos.list.find((l) => l.id !== 'rede') || null; const logoUrl = logo?.url;
+  const nome = pref.nome ?? (logos.name || me.name || ''), contato = pref.contato ?? phoneText(me.phone);
+  useEffect(() => { let on = true; setMine(null); if (logoUrl) openUrl(logoUrl).then((i) => on && setMine({ img: i, vazada: isCutout(i) }), () => {}); return () => { on = false; }; }, [logoUrl]);
   const sendLogo = async (f) => {
     if (!f) return; if (!/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > 15 * 1024 * 1024) { toast('Escolha uma imagem PNG, JPG ou WebP de até 15 MB.', 'bad'); return; }
-    try { const u = URL.createObjectURL(f); const i = await openUrl(u); URL.revokeObjectURL(u); const k = Math.min(1, 700 / Math.max(i.width, i.height)); const c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); const url = c.toDataURL(f.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', 0.92); setOwn(url); if (!write(LOGO, url)) toast('Logo usada agora, mas não coube guardar para a próxima vez.'); } catch { toast('Não consegui abrir esta imagem.', 'bad'); }
+    try { const u = URL.createObjectURL(f); const i = await openUrl(u); URL.revokeObjectURL(u); const k = Math.min(1, 700 / Math.max(i.width, i.height)); const c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); const url = c.toDataURL(f.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', 0.92); setOwn(url); set({ logoDe: 'enviada' }); if (!write(LOGO, url)) toast('Logo usada agora, mas não coube guardar para a próxima vez.'); } catch { toast('Não consegui abrir esta imagem.', 'bad'); }
   };
 
   const format = FORMATS.find((f) => f.id === pref.formato) || FORMATS[0]; const chosen = models.find((m) => m.id === model) || models[0]; const n = group?.length || 0;
   const fitsGroup = (m) => (!group ? (d && m.precisa ? m.precisa(d) : '') : n < m.min ? `Precisa de ${m.min} títulos.` : ''); const list = (m) => items?.slice(0, m.max); const headOf = (m) => heading ?? (m.id === 'ranking' ? `Top ${Math.min(n, m.max)} da semana` : m.titulo);
-  const o = useMemo(() => ({ marca: pref.marca, logo: pref.marca && pref.usarLogo, nome: pref.marca ? pref.nome.trim() : '', contato: pref.marca ? pref.contato.trim() : '', cta: pref.cta.trim(), sinopse: pref.sinopse, dados: pref.dados, logoFilme: pref.logoFilme, selo: selo.trim() }), [pref, selo]);
+  const o = useMemo(() => ({ marca: pref.marca, logo: pref.marca && !!logoUrl, nome: pref.marca ? nome.trim() : '', contato: pref.marca ? contato.trim() : '', cta: pref.cta.trim(), sinopse: pref.sinopse, dados: pref.dados, logoFilme: pref.logoFilme, selo: selo.trim() }), [pref, selo, logoUrl, nome, contato]);
   const jobOf = (m, f, im = imgs, it = items) => { if (!fonts || (group ? !it : !im || !d)) return null; const base = group ? it[0].fundo || it[0].cartaz : im.fundo || im.cartaz;
     return { model: m, format: f, d: group ? null : { ...d, overview: text ?? d.overview }, itens: group ? it.slice(0, m.max) : null, img: { ...(im || {}), marca: mine?.img, marcaVazada: mine?.vazada }, o: group ? { ...o, titulo: headOf(m).trim() || m.titulo } : o, pal: paletteFor(cor, base, brand?.color || 'roxo') }; };
   const key = [fonts, imgs, items, d, mine, o, cor, heading, text, brand?.color];
@@ -135,9 +151,13 @@ function Editor({ me, title, group, back }) {
     <div className="bn-side">
       <Card icon="palette" title="Modelo" extra={<button type="button" className="btn small" onClick={surprise} disabled={!job}><Icon name="refresh-cw" className="icon--sm" />Surpreenda-me</button>}><div className="card-body"><div className={`bn-models is-${format.id}`}>{models.map((m, i) => { const no = fitsGroup(m); return <button key={m.id} type="button" aria-pressed={m.id === chosen.id} disabled={!!no} title={no || m.name} onClick={() => setModel(m.id)}><span className="bn-mini">{no ? <em>{no}</em> : small[i] ? <Canvas job={small[i]} largura={format.w > format.h ? 300 : 200} label="" /> : <span className="skeleton" />}</span>{m.name}</button>; })}</div></div></Card>
       <Card icon="tag" title="Minha marca" extra={<Switch label={pref.marca ? 'No banner' : 'Sem marca'} checked={pref.marca} onChange={(marca) => set({ marca })} />}>{pref.marca && <div className="card-body bn-form">
-        <div className="bn-logo"><span>{logoUrl ? <img src={logoUrl} alt="Logo atual" /> : <Icon name="tag" />}</span><div><b>{own ? 'Logo enviada aqui' : logoUrl ? 'Logo do seu painel' : 'Você ainda não tem logo'}</b><small className="muted">{own ? 'Fica guardada só neste aparelho.' : 'Uma logo PNG com fundo transparente fica melhor.'}</small><div className="btn-row"><button type="button" className="btn small" onClick={() => file.current?.click()}><Icon name="upload" className="icon--sm" />{logoUrl ? 'Usar outra' : 'Enviar logo'}</button>{own && <button type="button" className="btn small ghost" onClick={() => { write(LOGO, null); setOwn(null); }}>Voltar para a do painel</button>}</div></div><input ref={file} type="file" hidden accept="image/png,image/jpeg,image/webp" aria-label="Logo do banner" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; sendLogo(f); }} /></div>
-        {logoUrl && <Switch label="Mostrar a logo" checked={pref.usarLogo} onChange={(usarLogo) => set({ usarLogo })} />}
-        <Field label="Nome"><input value={pref.nome} maxLength={40} onChange={(e) => set({ nome: e.target.value })} /></Field><Field label="Contato" hint="WhatsApp, @ do Instagram ou site. Vazio não aparece."><input value={pref.contato} maxLength={40} placeholder="(00) 00000-0000" onChange={(e) => set({ contato: e.target.value })} /></Field></div>}</Card>
+        <div><b className="bn-lab">Logo</b><div className="bn-logos" role="group" aria-label="Logo do banner">
+          {logos.list.map((l) => <button key={l.id} type="button" aria-pressed={logo?.id === l.id} onClick={() => set({ logoDe: l.id })}><span><img src={l.url} alt="" /></span>{l.label}</button>)}
+          <button type="button" onClick={() => file.current?.click()}><span><Icon name="upload" /></span>{own ? 'Trocar a enviada' : 'Enviar outra'}</button>
+          {logos.list.length > 0 && <button type="button" aria-pressed={!logo} onClick={() => set({ logoDe: 'sem' })}><span><Icon name="x" /></span>Sem logo</button>}
+        </div><input ref={file} type="file" hidden accept="image/png,image/jpeg,image/webp" aria-label="Enviar logo" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; sendLogo(f); }} />
+          <small className="muted">{logos.ready && !logos.list.length ? 'Você ainda não tem logo no painel. Envie uma aqui. ' : ''}PNG com fundo transparente fica melhor. A logo enviada aqui vale só para os banners, neste aparelho. Para trocar a do painel, abra <a href="#/conta">Configurações</a>.</small></div>
+        <Field label="Nome"><input value={nome} maxLength={40} onChange={(e) => set({ nome: e.target.value })} /></Field><Field label="Contato" hint="WhatsApp, @ do Instagram ou site. Vazio não aparece."><input value={contato} maxLength={40} placeholder="(00) 00000-0000" onChange={(e) => set({ contato: e.target.value })} /></Field></div>}</Card>
       <Card icon="pencil" title="Textos"><div className="card-body bn-form">
         {group && <Field label="Título do banner"><input value={headOf(chosen)} maxLength={40} onChange={(e) => setHeading(e.target.value)} /></Field>}
         <Field label="Selo" hint="Vazio não aparece."><input value={selo} maxLength={18} list="bn-selos" onChange={(e) => setSelo(e.target.value)} /></Field><Field label="Botão" hint="Vazio não aparece."><input value={pref.cta} maxLength={26} list="bn-ctas" onChange={(e) => set({ cta: e.target.value })} /></Field><datalist id="bn-selos">{SELOS.map((s) => <option key={s} value={s} />)}</datalist><datalist id="bn-ctas">{CTAS.map((s) => <option key={s} value={s} />)}</datalist>
