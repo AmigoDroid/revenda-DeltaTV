@@ -5,7 +5,7 @@
 import { nota } from '../blocks.js';
 import { frasesDe } from '../smart.js';
 
-export const RESUMO_MAX = 235; // letras: cabe nos 30 segundos com nome, nota e chamada
+export const RESUMO_MAX = 210; // letras: cabe nos 30 segundos com nome, nota e chamada
 /** Entrega o meio ou o fim da história: a frase inteira (e o que vem depois) fica de fora. */
 const ENTREGA = /(^|[^\p{L}])(no (final|fim|desfecho)|ao final|por fim|finalmente|reviravolta|na verdade|a verdade (é|era)|revela(m)? (ser|que)|se revela|descobre(m)? (que|a verdade|quem)|acaba(m)? (morrendo|sendo|descobrindo|matando|se )|morre(m|u)?|é (morto|morta|assassinad[oa]|traíd[oa]|capturad[oa])|se sacrifica|trai|traição|consegue(m)? (derrotar|escapar|vencer|salvar|fugir)|derrota(m)?|sobrevive(m)?|anos depois|meses depois|(primeira|segunda|terceira|quarta|quinta|nova|última) temporada|último episódio)(?=$|[^\p{L}])/iu;
 /** Entrega tudo mesmo na primeira frase: corta antes. */
@@ -21,7 +21,7 @@ function encurtar(f, max, min) {
   return melhor ? `${f.slice(0, melhor).replace(/[\s,;:]+$/, '')}…` : '';
 }
 /** Texto pronto para a voz: o resumo e, quando ele é curto (ou não existe em português), frases do clima do título. */
-export function paraNarrar(d, menos = '') { let r = resumo(d); for (const f of frasesDe(d)) { if (r.length > 110) break; if (f !== menos && !r.includes(f)) r += `${r ? (/[.!?…]$/.test(r) ? ' ' : '. ') : ''}${f}`; } return r; }
+export function paraNarrar(d, menos = '') { let r = resumo(d); for (const f of frasesDe(d)) { if (r.length > 120) break; if (f !== menos && !r.includes(f)) r += `${r ? (/[.!?…]$/.test(r) ? ' ' : '. ') : ''}${f}`; } return r; }
 /** Resumo sem spoiler. '' quando não há sinopse em português. */
 export function resumo(d) {
   const s = (d?.overview || '').replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/[“”"«»]/g, '').replace(/\s+/g, ' ').replace(/\s+([,.!?])/g, '$1').trim(); if (!s) return ''; const L = frases(s); let a = L[0]; const g = GRAVE.exec(a); if (g) a = encurtar(a, g.index + 1, 30) || encurtar(a, RESUMO_MAX, 30);
@@ -39,31 +39,56 @@ export function legendas(s, ideal = 60, max = 4) {
 /** Lista com nome de ranking é contada de trás para frente, até o primeiro lugar. */
 export const emContagem = (titulo) => /\btop\b|pódio|podio|melhores/i.test(titulo || '');
 const mostrar = (t, fim) => { const x = t.replace(/[\s,;:]+$/, ''); return /[.!?…]$/.test(x) ? x : fim ? `${x}.` : `${x}…`; };
-const falar = (t) => (/[.!?…,;:]$/.test(t) ? t : `${t},`);
 const frase = (t) => (/[.!?…]$/.test(t.trim()) ? t.trim() : `${t.trim()}.`);
 const ORDEM = ['', 'Primeiro', 'Segundo', 'Terceiro', 'Quarto', 'Quinto', 'Sexto', 'Sétimo'];
 
 /**
  * Cenas do vídeo na ordem em que aparecem, cada uma com o que a voz diz nela.
- * papel: igual ao de montarFilme; min: tempo mínimo na tela; diz: [{ texto, ingles }]; vale: quanto faz falta (o menor sai primeiro se não couber).
+ * papel: igual ao de montarFilme; min: tempo mínimo na tela; diz: [{ texto, ingles }]; bloco: faz parte do resumo, dito de uma vez só, sem parar entre as cenas; vale: quanto faz falta (o menor sai primeiro se não couber).
  */
 export function roteiro({ d, itens, o, texto, rapido }) {
   const chamada = { papel: 'fim', min: 3.4, vale: 9, diz: [{ texto: [o.cta && frase(o.cta), o.nome && frase(o.nome)].filter(Boolean).join(' ') || 'Assista agora.' }] };
   if (itens) { const conta = emContagem(o.titulo), n = itens.length; const L = itens.map((x, i) => [x, conta ? i + 1 : 0]); if (conta) L.reverse(); return [{ papel: 'titulo', min: 2.8, vale: 8, diz: [{ texto: frase(o.titulo || 'Escolha o seu') }] }, ...L.map(([x, p]) => ({ papel: 'item', min: 2.2, vale: 9, diz: [...(p ? [{ texto: n > 5 ? `${ORDEM[p]}.` : `${ORDEM[p]} lugar.` }] : []), { texto: frase(x.title), ingles: !!x.ingles }] })), chamada]; }
   const gancho = (o.frase || '').trim(); const legs = legendas(texto ?? paraNarrar(d, gancho)); const dados = [o.dados && d.rating >= 7 && `Nota ${nota(d.rating)} do público.`, o.dados && d.seasons > 1 && `São ${d.seasons} temporadas.`].filter(Boolean).join(' ');
-  return [{ papel: 'abre', min: 2.4, vale: 2, mostra: gancho, diz: gancho && gancho.length <= 80 ? [{ texto: frase(gancho) }] : [] }, { papel: 'titulo', min: 2.6, vale: 8, diz: [{ texto: frase(d.title), ingles: !!d.ingles }] }, ...legs.map((t, i) => ({ papel: 'foto', min: 2.4, vale: 7 - i * 0.1, mostra: mostrar(t, i === legs.length - 1), diz: [{ texto: falar(t) }] })), ...Array.from({ length: Math.max(0, 3 - legs.length) }, () => ({ papel: 'foto', min: 2.2, vale: 0.5, mostra: '', diz: [] })), { papel: 'dados', min: 3, vale: 1, diz: dados ? [{ texto: dados }] : [] }, ...(rapido ? [{ papel: 'montagem', min: 1.6, vale: 0, diz: [] }] : []), chamada];
+  return [{ papel: 'abre', min: 2.4, vale: 2, mostra: gancho, diz: gancho && gancho.length <= 80 ? [{ texto: frase(gancho) }] : [] }, { papel: 'titulo', min: 2.6, vale: 8, diz: [{ texto: frase(d.title), ingles: !!d.ingles }] }, ...legs.map((t, i) => ({ papel: 'foto', bloco: true, min: 1.6, vale: 7 - i * 0.1, mostra: mostrar(t, i === legs.length - 1), diz: [{ texto: t }] })), ...Array.from({ length: Math.max(0, 3 - legs.length) }, () => ({ papel: 'foto', min: 2.2, vale: 0.5, mostra: '', diz: [] })), { papel: 'dados', min: 3, vale: 1, diz: dados ? [{ texto: dados }] : [] }, ...(rapido ? [{ papel: 'montagem', min: 1.6, vale: 0, diz: [] }] : []), chamada];
 }
 
-const ENTRADA = 0.5, FOLGA = 0.3; export const PRESSA_MAX = 1.16;
-const precisa = (c, r = 1) => Math.max(c.min, c.dur ? (c.papel === 'abre' ? 0.25 : ENTRADA) + c.dur / r + FOLGA : 0);
+/** Peso de um trecho no tempo da fala: letras e as pausas da pontuação. */
+const peso = (t) => t.replace(/[^\p{L}\p{N}]/gu, '').length + 3 * (t.match(/[,;:–—]/g) || []).length + 7 * (t.match(/[.!?…]+/g) || []).length;
+/** Quando cada palavra é dita, em segundos, sabendo quando o trecho começa e acaba. */
+function relogio(texto, ini, fim) { const ps = texto.trim().split(/\s+/).filter(Boolean), v = ps.map((p) => peso(p) + 1.2), soma = v.reduce((a, b) => a + b, 0) - (/[.!?…,;:]$/.test(ps.at(-1) || '') ? 3 : 0); let x = 0; return ps.map((_, i) => { const t = ini + ((fim - ini) * x) / Math.max(1, soma); x += v[i]; return t; }); }
 /**
- * Encaixa as falas no tempo do vídeo. cenas: as do roteiro, com `dur` (segundos da fala em ritmo normal).
- * Se não couber: fala um pouco mais rápido; depois tira a nota, a frase de abertura e, em último caso, o fim do resumo.
+ * Acha na fala contínua as pausas entre um trecho e outro, para a cena trocar ali. Procura o silêncio mais comprido perto do ponto esperado.
+ * Devolve, para cada troca, { para, corta, volta } em segundos: a voz parou, a cena troca, a voz volta.
  */
-export function encaixar(cenas, total = 30) {
-  let L = cenas.map((c) => ({ ...c })), cortou = false; const soma = (r) => L.reduce((s, c) => s + precisa(c, r), 0);
-  while (soma(PRESSA_MAX) > total) { const alvo = L.filter((c) => c.vale < 8 && (c.dur || c.papel === 'foto' || c.papel === 'montagem')).sort((a, b) => a.vale - b.vale)[0]; if (!alvo) break; if (alvo.papel === 'foto') { cortou ||= alvo.diz.length > 0; L = L.filter((c) => c !== alvo); } else if (alvo.papel === 'montagem') L = L.filter((c) => c !== alvo); else { alvo.dur = 0; alvo.diz = []; } }
-  let ritmo = 1; while (ritmo < PRESSA_MAX && soma(ritmo) > total) ritmo += 0.01; ritmo = Math.min(PRESSA_MAX, ritmo); const t = L.map((c) => precisa(c, ritmo)); let sobra = total - t.reduce((a, b) => a + b, 0); if (sobra < 0) { const k = total / (total - sobra); t.forEach((v, i) => { t[i] = v * k; }); sobra = 0; }
-  const peso = { fim: 1.6, titulo: 1.2, abre: 0.8, dados: 1, montagem: 0.4, item: 1, foto: 1 }; const pt = L.reduce((s, c) => s + peso[c.papel], 0); L.forEach((c, i) => { t[i] += (sobra * peso[c.papel]) / pt; }); let ini = 0; const falas = []; L.forEach((c, i) => { if (c.diz.length) falas.push({ t: ini + (c.papel === 'abre' ? 0.25 : ENTRADA), diz: c.diz, dur: c.dur / ritmo }); ini += t[i]; });
-  return { ritmo, cortou, falas, tempos: t, papeis: L.map((c) => c.papel), gancho: L.find((c) => c.papel === 'abre')?.mostra || '', legs: L.filter((c) => c.papel === 'foto').map((c) => c.mostra) };
+export function pausas(som, sr, textos) {
+  const J = Math.round(sr / 100), n = Math.floor(som.length / J), e = new Float32Array(n); for (let i = 0; i < n; i += 1) { let s = 0; for (let k = i * J; k < (i + 1) * J; k += 1) s += som[k] * som[k]; e[i] = Math.sqrt(s / J); }
+  const alto = Float32Array.from(e).sort()[Math.floor(n * 0.9)] || 1, quieto = alto * 0.07; const M = textos.length - 1, ac = [0]; textos.forEach((t) => ac.push(ac.at(-1) + peso(t))); const achou = new Array(M).fill(null), pontuado = (k) => /[.!?…,;:]$/.test(textos[k]);
+  // Primeiro as pausas de pontuação, que dá para ouvir; elas servem de referência para as trocas no meio da frase
+  for (const vez of [true, false]) for (let k = 0; k < M; k += 1) {
+    if (pontuado(k) !== vez) continue; let a = k - 1; while (a >= 0 && !achou[a]) a -= 1; let b = k + 1; while (b < M && !achou[b]) b += 1; const ia = a < 0 ? 0 : achou[a].f, ib = b >= M ? n : achou[b].i; const alvo = ia + ((ib - ia) * (ac[k + 1] - ac[a + 1])) / Math.max(1, ac[b + 1 > M ? M + 1 : b + 1] - ac[a + 1]), jan = vez ? 110 : 14; const de = Math.max(ia + 30, Math.round(alvo - jan)), ate = Math.min(ib - 20, Math.round(alvo + jan)); let melhor = null;
+    if (vez) for (let i = de; i < ate; i += 1) { if (e[i] > quieto) continue; let f = i; while (f < n && e[f] <= quieto) f += 1; const tam = f - i; if (tam >= 6) { const v = Math.min(tam, 45) - Math.abs((i + f) / 2 - alvo) * 0.3; if (!melhor || v > melhor.v) melhor = { v, i, f }; } i = f; }
+    if (!melhor) { let m = Math.max(1, Math.min(n - 2, Math.round(alvo))), mv = Infinity; for (let i = Math.max(1, de); i < Math.min(n - 1, ate); i += 1) { const v = (e[i - 1] + e[i] + e[i + 1]) / alto + Math.abs(i - alvo) * 0.03; if (v < mv) { mv = v; m = i; } } melhor = { i: m, f: m }; } achou[k] = melhor;
+  }
+  return achou.map((m) => ({ para: m.i / 100, corta: Math.max(m.f - m.i > 3 ? m.i + 2 : m.i, m.f - 35) / 100, volta: m.f / 100 }));
+}
+
+const ENTRADA = 0.5, FOLGA = 0.3; export const PRESSA_MAX = 1.18; const CALMA = 0.94;
+const inicio = (c) => (c.papel === 'abre' ? 0.25 : ENTRADA);
+/** Tempo de tela de que a cena precisa. No meio do resumo, é só o tempo da fala: a voz não para. */
+function precisa(L, i, r) { const c = L[i]; if (!c.dur) return c.min; const ant = c.bloco && L[i - 1]?.bloco, prox = c.bloco && L[i + 1]?.bloco; const v = c.dur / r + (ant ? 0 : inicio(c)) + (prox ? 0 : FOLGA); return ant || prox ? v : Math.max(c.min, v); }
+const somar = (L, r) => L.reduce((s, _, i) => s + precisa(L, i, r), 0);
+/** Ritmo para a fala caber com folga: um pouco mais calma quando sobra tempo, mais rápida quando falta. */
+export function ritmoPara(cenas, total = 30) { let r = CALMA; while (r < PRESSA_MAX && somar(cenas, r) > total - (r < 1 ? 2.5 : 0)) r += 0.03; /* passos largos: mudar pouco não obriga a falar tudo de novo */ return Math.min(PRESSA_MAX, r); }
+/**
+ * Encaixa as falas no tempo do vídeo. cenas: as do roteiro, com `dur` (segundos de fala).
+ * Se não couber: fala mais rápido, até `pressa`; depois tira a nota, a frase de abertura e, em último caso, o fim do resumo.
+ */
+export function encaixar(cenas, pressa = PRESSA_MAX, total = 30) {
+  let L = cenas.map((c) => ({ ...c })), cortou = false;
+  while (somar(L, pressa) > total) { const alvo = L.filter((c) => c.vale < 8 && (c.dur || c.papel === 'foto' || c.papel === 'montagem')).sort((a, b) => a.vale - b.vale)[0]; if (!alvo) break; if (alvo.papel === 'foto') { cortou ||= alvo.diz.length > 0; L = L.filter((c) => c !== alvo); } else if (alvo.papel === 'montagem') L = L.filter((c) => c !== alvo); else { alvo.dur = 0; alvo.diz = []; } }
+  let ritmo = 1; while (ritmo < pressa && somar(L, ritmo) > total) ritmo += 0.005; ritmo = Math.min(pressa, ritmo); const t = L.map((_, i) => precisa(L, i, ritmo)); let sobra = total - t.reduce((a, b) => a + b, 0); if (sobra < 0) { const k = total / (total - sobra); t.forEach((v, i) => { t[i] = v * k; }); sobra = 0; }
+  const quer = { fim: 1.6, titulo: 1.2, abre: 0.8, dados: 1, montagem: 0.4, item: 1, foto: 1 }; const pt = L.map((c, i) => (c.bloco && L[i + 1]?.bloco ? 0 : c.bloco ? 0.5 : quer[c.papel])), soma = pt.reduce((a, b) => a + b, 0); L.forEach((c, i) => { t[i] += (sobra * pt[i]) / soma; });
+  const falas = []; let ini = 0; L.forEach((c, i) => { const seguida = c.bloco && L[i - 1]?.bloco; c.palavras = c.dur && c.mostra ? relogio(c.mostra, (seguida ? c.volta : inicio(c)) / (seguida ? ritmo : 1), (seguida ? 0 : inicio(c)) + c.para / ritmo) : null; if (c.diz.length) { if (seguida) falas.at(-1).dur += c.dur / ritmo; else falas.push({ t: ini + inicio(c), grupo: c.grupo, dur: c.dur / ritmo }); } ini += t[i]; });
+  const fotos = L.filter((c) => c.papel === 'foto'); const abre = L.find((c) => c.papel === 'abre'); return { ritmo, cortou, falas, tempos: t, papeis: L.map((c) => c.papel), gancho: abre?.mostra || '', legs: fotos.map((c) => c.mostra), palavras: { gancho: abre?.palavras, legs: fotos.map((c) => c.palavras) } };
 }
