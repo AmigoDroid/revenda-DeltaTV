@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client';
 import './css/tokens.css';
 import './css/app.css';
 import './css/revenda-pro.css';
+import './css/banners.css';
 import './css/mobile.css';
 import './install.jsx';
 import { Sprite } from './icons.jsx';

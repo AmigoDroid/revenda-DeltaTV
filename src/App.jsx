@@ -8,6 +8,7 @@ import Clients from './pages/Clients.jsx';
 import { PanelClientsPage } from './pages/PanelClients.jsx';
 import Dns from './pages/Dns.jsx';
 import WhatsApp from './pages/WhatsApp.jsx';
+import Banners from './pages/Banners.jsx';
 import Broadcast from './pages/Broadcast.jsx';
 import Resellers from './pages/Resellers.jsx';
 import Credits from './pages/Credits.jsx';
@@ -42,6 +43,7 @@ const PAGES = [
   { id: 'codigos', icon: 'server', label: 'DNS e códigos', page: Dns },
   { id: 'whatsapp', icon: 'phone', label: 'WhatsApp', page: WhatsApp },
   { id: 'comunicado', icon: 'megaphone', label: 'Comunicado', page: Broadcast },
+  { id: 'banners', icon: 'image', label: 'Gerador de banner', page: Banners, feature: 'gerador-banner' },
   { id: 'creditos', icon: 'shopping-cart', label: 'Créditos', resellerLabel: 'Renovar painel', page: Credits, whenDisabled: true },
   { id: 'recebimentos', icon: 'wallet', label: 'Recebimentos', page: Receiving },
   { id: 'aplicativos', icon: 'link', label: 'Aplicativos', page: Apps },
@@ -130,7 +132,7 @@ function Panel({ route }) {
   );
 
   const disabled = me.state === 'disabled';
-  const pages = PAGES.filter((p) => (!p.network || me.canBuyCredits || me.canCreateResellers) && (!disabled || p.whenDisabled))
+  const pages = PAGES.filter((p) => (!p.feature || me.features?.includes(p.feature)) && (!p.network || me.canBuyCredits || me.canCreateResellers) && (!disabled || p.whenDisabled))
     .map((p) => (!me.canBuyCredits && p.resellerLabel ? { ...p, label: p.resellerLabel } : p));
   const [section, subRoute] = route.split('/');
   const current = pages.find((p) => p.id === section) || (disabled ? null : pages[0]);

@@ -20,7 +20,7 @@ window.addEventListener('storage', (e) => { if (e.key === KEY || e.key === null)
 // Ações que falam com o painel IPTV podem demorar: no Sigma por usuário e senha, a entrada é pela tela dele, digitando devagar.
 const slow = (path, method) => path.startsWith('/revenda-pro/') && (method !== 'GET' || path.startsWith('/revenda-pro/panels/'));
 
-async function request(path, { method = 'GET', body, raw, query, token } = {}) {
+async function request(path, { method = 'GET', body, raw, query, token, blob } = {}) {
   const url = new URL(BASE + path);
   Object.entries(query || {}).forEach(([k, v]) => { if (v !== '' && v != null) url.searchParams.set(k, v); });
   let res;
@@ -34,6 +34,7 @@ async function request(path, { method = 'GET', body, raw, query, token } = {}) {
     throw Object.assign(new Error('Não foi possível conectar ao servidor. Verifique a conexão e tente novamente.'), { status: 0 });
   }
   if (res.status === 204) return null;
+  if (blob && res.ok) return res.blob();
   const data = await res.json().catch(() => null);
   if (!res.ok) throw Object.assign(new Error(data?.message || 'Não foi possível concluir a operação.'), { status: res.status, code: data?.code, details: data?.details });
   return data;
@@ -65,6 +66,8 @@ export async function api(path, options = {}) {
   }
 }
 export const rp = (path, options) => api(`/revenda-pro${path}`, options);
+/** Arquivo (imagem) de uma rota com login. */
+export const rpBlob = (path) => rp(path, { blob: true });
 export const publicApi = (path, body) => request(path, { method: 'POST', body });
 /** Leitura pública, sem login (ex.: apps da Loja Delta TV). */
 export const publicGet = (path) => request(path);
