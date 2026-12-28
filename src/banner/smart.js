@@ -28,6 +28,9 @@ export function videoDe(d) { const c = climaDe(d.genres), n = dias(d); const [es
 /** O gênero mais marcante manda: um terror com drama é terror; uma animação de ação é para a família. */
 export const climaDe = (generos = []) => CLIMAS.find((c) => c.g.some((g) => generos.includes(g))) || CLIMAS.at(-1);
 
+/** Frase pronta nossa, de qualquer gênero (não é a oficial do título nem escrita pela pessoa). */
+export const frasePronta = (f) => CLIMAS.some((c) => c.frases.includes(f));
+
 const dias = (d) => (d.date ? Math.round((Date.now() - Date.parse(`${d.date}T12:00:00`)) / 86_400_000) : null);
 const um = (l, r) => l[Math.floor(r() * l.length)];
 /** Sorteio sempre igual para o mesmo título: a sugestão não muda a cada visita. */
