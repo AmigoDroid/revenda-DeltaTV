@@ -1,0 +1,9 @@
+Arquivos usados para recortar personagens das cenas, no próprio aparelho:
+
+pessoa.onnx  MODNet (ZHKKKe/MODNet), pesos "photographic portrait matting". Licença Apache 2.0.
+             Conversão para ONNX: yakhyo/modnet. Pesos guardados em meia precisão (float16) para baixar mais rápido.
+geral.onnx   U²-Net, versão pequena "u2netp" (xuebinqin/U-2-Net). Licença Apache 2.0.
+             Arquivo ONNX do projeto danielgatis/rembg. Pesos em meia precisão e só a primeira saída.
+motor.bin    ONNX Runtime Web 1.31.1 (Microsoft), arquivo ort-wasm-simd-threaded.wasm compactado com gzip. Licença MIT.
+             Precisa ser da mesma versão do pacote onnxruntime-web do package.json. Para atualizar:
+             gzip -9 -c node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm > src/assets/recorte/motor.bin
