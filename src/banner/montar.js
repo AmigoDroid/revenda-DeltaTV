@@ -32,7 +32,7 @@ export function trabalho({ model, format, d, img, itens, rx, pref, m, corRevenda
 }
 
 /* ---------- arquivo ---------- */
-const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'banner';
+export const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'banner';
 /** Refaz o desenho com as imagens grandes. `job` é o da prévia: a cor continua a mesma que a pessoa viu. */
 export async function arquivo({ job, files, format = job.format, nivel = 'final' }) {
   const lote = nivel === 'lote'; const img = job.itens ? job.img : { ...job.img, ...(await abrirImagens(files, nivel).catch(() => ({}))) }; const itens = job.itens ? await abrirGrupo(job.itens, true, !lote).catch(() => job.itens) : null;

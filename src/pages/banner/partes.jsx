@@ -13,7 +13,7 @@ export const write = (k, v) => { try { if (v) localStorage.setItem(k, JSON.strin
 const phoneText = (v) => { let d = String(v || '').replace(/\D/g, ''); if (d.length > 11 && d.startsWith('55')) d = d.slice(2); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : ''; };
 
 /** Escolhas que valem para os próximos banners, guardadas no aparelho. null = segue a sugestão. */
-export function usePref() { const [pref, setPref] = useState(() => ({ marca: true, logoDe: 'auto', nome: null, contato: null, cta: null, texto: null, dados: true, logoFilme: true, cor: null, formato: 'feed', ...read(KEY) })); const set = (p) => setPref((o) => { const n = { ...o, ...p }; write(KEY, n); return n; }); return [pref, set]; }
+export function usePref() { const [pref, setPref] = useState(() => ({ marca: true, logoDe: 'auto', nome: null, contato: null, cta: null, texto: null, dados: true, logoFilme: true, cor: null, formato: 'feed', formatoVideo: 'stories', ...read(KEY) })); const set = (p) => setPref((o) => { const n = { ...o, ...p }; write(KEY, n); return n; }); return [pref, set]; }
 export function useFontes() { const [ok, setOk] = useState(false); useEffect(() => { loadFonts().then(() => setOk(true), () => setOk(true)); }, []); return ok; }
 
 /**

@@ -22,6 +22,9 @@ const CLIMAS = [
   { id: 'drama', nome: 'drama', g: ['Drama'], cor: ['azul', 'dourado', 'roxo'], m: { revista: 5, cinema: 5, galeria: 4, frase: 5, vidro: 4, fotos: 3, letras: 2, gibi: -7, estreia: -1 }, frases: ['Uma história para levar com você.', 'Do tipo que fica na cabeça.', 'Vai mexer com você.', 'Tem silêncio que diz tudo.', 'Assista com o coração aberto.'] },
   { id: 'geral', nome: 'entretenimento', g: [], cor: ['roxo', 'azul', 'laranja'], m: { cinema: 5, poster: 4, vidro: 4, celular: 3, sala: 3, ingresso: 3 }, frases: ['A sua próxima história está aqui.', 'Hoje a sessão é no seu sofá.', 'Escolha o lugar e aperte o play.', 'Prepare a pipoca.'] },
 ];
+/** Estilo e trilha do vídeo que combinam com o título. */
+const VIDEO = { terror: ['trailer', 'tensao'], infantil: ['dinamico', 'animado'], comedia: ['dinamico', 'animado'], romance: ['elegante', 'suave'], ficcao: ['neon', 'eletronico'], fantasia: ['trailer', 'epico'], crime: ['trailer', 'tensao'], acao: ['trailer', 'epico'], documentario: ['elegante', 'suave'], musica: ['neon', 'eletronico'], drama: ['elegante', 'suave'], geral: ['trailer', 'epico'] };
+export function videoDe(d) { const c = climaDe(d.genres), n = dias(d); const [estilo, musica] = VIDEO[c.id]; return n > 365 * 22 && ['terror', 'acao', 'crime', 'ficcao'].includes(c.id) ? { estilo: 'vhs', musica: c.id === 'ficcao' ? 'eletronico' : musica } : { estilo, musica }; }
 /** O gênero mais marcante manda: um terror com drama é terror; uma animação de ação é para a família. */
 export const climaDe = (generos = []) => CLIMAS.find((c) => c.g.some((g) => generos.includes(g))) || CLIMAS.at(-1);
 

@@ -1,0 +1,82 @@
+/** Modo Vídeo do gerador: prévia que toca na hora, escolha de estilo e música, e o MP4 gerado no próprio aparelho. */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { rp } from '../../api.js';
+import { Icon } from '../../icons.jsx';
+import { Card, useUi } from '../../ui.jsx';
+import { baixar, legenda, slug } from '../../banner/montar.js';
+import { tmdb } from '../../banner/render.js';
+import { frasesDe, videoDe } from '../../banner/smart.js';
+import { DUR, ESTILOS, LISTA_MAX, montarFilme } from '../../banner/video/filme.js';
+import { MUSICAS, abrirMusica, compor } from '../../banner/video/musica.js';
+
+const relogio = (t) => `0:${String(Math.floor(t)).padStart(2, '0')}`;
+/** A imagem original é grande: se demorar demais, a de 1280 já serve. */
+const grande = async (f) => { const o = tmdb(f, 'original', false); o.catch(() => {}); const r = await Promise.race([o.catch(() => null), new Promise((ok) => setTimeout(ok, 9000, null))]); return r || tmdb(f, 'w1280'); };
+/** No máximo 3 imagens baixando ao mesmo tempo, na ordem em que o filme usa. */
+function emFila(fns) { let andando = 0; const espera = []; const anda = () => { while (andando < 3 && espera.length) { andando += 1; espera.shift()().finally(() => { andando -= 1; anda(); }); } }; const ps = fns.map((fn) => new Promise((ok, no) => { espera.push(() => fn().then(ok, no)); })); ps.forEach((p) => p.catch(() => {})); anda(); return ps.map((p) => () => p); }
+/** Cenas do título, a escolhida primeiro. Em pé, os cartazes sem texto entram no meio: ocupam a tela toda sem corte. */
+function arquivosDoVideo(d, rx, emPe) {
+  const cenas = d.backdrops.filter((b, i) => i !== rx.bg && !b.lang).map((b) => b.file); const L = [d.backdrops[rx.bg]?.file, ...cenas].filter(Boolean).slice(0, 7); if (!L.length) L.push(d.poster);
+  if (emPe) { const limpos = d.posters.filter((p, i) => i !== rx.po && !p.lang && p.h > p.w).slice(0, 2).map((p) => p.file); limpos.forEach((f, i) => L.splice(Math.min(L.length, 2 + i * 2), 0, f)); } return L.slice(0, 8);
+}
+
+/** Devolve o palco (prévia e botões) e os cartões de estilo e música. Só trabalha quando `ativo`. */
+export function useVideo({ ativo, job, d, itens, rx, format }) {
+  const { toast } = useUi(); const lista = itens; const ideal = useMemo(() => (d ? videoDe(d) : { estilo: 'trailer', musica: 'epico' }), [d]); const [escolha, setEscolha] = useState({ estilo: null, musica: null }); const estilo = escolha.estilo || ideal.estilo; const est = ESTILOS.find((e) => e.id === estilo); const musica = escolha.musica || (escolha.estilo && escolha.estilo !== ideal.estilo ? est.musica : ideal.musica);
+  const [propria, setPropria] = useState(null); const [filme, setFilme] = useState(null); const [minis, setMinis] = useState({}); const [t, setT] = useState(0); const [tocando, setTocando] = useState(false); const [som, setSom] = useState(false); const [obra, setObra] = useState(null); const [pronto, setPronto] = useState(null); const [erro, setErro] = useState('');
+  const tela = useRef(null); const toque = useRef(null); const sons = useRef(new Map()); const abortar = useRef(null); const campo = useRef(null); const deitado = format.w > format.h; const files = useMemo(() => (d && rx ? arquivosDoVideo(d, rx, format.h > format.w * 1.2) : null), [d, rx?.bg, rx?.po, format]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const montar = (largura, est1, sinal, final) => {
+    const frases = d ? [rx.frase, ...frasesDe(d)].filter(Boolean) : []; if (lista) return montarFilme({ job: { ...job, itens: final || lista }, estilo: est1, largura, sinal });
+    return montarFilme({ job, fotos: final || files.map((f) => () => tmdb(f, 'w1280')), cartaz: async () => job.img.cartaz, estilo: est1, largura, frases, sinal });
+  };
+  // prévia: remonta um instante depois da última mudança
+  useEffect(() => {
+    if (!ativo || !job) return undefined; const c = new AbortController(); setPronto(null); const h = setTimeout(() => montar(deitado ? 800 : 460, estilo, c.signal).then((f) => { if (!c.signal.aborted) { setFilme(f); setErro(''); } }, (e) => { if (!c.signal.aborted) setErro(e.message || 'Não consegui montar o vídeo.'); }), filme ? 350 : 0); return () => { clearTimeout(h); c.abort(); };
+  }, [ativo, job, estilo, files]); // eslint-disable-line react-hooks/exhaustive-deps
+  // miniaturas dos estilos, uma por vez e sem pressa
+  useEffect(() => {
+    if (!ativo || !job || tocando || obra) return undefined; const c = new AbortController(); const h = setTimeout(async () => { for (const e of ESTILOS) { try { const f = await montar(deitado ? 220 : 130, e.id, c.signal); if (c.signal.aborted) return; const cv = document.createElement('canvas'); cv.width = f.largura; cv.height = f.altura; f.quadro(cv.getContext('2d'), lista ? f.cortes[1] + 1.8 : f.capa); const u = cv.toDataURL('image/jpeg', 0.8); setMinis((o) => ({ ...o, [e.id]: u })); } catch { if (c.signal.aborted) return; } } }, 900); return () => { clearTimeout(h); c.abort(); };
+  }, [ativo, job, files]); // eslint-disable-line react-hooks/exhaustive-deps
+  const desenhar = (x) => { const cv = tela.current; if (cv && filme) { if (cv.width !== filme.largura || cv.height !== filme.altura) { cv.width = filme.largura; cv.height = filme.altura; } filme.quadro(cv.getContext('2d', { alpha: false }), x); } };
+  useEffect(() => { if (filme && !tocando) desenhar(t || filme.capa); }, [filme, pronto]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Trilha pronta para este vídeo (guardada: trocar de cor não compõe de novo). */
+  const trilha = async (f) => { if (musica === 'nenhuma') return null; if (musica === 'propria') return propria?.audio || null; const k = [musica, f.rapido, ...f.cortes].join(); if (!sons.current.has(k)) { const p = compor({ tipo: musica, rapido: f.rapido, cortes: f.cortes, titulo: f.titulo, final: f.final, dur: f.dur }); sons.current.set(k, p); p.catch(() => sons.current.delete(k)); if (sons.current.size > 6) sons.current.delete(sons.current.keys().next().value); } return sons.current.get(k); };
+  const parar = () => { const x = toque.current; toque.current = null; if (x) { cancelAnimationFrame(x.raf); try { x.fonte?.stop(); } catch { /* já parou */ } x.ctx?.close().catch(() => {}); } setTocando(false); setSom(false); };
+  const tocar = async (de) => {
+    parar(); const eu = { raf: 0 }; toque.current = eu; const Ctx = window.AudioContext || window.webkitAudioContext; if (Ctx && musica !== 'nenhuma') { eu.ctx = new Ctx(); eu.ctx.resume().catch(() => {}); } setSom(true); let audio = null; try { audio = await trilha(filme); } catch { /* sem som, mas toca */ } if (toque.current !== eu) { eu.ctx?.close().catch(() => {}); return; } setSom(false); setTocando(true);
+    let zero = performance.now() / 1000; let agora = () => performance.now() / 1000 - zero; if (audio && eu.ctx) { eu.fonte = eu.ctx.createBufferSource(); eu.fonte.buffer = audio; eu.fonte.connect(eu.ctx.destination); zero = eu.ctx.currentTime + 0.05; eu.fonte.start(zero, de); agora = () => Math.max(0, eu.ctx.currentTime - zero); }
+    let mostrado = -1; const passo = () => { if (toque.current !== eu) return; const x = de + agora(); if (x >= DUR) { parar(); setT(0); desenhar(filme.capa); return; } desenhar(x); if (Math.abs(x - mostrado) > 0.2) { mostrado = x; setT(x); } eu.raf = requestAnimationFrame(passo); }; passo();
+  };
+  useEffect(() => { if (tocando) tocar(t); }, [filme, musica, propria]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!ativo) { parar(); abortar.current?.abort(); } }, [ativo]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const h = () => document.hidden && parar(); document.addEventListener('visibilitychange', h); return () => { document.removeEventListener('visibilitychange', h); parar(); abortar.current?.abort(); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (pronto) URL.revokeObjectURL(pronto.url); }, [pronto]);
+
+  const gerar = async () => {
+    parar(); const c = new AbortController(); abortar.current = c; setObra({ p: 0, fase: 'Baixando as imagens' }); let luz = null; const nome = lista ? job.o.titulo : job.d.title;
+    try {
+      await rp('/banners/video', { method: 'POST', body: { titulo: nome.slice(0, 160) || 'Vídeo', estilo, formato: format.id } }); luz = await navigator.wakeLock?.request('screen').catch(() => null); const fotos = lista ? await Promise.all(emFila(lista.slice(0, LISTA_MAX).map((x) => async () => ({ ...x, fundo: x.backdrop ? await grande(x.backdrop).catch(() => x.fundo) : x.fundo }))).map((f) => f())) : emFila(files.map((f) => () => grande(f)));
+      const [{ gerar: fazer }, audio] = await Promise.all([import('../../banner/video/gerar.js'), trilha(filme)]); const t0 = performance.now(); let ini = 0;
+      const r = await fazer({ criar: (l) => montar(l, estilo, c.signal, fotos), largura: format.w, audio, sinal: c.signal, avisar: (p) => { if (!ini || p === 0) ini = performance.now(); const seg = (performance.now() - ini) / 1000; setObra({ p, fase: 'Gerando o vídeo', falta: p > 0.06 ? Math.max(1, Math.round((seg / p) * (1 - p))) : null }); } });
+      const f = new File([r.blob], `${slug(nome)}-video-${estilo}-${format.id}.${r.blob.type.includes('mp4') ? 'mp4' : 'webm'}`, { type: r.blob.type }); const capa = document.createElement('canvas'); capa.width = filme.largura; capa.height = filme.altura; filme.quadro(capa.getContext('2d'), filme.capa); setPronto({ f, url: URL.createObjectURL(f), capa: capa.toDataURL('image/jpeg', 0.85), mb: (f.size / 1048576).toFixed(1).replace('.', ','), alt: Math.min(r.largura, r.altura), seg: Math.round((performance.now() - t0) / 1000) }); if (!f.name.endsWith('.mp4')) toast('Este navegador só gera em .webm. Para MP4, use o Chrome atualizado.');
+    } catch (e) { if (e?.name !== 'AbortError') toast(e.message || 'Não consegui gerar o vídeo neste aparelho.', 'bad'); } finally { luz?.release?.().catch(() => {}); setObra(null); abortar.current = null; }
+  };
+  const enviarMusica = async (f) => { if (!f) return; if (f.size > 25 * 1048576) { toast('A música é grande demais. Use um arquivo de até 25 MB.', 'bad'); return; } try { setPropria({ nome: f.name, audio: await abrirMusica(f, DUR) }); setEscolha((o) => ({ ...o, musica: 'propria' })); setPronto(null); } catch (e) { toast(e.message, 'bad'); } };
+  const usar = (p) => { setEscolha((o) => ({ ...o, ...p })); setPronto(null); }; const podeEnviar = pronto && typeof navigator.canShare === 'function' && navigator.canShare({ files: [pronto.f] });
+
+  const palco = <>
+    <div className={`bn-preview is-${format.id}`} aria-busy={!filme}>{erro ? <p className="bn-noimg">{erro}</p> : pronto ? <video className="bn-video" src={pronto.url} poster={pronto.capa} controls playsInline style={{ aspectRatio: `${format.w} / ${format.h}` }} /> : filme ? <button type="button" className="bn-tela" onClick={() => (tocando ? parar() : tocar(t))} aria-label={tocando ? 'Pausar' : 'Tocar a prévia'} disabled={!!obra}><canvas ref={tela} style={{ aspectRatio: `${format.w} / ${format.h}` }} />{!tocando && !obra && <span className="bn-play"><Icon name={som ? 'music' : 'play'} />{som && 'Preparando o som…'}</span>}</button> : <span className="skeleton" style={{ aspectRatio: `${format.w} / ${format.h}` }} />}</div>
+    {!pronto && <label className="bn-tempo"><span>{relogio(t)}</span><input type="range" min="0" max={DUR} step="0.1" value={t} disabled={!filme || !!obra} aria-label="Posição do vídeo" onChange={(e) => { const x = Number(e.target.value); if (tocando) parar(); setT(x); desenhar(x); }} /><span>{relogio(DUR)}</span></label>}
+    <small className="muted bn-size">{pronto ? `Pronto em ${pronto.seg} s · ${pronto.alt}p · ${pronto.mb} MB` : `${format.hint} · 30 segundos`}</small>
+    {obra ? <div className="bn-obra" role="status"><div><b>{obra.fase}… {Math.round(obra.p * 100)}%</b>{obra.falta != null && <span>faltam uns {obra.falta} s</span>}</div><progress value={obra.p} max="1" /><small className="muted">Deixe esta tela aberta até terminar.</small><button type="button" className="btn small" onClick={() => abortar.current?.abort()}>Cancelar</button></div>
+      : <div className="bn-actions">{pronto ? <><button type="button" className="btn primary" onClick={() => baixar(pronto.f)}><Icon name="download" />Baixar vídeo</button>{podeEnviar && <button type="button" className="btn" onClick={() => navigator.share({ files: [pronto.f], text: legenda(job) }).catch(() => {})}><Icon name="send" />Compartilhar</button>}<button type="button" className="btn" onClick={() => setPronto(null)}>Mudar algo</button></> : <button type="button" className="btn primary" disabled={!filme} onClick={gerar}><Icon name="video" />Gerar vídeo</button>}</div>}
+  </>;
+  const cartoes = <>
+    <Card icon="film" title="Estilo do vídeo"><div className="card-body"><div className={`bn-models is-${format.id}`}>{ESTILOS.map((e) => <button key={e.id} type="button" aria-pressed={e.id === estilo} disabled={!!obra} onClick={() => usar({ estilo: e.id })}><span className="bn-mini">{minis[e.id] ? <img src={minis[e.id]} alt="" /> : <span className="skeleton" style={{ aspectRatio: `${format.w} / ${format.h}` }} />}{d && e.id === ideal.estilo && <i className="bn-top">Combina</i>}</span>{e.nome}<small>{e.desc}</small></button>)}</div>{lista?.length > LISTA_MAX && <p className="muted bn-aviso">O vídeo usa os {LISTA_MAX} primeiros títulos.</p>}</div></Card>
+    <Card icon="music" title="Música"><div className="card-body bn-form"><div className="bn-chips is-solto" role="group" aria-label="Música">{MUSICAS.map(([k, l]) => <button key={k} type="button" aria-pressed={musica === k} disabled={!!obra} onClick={() => usar({ musica: k })}>{l}</button>)}{propria && <button type="button" aria-pressed={musica === 'propria'} disabled={!!obra} onClick={() => usar({ musica: 'propria' })}>{propria.nome.slice(0, 24)}</button>}<button type="button" aria-pressed={musica === 'nenhuma'} disabled={!!obra} onClick={() => usar({ musica: 'nenhuma' })}>Sem música</button><button type="button" disabled={!!obra} onClick={() => campo.current?.click()}><Icon name="upload" className="icon--sm" />Enviar a minha</button></div><input ref={campo} type="file" hidden accept="audio/*" aria-label="Enviar música" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; enviarMusica(f); }} />
+      <small className="muted">As trilhas são criadas pelo painel e podem ser usadas à vontade. Se enviar a sua, use só música que você pode usar: as redes derrubam vídeo com música protegida.</small></div></Card>
+  </>;
+  return { palco, cartoes, ocupado: !!obra };
+}

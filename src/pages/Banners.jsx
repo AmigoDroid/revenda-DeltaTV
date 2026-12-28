@@ -14,6 +14,7 @@ import { TONS } from '../banner/render.js';
 import { avaliar, chamadaDe, corDe, frasesDe, melhorCena, sortearModelo } from '../banner/smart.js';
 import { Canvas, Formatos, GENEROS, LISTS, Poster, Switch, useFontes, useMarca, usePref } from './banner/partes.jsx';
 import { Sorteio } from './banner/Sorteio.jsx';
+import { useVideo } from './banner/Video.jsx';
 
 const SELOS = ['Lançamento', 'Estreia', 'Em breve', 'Em alta', 'Imperdível', 'Clássico', 'Nova temporada', 'Dica de hoje'];
 const CTAS = ['Assista agora', 'Já disponível', 'Chame no WhatsApp', 'Peça o seu teste', 'Ative o lembrete'];
@@ -55,7 +56,7 @@ const grupoIdeal = (n) => (n === 2 ? 'duelo' : n === 3 ? 'podio' : n === 4 ? 'fa
 
 /** rx = a receita do banner: modelo, cor, cena (bg), cartaz (po), selo, botão, frase, texto de apoio e resumo editado. */
 function Editor({ title, group, preset, pref, set, m, fontes, back }) {
-  const { toast } = useUi(); const models = group ? MULTI : SINGLE; const format = formatoDe(pref.formato); const arquivoLogo = useRef(null); const jaSaiu = useRef(new Set());
+  const { toast } = useUi(); const models = group ? MULTI : SINGLE; const temVideo = useFeature('gerador-video'); const [modo, setModo] = useState('imagem'); const filmando = temVideo && modo === 'video'; const format = formatoDe(filmando ? pref.formatoVideo : pref.formato); const arquivoLogo = useRef(null); const jaSaiu = useRef(new Set());
   const [d, setD] = useState(null); const [imgs, setImgs] = useState(null); const [items, setItems] = useState(null); const [rx, setRx] = useState(null); const [dica, setDica] = useState(null); const [error, setError] = useState(''); const [busy, setBusy] = useState('');
   const patch = (p) => setRx((o) => ({ ...o, ...p }));
   useEffect(() => { window.scrollTo(0, 0); }, []);
@@ -77,11 +78,12 @@ function Editor({ title, group, preset, pref, set, m, fontes, back }) {
   const n = group?.length || 0; const falta = (x) => (!group ? (d && x.precisa ? x.precisa(d, rx || {}) : '') : n < x.min ? `Precisa de ${x.min} títulos.` : ''); const tituloDe = (x) => rx?.titulo ?? (items ? chamadaDe(x, group) : '');
   const chosen = models.find((x) => x.id === rx?.model) || models[0]; const pronto = fontes && rx && (group ? items : d && imgs);
   const jobOf = (x) => (pronto ? trabalho({ model: x, format, d, img: imgs, itens: items, rx: group ? { ...rx, titulo: tituloDe(x) } : rx, pref, m, corRevenda: m.cor }) : null);
-  const key = [fontes, imgs, items, d, m, pref, rx]; const job = useMemo(() => jobOf(chosen), key); // eslint-disable-line react-hooks/exhaustive-deps
+  const key = [fontes, imgs, items, d, m, pref, rx, format]; const job = useMemo(() => jobOf(chosen), key); // eslint-disable-line react-hooks/exhaustive-deps
   const ordem = useMemo(() => (dica ? dica.map((x) => x.model) : models), [dica, models]); const melhores = useMemo(() => new Set((dica || []).filter((x) => x.nota > 0).slice(0, 3).map((x) => x.model.id)), [dica]);
-  const jobs = useMemo(() => new Map(ordem.map((x) => [x.id, falta(x) ? null : jobOf(x)])), [ordem, ...key]); const small = useDeferredValue(jobs); // eslint-disable-line react-hooks/exhaustive-deps
+  const jobs = useMemo(() => (filmando ? new Map() : new Map(ordem.map((x) => [x.id, falta(x) ? null : jobOf(x)]))), [ordem, filmando, ...key]); const small = useDeferredValue(jobs); // eslint-disable-line react-hooks/exhaustive-deps
   const why = rx && pronto ? falta(chosen) : ''; useEffect(() => { if (why) patch({ model: ordem.find((x) => !falta(x))?.id || models[0].id }); }, [why]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const video = useVideo({ ativo: filmando, job, d, itens: items, rx, format });
   const act = async (name, fn) => { setBusy(name); try { await fn(); } catch (e) { if (e?.name !== 'AbortError') toast(e.message || 'Não consegui gerar o banner.', 'bad'); } finally { setBusy(''); } };
   const download = () => act('um', async () => { baixar(await arquivo({ job, files })); toast('Banner baixado.'); });
   const all = () => act('todos', async () => { for (const f of FORMATS) { baixar(await arquivo({ job, files, format: f })); await new Promise((r) => setTimeout(r, 500)); } toast('4 imagens baixadas. Se o navegador perguntar, permita vários arquivos.'); });
@@ -95,19 +97,22 @@ function Editor({ title, group, preset, pref, set, m, fontes, back }) {
   const top = dica?.[0]; const motivo = top?.por.join(' e ');
 
   return <div className="bn-edit">
-    <div className="bn-stage">
-      <Formatos value={format.id} onChange={(formato) => set({ formato })} />
+    <div className={`bn-stage${filmando ? ' is-video' : ''}`}>
+      {temVideo && <div className="bn-seg bn-modo" role="group" aria-label="O que gerar">{[['imagem', 'Imagem', 'image'], ['video', 'Vídeo', 'video']].map(([k, l, ic]) => <button key={k} type="button" aria-pressed={modo === k} disabled={video.ocupado} onClick={() => setModo(k)}><Icon name={ic} className="icon--sm" />{l}</button>)}</div>}
+      <Formatos value={format.id} onChange={(f) => !video.ocupado && set(filmando ? { formatoVideo: f } : { formato: f })} />
+      {filmando ? (error ? <Callout tone="danger" icon="circle-alert">{error} <button type="button" className="btn small" onClick={back}>Voltar</button></Callout> : video.palco) : <>
       <div className={`bn-preview is-${format.id}`} aria-busy={!job}>{error ? <Callout tone="danger" icon="circle-alert">{error} <button type="button" className="btn small" onClick={back}>Voltar</button></Callout> : job ? <Canvas job={job} largura={Math.min(format.w, 1280)} label={`Prévia do banner, modelo ${chosen.name}`} /> : <span className="skeleton" style={{ aspectRatio: `${format.w} / ${format.h}` }} />}</div>
       <small className="muted bn-size">{format.hint} · {format.w} × {format.h}</small>
       <div className="bn-actions"><button type="button" className="btn primary" disabled={!job || !!busy} onClick={download}><Icon name="download" />{busy === 'um' ? 'Gerando…' : 'Baixar banner'}</button>
         {canShare && <button type="button" className="btn" disabled={!job || !!busy} onClick={() => act('share', async () => { const f = await arquivo({ job, files }); await navigator.share({ files: [f], text: legenda(job) }); })}><Icon name="send" />{busy === 'share' ? 'Gerando…' : 'Compartilhar'}</button>}
-        <button type="button" className="btn" disabled={!job || !!busy} onClick={all}><Icon name="layers" />{busy === 'todos' ? 'Gerando…' : 'Os 4 formatos'}</button><button type="button" className="btn" disabled={!job} onClick={copy}><Icon name="copy" />Copiar legenda</button></div>
+        <button type="button" className="btn" disabled={!job || !!busy} onClick={all}><Icon name="layers" />{busy === 'todos' ? 'Gerando…' : 'Os 4 formatos'}</button><button type="button" className="btn" disabled={!job} onClick={copy}><Icon name="copy" />Copiar legenda</button></div></>}
+      {filmando && <button type="button" className="btn small ghost" disabled={!job} onClick={copy}><Icon name="copy" className="icon--sm" />Copiar legenda</button>}
     </div>
     <div className="bn-side">
-      <Card icon="palette" title="Modelo" extra={<button type="button" className="btn small" onClick={surprise} disabled={!job || !!busy}><Icon name="shuffle" className="icon--sm" />Surpreenda-me</button>}><div className="card-body">
+      {filmando ? video.cartoes : <Card icon="palette" title="Modelo" extra={<button type="button" className="btn small" onClick={surprise} disabled={!job || !!busy}><Icon name="shuffle" className="icon--sm" />Surpreenda-me</button>}><div className="card-body">
         {top && top.nota > 0 && <p className="bn-dica"><Icon name="sparkles" /><span>Sugestão: <b>{top.model.name}</b>{motivo ? `, porque ${motivo}` : ', pelo gênero e pelas imagens'}.</span>{rx?.model !== top.model.id && <button type="button" className="btn small" onClick={() => patch({ model: top.model.id })}>Usar</button>}</p>}
-        <div className={`bn-models is-${format.id}`}>{ordem.map((x) => { const no = falta(x); const j = small.get(x.id); return <button key={x.id} type="button" aria-pressed={x.id === chosen.id} disabled={!!no} title={no || x.name} onClick={() => patch({ model: x.id })}><span className="bn-mini">{no ? <em>{no}</em> : j ? <Canvas job={j} largura={format.w > format.h ? 300 : 200} label="" lento /> : <span className="skeleton" />}{melhores.has(x.id) && !no && <i className="bn-top">Combina</i>}</span>{x.name}</button>; })}</div></div></Card>
-      <Card icon="tag" title="Minha marca" extra={<Switch label={pref.marca ? 'No banner' : 'Sem marca'} checked={pref.marca} onChange={(marca) => set({ marca })} />}>{pref.marca && <div className="card-body bn-form">
+        <div className={`bn-models is-${format.id}`}>{ordem.map((x) => { const no = falta(x); const j = small.get(x.id); return <button key={x.id} type="button" aria-pressed={x.id === chosen.id} disabled={!!no} title={no || x.name} onClick={() => patch({ model: x.id })}><span className="bn-mini">{no ? <em>{no}</em> : j ? <Canvas job={j} largura={format.w > format.h ? 300 : 200} label="" lento /> : <span className="skeleton" />}{melhores.has(x.id) && !no && <i className="bn-top">Combina</i>}</span>{x.name}</button>; })}</div></div></Card>}
+      <Card icon="tag" title="Minha marca" extra={<Switch label={pref.marca ? (filmando ? 'No vídeo' : 'No banner') : 'Sem marca'} checked={pref.marca} onChange={(marca) => set({ marca })} />}>{pref.marca && <div className="card-body bn-form">
         <div><b className="bn-lab">Logo</b><div className="bn-logos" role="group" aria-label="Logo do banner">
           {m.logos.list.map((l) => <button key={l.id} type="button" aria-pressed={m.logo?.id === l.id} onClick={() => set({ logoDe: l.id })}><span><img src={l.url} alt="" /></span>{l.label}</button>)}
           <button type="button" onClick={() => arquivoLogo.current?.click()}><span><Icon name="upload" /></span>{m.own ? 'Trocar a enviada' : 'Enviar outra'}</button>
@@ -116,9 +121,9 @@ function Editor({ title, group, preset, pref, set, m, fontes, back }) {
           <small className="muted">{m.logos.ready && !m.logos.list.length ? 'Você ainda não tem logo no painel. Envie uma aqui. ' : ''}PNG com fundo transparente fica melhor. A logo enviada aqui vale só para os banners, neste aparelho. Para trocar a do painel, abra <a href="#/conta">Configurações</a>.</small></div>
         <Field label="Nome"><input value={m.nome} maxLength={40} onChange={(e) => set({ nome: e.target.value })} /></Field><Field label="Contato" hint="WhatsApp, @ do Instagram ou site. Vazio não aparece."><input value={m.contato} maxLength={40} placeholder="(00) 00000-0000" onChange={(e) => set({ contato: e.target.value })} /></Field></div>}</Card>
       {rx && <Card icon="pencil" title="Textos"><div className="card-body bn-form">
-        {group && <Field label="Título do banner"><input value={tituloDe(chosen)} maxLength={40} onChange={(e) => patch({ titulo: e.target.value })} /></Field>}
+        {group && <Field label={filmando ? 'Título do vídeo' : 'Título do banner'}><input value={tituloDe(chosen)} maxLength={40} onChange={(e) => patch({ titulo: e.target.value })} /></Field>}
         {d && <div><b className="bn-lab">Texto de apoio</b><div className="bn-seg" role="group" aria-label="Texto de apoio">{[['frase', 'Frase'], ['sinopse', 'Sinopse'], ['', 'Nenhum']].map(([k, l]) => <button key={l} type="button" aria-pressed={rx.texto === k} onClick={() => { patch({ texto: k }); set({ texto: k }); }}>{l}</button>)}</div></div>}
-        {d && (rx.texto === 'frase' || chosen.id === 'frase') && <div className="bn-frase"><Field label="Frase"><input value={rx.frase} maxLength={90} onChange={(e) => patch({ frase: e.target.value })} /></Field><button type="button" className="btn small" onClick={() => { const l = frasesDe(d); patch({ frase: l[(l.indexOf(rx.frase) + 1) % l.length] }); }}><Icon name="refresh-cw" className="icon--sm" />Outra frase</button></div>}
+        {d && (rx.texto === 'frase' || chosen.id === 'frase' || (filmando && rx.texto !== '')) && <div className="bn-frase"><Field label="Frase"><input value={rx.frase} maxLength={90} onChange={(e) => patch({ frase: e.target.value })} /></Field><button type="button" className="btn small" onClick={() => { const l = frasesDe(d); patch({ frase: l[(l.indexOf(rx.frase) + 1) % l.length] }); }}><Icon name="refresh-cw" className="icon--sm" />Outra frase</button></div>}
         {d && rx.texto === 'sinopse' && <label className="field"><span>Sinopse</span><textarea rows={3} maxLength={600} value={rx.resumo ?? d.overview} placeholder="O TMDB não tem sinopse em português deste título. Escreva a sua." onChange={(e) => patch({ resumo: e.target.value })} /></label>}
         <Field label="Selo" hint="Vazio não aparece."><input value={rx.selo} maxLength={18} list="bn-selos" onChange={(e) => patch({ selo: e.target.value })} /></Field><Field label="Botão" hint="Vazio não aparece."><input value={rx.cta} maxLength={26} list="bn-ctas" onChange={(e) => { patch({ cta: e.target.value }); set({ cta: e.target.value }); }} /></Field><datalist id="bn-selos">{SELOS.map((s) => <option key={s} value={s} />)}</datalist><datalist id="bn-ctas">{CTAS.map((s) => <option key={s} value={s} />)}</datalist>
         {d && <>{d.rating && <Switch label={`Mostrar a nota (${nota(d.rating)})`} checked={rx.nota !== false} onChange={(v) => patch({ nota: v })} />}<Switch label="Ano, duração e gênero" checked={pref.dados} onChange={(dados) => set({ dados })} />{d.logos.length > 0 && <Switch label="Logo oficial do título" checked={pref.logoFilme} onChange={(logoFilme) => set({ logoFilme })} />}</>}
