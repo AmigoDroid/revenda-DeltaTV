@@ -199,6 +199,53 @@ const Summary = ({ cost, sell }) => <>
   <small className="muted">Valor de 1 crédito para as revendas logo abaixo de você.</small>
 </>;
 
+/** Contagem regressiva (m:ss) a partir dos segundos que o servidor mandou; ao zerar, chama `onEnd`. */
+function useCountdown(seconds, key, onEnd) {
+  const [left, setLeft] = useState(seconds);
+  const end = useRef(onEnd); end.current = onEnd;
+  useEffect(() => {
+    setLeft(seconds);
+    if (!seconds) return undefined;
+    const until = Date.now() + seconds * 1000;
+    const timer = setInterval(() => {
+      const next = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+      setLeft(next);
+      if (!next) { clearInterval(timer); end.current(); }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [seconds, key]);
+  return left;
+}
+const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/**
+ * Renovação emergencial: sempre na tela, com cadeado até quem está acima não conseguir renovar e as tentativas acabarem.
+ * Nas primeiras vezes só renova; quando vira rotina (`leaves`), a revenda também sai da rede de quem está acima.
+ */
+function EmergencyCard({ e, wait, hasNetwork, onCharge }) {
+  const { form } = useUi();
+  const open = e.available && e.ready;
+  const ask = () => form({
+    title: 'Deseja fazer uma renovação emergencial?', submit: 'Sim, gerar pagamento', cancel: 'Agora não',
+    text: `${e.leaves
+      ? `Você paga ${money(e.monthlyFeeCents)} por mês direto a ${e.payTo}. Como ${e.sellerName} não conseguiu te renovar por vários meses seguidos, desta vez você também sai da rede dele quando o pagamento for confirmado: vai para o topo, vinculado apenas a ${e.payTo}.${hasNetwork ? ' As revendas abaixo de você continuam com você.' : ''}${e.losesTvRenewal ? ` A renovação pela TV dos seus clientes para até ${e.payTo} ligar na sua conta.` : ''}`
+      : `Você paga ${money(e.monthlyFeeCents)} direto a ${e.payTo} e o seu painel é renovado por 1 mês. Você continua na rede de ${e.sellerName}. Use só em emergência: isso não deve virar rotina.`}${e.alreadyPaid ? ` Atenção: você já tem um pagamento informado a ${e.sellerName}. A renovação emergencial é outro pagamento; a devolução do primeiro você combina com ele.` : ''}`,
+    fields: e.leaves ? [{ name: 'months', label: 'Meses', type: 'number', min: 1, max: 36, step: 1, value: 1, required: true }] : [],
+    onSubmit: async (v) => onCharge(await rp('/credits', { method: 'POST', body: { credits: Number(v.months || 1), kind: 'emergency' } })),
+  });
+  return (
+    <Card icon={open ? 'circle-alert' : 'lock'} title="Renovação emergencial">
+      <div className="buy-form">
+        {open ? <p><b>Seu master não pode te renovar agora.</b> Fale com {e.sellerName} ou, se não der para esperar, renove direto com {e.payTo}.</p>
+          : <p className="muted">Só é liberada no dia do vencimento, depois de 3 tentativas de pagar ao seu master sem sucesso, com 5 minutos entre elas.</p>}
+        {!open && e.tries > 0 && <p role="status"><b>Tentativa {Math.min(e.tries, e.needed)} de {e.needed}.</b> {e.tries >= e.needed ? `Liberada em ${clock(wait)}.` : wait ? `A próxima tentativa conta em ${clock(wait)}.` : 'Tente pagar de novo para contar a próxima.'}</p>}
+        <button type="button" className="btn primary" disabled={!open} onClick={ask}><Icon name={open ? 'refresh-cw' : 'lock'} />Preciso renovar urgente</button>
+        {e.available && !e.ready && <Callout>{e.payTo} ainda não recebe por aqui. Abra um chamado em Suporte.</Callout>}
+      </div>
+    </Card>
+  );
+}
+
 export default function Credits({ me, reload }) {
   const { run } = useUi();
   const [page, setPage] = useState(1);
@@ -208,6 +255,14 @@ export default function Credits({ me, reload }) {
   const [charge, setCharge] = useState(null);
   const [busy, setBusy] = useState(false);
   const info = load.data;
+  const emergency = info?.emergency;
+  const wait = useCountdown(emergency?.waitSeconds || 0, info, load.reload);
+  // Enquanto o master não pode renovar, confere de tempos em tempos: se ele resolver, o pagamento normal volta na hora.
+  useEffect(() => {
+    if (!emergency?.blocked || !emergency.tries || emergency.available) return undefined;
+    const timer = setInterval(() => { if (!document.hidden) load.reload(); }, 30000);
+    return () => clearInterval(timer);
+  }, [emergency?.blocked, emergency?.tries, emergency?.available, load.reload]);
   const paid = useCallback(() => { load.reload(); reload(); }, [load.reload, reload]);
   // A quantidade já começa na compra mínima definida pela administração.
   useEffect(() => { if (info?.minCredits > 1) setQuantity((q) => Math.max(Number(q) || 0, info.minCredits)); }, [info?.minCredits]);
@@ -231,7 +286,8 @@ export default function Credits({ me, reload }) {
   const buy = async (e, body) => {
     e.preventDefault(); setBusy(true); setCharge(null);
     const result = await run(() => rp('/credits', { method: 'POST', body }));
-    if (result) { setCharge(result); load.reload(); }
+    if (result) setCharge(result);
+    load.reload(); // sem sucesso também: a tentativa conta para a renovação emergencial
     setBusy(false);
   };
   if (me.houseAccount) return (
@@ -249,7 +305,7 @@ export default function Credits({ me, reload }) {
   const tiers = allTiers.filter((t) => t.min >= minCredits);
   const blocked = !top && me.role !== 'master';
   const creditPrice = (n) => allTiers.reduce((best, t) => (n >= t.min && t.min > best.min ? t : best), { min: 0, priceCents: info?.priceCents }).priceCents;
-  const buyCard = ({ title, label, value, change, min = 1, max, unit, body, options }) => (
+  const buyCard = ({ title, label, value, change, min = 1, max, unit, body, options, tryAnyway, notice }) => (
     <Card icon="shopping-cart" title={title}>
       <form className="buy-form" onSubmit={(e) => buy(e, body)}>
         {payTo && <p className="muted">Você paga para: <b>{payTo.name}</b></p>}
@@ -268,8 +324,9 @@ export default function Credits({ me, reload }) {
         )}
         {options?.length > 0 && <small className="muted">Cada crédito sai por {money(unit)} nesta quantidade.</small>}
         <div className="buy-total"><span className="muted">Total</span><b>{info ? money(unit * (Number(value) || 0)) : '—'}</b></div>
-        <button className="btn primary" disabled={busy || !info?.canBuy}><Icon name="qr-code" />Pagar</button>
-        {info && !info.canBuy && <Callout>{payTo?.name} ainda não recebe por aqui. Combine o pagamento direto{contact ? `: ${contact}` : '.'}</Callout>}
+        <button className="btn primary" disabled={busy || !(info?.canBuy || tryAnyway)}><Icon name="qr-code" />{busy ? 'Aguarde…' : 'Pagar'}</button>
+        {notice}
+        {info && !info.canBuy && !tryAnyway && <Callout>{payTo?.name} ainda não recebe por aqui. Combine o pagamento direto{contact ? `: ${contact}` : '.'}</Callout>}
       </form>
     </Card>
   );
@@ -288,13 +345,16 @@ export default function Credits({ me, reload }) {
         {master && <Stat label="Saldo de créditos" value={info?.balance ?? me.credits} hint="disponíveis" />}
         {master && <Stat label="Valor de 1 crédito" value={info ? money(info.priceCents) : null} hint={payTo ? `você paga para ${payTo.name}` : ''} />}
       </div>
-      {me.state === 'disabled' && <Callout tone="danger" icon="circle-alert">O seu painel está vencido e as outras abas ficam fechadas. Para abrir de novo, use <b>"{top ? 'Pagar mensalidade' : 'Pagar meu painel'}"</b>.{master && ' Comprar créditos não renova o seu painel.'}</Callout>}
-      {master && !top && <Callout>Os créditos servem só para criar e renovar as revendas abaixo de você. O seu painel você paga a {payTo?.name || 'quem está acima'} em "Pagar meu painel".</Callout>}
+      {me.state === 'disabled' && <Callout tone="danger" icon="circle-alert">O seu painel está vencido e as outras abas ficam fechadas. Para abrir de novo, use <b>"{top ? 'Pagar mensalidade' : info?.emergency?.available ? 'Preciso renovar urgente' : 'Pagar meu painel'}"</b>.{master && ' Comprar créditos não renova o seu painel.'}</Callout>}
+      {master && !top && !info?.emergency?.available && <Callout>Os créditos servem só para criar e renovar as revendas abaixo de você. O seu painel você paga a {payTo?.name || 'quem está acima'} em "Pagar meu painel".</Callout>}
       <div className="buy-grid">
         {top && buyCard({ title: 'Pagar mensalidade', label: 'Meses', value: months, change: setMonths, max: 36, unit: info?.monthlyFeeCents,
           body: { credits: Number(months), kind: 'monthly' } })}
-        {!top && buyCard({ title: 'Pagar meu painel', label: 'Meses', value: months, change: setMonths, max: 36, unit: info?.monthlyFeeCents,
+        {!top && buyCard({ tryAnyway: Boolean(emergency?.blocked),
+          notice: info?.emergency?.tries > 0 && <Callout tone="danger" icon="circle-alert"><b>Seu master não pode te renovar agora.</b> {info.emergency.available ? 'Se for urgente, use a renovação emergencial.' : `Fale com ${emergency.sellerName} e tente de novo.`}</Callout>,
+          title: 'Pagar meu painel', label: 'Meses', value: months, change: setMonths, max: 36, unit: info?.monthlyFeeCents,
           body: { credits: Number(months), kind: 'renewal' } })}
+        {!top && info?.emergency && <EmergencyCard e={info.emergency} wait={wait} hasNetwork={me.role === 'master'} onCharge={(c) => { setCharge(c); load.reload(); }} />}
         {master && buyCard({ title: 'Comprar créditos', label: 'Quantidade', value: quantity, change: setQuantity,
           min: minCredits, max: info?.maxRecharge || 36, unit: creditPrice(Number(quantity) || 0), options: tiers, body: { credits: Number(quantity), kind: 'credits' } })}
         <Card icon="qr-code" title="Pagamento">
