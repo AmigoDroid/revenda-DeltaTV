@@ -45,6 +45,13 @@ export default function WhatsApp() {
   );
 }
 
+/** Em que pé estão as fotos, em uma frase. */
+function photosNow(s) {
+  if (!(s.found + s.none + s.failed + s.waiting)) return <>Nenhum cliente consultado ainda. Abra <a href="#/clientes">Clientes e TVs</a> para começar.</>;
+  const more = s.paused ? ' O WhatsApp parou de responder. Tentamos de novo em até 10 minutos.' : s.dayLimit ? ' O limite de hoje acabou. Continua amanhã.' : s.waiting ? ` Faltam consultar: ${s.waiting}.` : '';
+  return <><b>Resultado até agora:</b> {s.found} com foto, {s.none} sem foto ou com a foto escondida, {s.failed} sem resposta.{more}</>;
+}
+
 /** Liga e desliga as fotos de perfil em Clientes e TVs. Vale na hora; nasce desligado. */
 function Photos({ d, onSaved }) {
   const { toast } = useUi();
@@ -63,6 +70,7 @@ function Photos({ d, onSaved }) {
         <p>Mostra a foto de perfil do WhatsApp ao lado do nome em <a href="#/clientes">Clientes e TVs</a>. As fotos não ficam guardadas. Quem escondeu a foto ou não tem uma continua com as iniciais.</p>
         <p><b>Antes de ligar:</b> o seu número consulta o WhatsApp aos poucos, com limite por dia. Mesmo assim, consultas automáticas podem aumentar o risco de bloqueio do número.</p>
         {on && d.bot?.status !== 'connected' && <p className="wa-photos-off">Conecte o número acima para as fotos aparecerem.</p>}
+        {on && d.bot?.status === 'connected' && d.bot.photoStats && <p className="wa-photos-now">{photosNow(d.bot.photoStats)}</p>}
       </div>
       <label className="wa-switch"><input type="checkbox" checked={on} disabled={busy} onChange={toggle} /> {on ? 'Ligadas' : 'Desligadas'}</label>
     </section>

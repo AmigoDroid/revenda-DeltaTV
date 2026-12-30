@@ -4,7 +4,7 @@ import { useFeature } from './features.jsx';
 
 /* Foto de perfil do WhatsApp dos clientes. O servidor devolve só o link e pergunta aos poucos: a tela busca de novo enquanto faltar alguma. */
 const known = new Map(); // só enquanto o painel está aberto
-const AGAIN_MS = 4000, MAX_TRIES = 40;
+const AGAIN_MS = 4000, MAX_TRIES = 100;
 
 /** Links das fotos dos clientes da página: `photoOf(clientId)`. Sem a novidade, desligado ou sem robô, devolve sempre null. */
 export function usePhotos(rows) {
