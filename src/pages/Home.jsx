@@ -5,6 +5,7 @@ import { ago, date, money, STATE, whatsapp } from '../format.js';
 import { CHANNELS, PLATFORM } from '../config.js';
 import arte from '../assets/deltatv.jpg';
 import { logoSrc, useBrand } from '../brand.jsx';
+import { phoneText } from './ClientCard.jsx';
 import DeviceGrid from './DeviceGrid.jsx';
 import { EmptyOk, LoadError, Tabs, useLoad } from '../ui.jsx';
 import { useActivate } from './activate.jsx';
@@ -30,8 +31,6 @@ function Channels() {
 }
 
 const SHOW = 6;
-/** (85) 99999-0000, com ou sem o 55 na frente; número de outro formato aparece como foi salvo. */
-const phoneText = (p) => { const m = String(p || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '').match(/^(\d{2})(\d{4,5})(\d{4})$/); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : p; };
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** O prazo como frase, com o número em destaque (igual à lista de clientes do painel). */

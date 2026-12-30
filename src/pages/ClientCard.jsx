@@ -9,22 +9,25 @@ const HUES = [262, 200, 160, 24, 330, 45, 190, 290];
 export const hueOf = (text) => HUES[[...String(text || '')].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7) % HUES.length];
 export const initials = (name) => String(name || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 const PLATFORM_ICON = { roku: 'tv', rokutv: 'tv', tizen: 'tv', webos: 'tv', androidtv: 'tv', fire: 'tv', firetv: 'tv', android: 'smartphone', ios: 'smartphone', windows: 'monitor', linux: 'monitor', linuxtv: 'monitor', macos: 'monitor', web: 'monitor', webtv: 'monitor' };
+/** (85) 99999-0000, com ou sem o 55 na frente; número de outro formato aparece como foi salvo. */
+export const phoneText = (p) => { const m = String(p || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '').match(/^(\d{2})(\d{4,5})(\d{4})$/); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : p; };
 const hourMin = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const sameDay = (a, b) => a.toLocaleDateString('pt-BR') === b.toLocaleDateString('pt-BR');
 
-/** Situação do vencimento: texto, tom e quanto do mês ainda resta (barra). */
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/** Vencimento como frase: [tom, frase, linha de baixo]. */
 function dueInfo(c) {
   if (c.isTrial && c.trialEndsAt) {
     const end = new Date(c.trialEndsAt);
-    const left = end - Date.now();
-    return left > 0
-      ? { title: sameDay(end, new Date()) ? `Hoje, ${hourMin(c.trialEndsAt)}` : day(c.trialEndsAt.slice(0, 10)), badge: ['info', `Teste até ${hourMin(c.trialEndsAt)}`], pct: Math.min(100, (left / (6 * 3600_000)) * 100), tone: 'info' }
-      : { title: 'Teste acabou', badge: ['warn', `Acabou ${ago(c.trialEndsAt)}`], pct: 0, tone: 'warn', hint: 'Chame o cliente para fechar' };
+    return end > Date.now()
+      ? ['info', `Teste até ${hourMin(c.trialEndsAt)}`, sameDay(end, new Date()) ? 'Acaba hoje' : `Acaba em ${day(end.toLocaleDateString('en-CA'))}`]
+      : ['warn', 'Teste acabou', `${ago(c.trialEndsAt)}. Chame para fechar`];
   }
-  if (!c.dueDate) return { title: 'Sem vencimento', badge: null, pct: 0, tone: 'muted', hint: 'Defina em Editar' };
-  const d = c.daysLeft;
-  const badge = d < 0 ? ['alert', `Vencido há ${-d} dia${d === -1 ? '' : 's'}`] : d === 0 ? ['warn', 'Vence hoje'] : d <= 7 ? ['warn', `Faltam ${d} dia${d === 1 ? '' : 's'}`] : ['ok', `Faltam ${d} dias`];
-  return { title: day(c.dueDate), badge, pct: Math.max(0, Math.min(100, (d / 30) * 100)), tone: d < 0 ? 'alert' : d <= 7 ? 'warn' : 'ok' };
+  if (!c.dueDate) return ['muted', null, null];
+  const d = c.daysLeft; const on = day(c.dueDate);
+  if (d < 0) return ['alert', d === -1 ? 'Venceu ontem' : <>Venceu há <b>{-d}</b> dias</>, `Venceu em ${on}`];
+  if (d <= 7) return ['warn', d === 0 ? 'Vence hoje' : d === 1 ? 'Vence amanhã' : <>Faltam <b>{d}</b> dias</>, `Vence em ${on}`];
+  return ['ok', <>Faltam <b>{d}</b> dias</>, `Vence em ${on}`];
 }
 
 function Copyable({ text, label }) {
@@ -37,176 +40,86 @@ function Copyable({ text, label }) {
   );
 }
 
-/** Um cliente e a TV dele: quem é, vencimento, plano, aparelho (online, app, visto por último) e a lista (servidor, usuário). */
-export default function ClientCard({ c, latest, selected, onSelect, actions, tvButtons = [], waText = '', onOpen, onRenew, onCharge, onConvert, onEdit, onRename, onActivate, onMigrate, onAddDevice, deviceRow }) {
-  const tv = c.device;
-  const due = dueInfo(c);
+/** Um cliente numa linha: quem é, vencimento, valor e TVs. As TVs dele abrem numa gaveta logo abaixo. */
+export default function ClientRow({ c, latest, selected, onSelect, actions, tvButtons = [], waText = '', onOpen, onRenew, onCharge, onConvert, onEdit, onActivate, onMigrate, onAddDevice, deviceRow }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const [tone, phrase, under] = dueInfo(c);
   const wa = whatsapp(c.phone);
-  const [stText, stTone] = tv ? STATUS[tv.status] || [tv.status, 'muted'] : [];
   const name = c.clientId ? c.name : 'TV sem cadastro';
-  const hue = hueOf(c.name || c.mac);
-  // cliente com várias TVs: cada uma numa linha própria dentro do cartão
   const many = c.devices?.length > 1 ? c.devices : null;
-  const anyOn = many ? many.some((t) => (t.device || t.tv)?.online) : null;
-  const onCount = many ? many.filter((t) => (t.device || t.tv)?.online).length : 0;
+  const tvs = many || [{ mac: c.mac, device: c.device, tv: c.tv }];
+  const isOn = (t) => (t.device || t.tv)?.online;
+  const onCount = tvs.filter(isOn).length;
+  const one = many ? null : c.device || c.tv;
+  const [stText, stTone] = !many && c.device && c.device.status !== 'active' ? STATUS[c.device.status] || [c.device.status, 'muted'] : [];
+  const urgent = tone === 'alert' || tone === 'warn';
+  const rowOf = (t) => (many ? deviceRow(t) : {
+    buttons: c.device ? tvButtons : [{ label: 'Ativar TV', icon: 'plus', onClick: onActivate }],
+    items: [onMigrate && { label: 'Migrar de DNS', onClick: onMigrate }].filter(Boolean),
+  });
+  const since = [c.clientSince && `Cliente desde ${new Date(c.clientSince).toLocaleDateString('pt-BR')}`, c.address].filter(Boolean).join(', ');
   return (
-    <article className={`cl-card tone-${due.tone} ${selected ? 'is-sel' : ''}`} aria-label={name}>
-      <header className="cl-head">
-        {c.clientId ? <input type="checkbox" className="cl-check" aria-label={`Marcar ${name}`} checked={selected} onChange={onSelect} /> : <span className="cl-check" />}
-        <button type="button" className="cl-avatar" style={{ '--h': hue }} onClick={onOpen} aria-label={`Abrir ${name}`}>
-          {c.clientId ? initials(c.name) : <Icon name="tv" />}
-          {many ? <i className={`cl-dot ${anyOn ? 'on' : ''}`} title={anyOn ? `${onCount} TV(s) ligada(s) agora` : 'TVs desligadas'} />
-            : (tv || c.tv) && <i className={`cl-dot ${(tv || c.tv).online ? 'on' : ''}`} title={(tv || c.tv).online ? 'TV ligada agora' : 'TV desligada'} />}
-        </button>
-        <div className="cl-who">
-          <div className="cl-namerow">
-            <button type="button" className="cl-name" onClick={onOpen}>{name}</button>
-            {onRename && <button type="button" className="cl-rename" onClick={onRename} title="Editar nome" aria-label={`Editar nome de ${name}`}><Icon name="pencil" className="icon--xs" /></button>}
-          </div>
-          <div className="cl-tags">
-            {c.isTrial && <Badge tone="info">Teste grátis</Badge>}
-            {!c.isTrial && c.trialConvertedAt && <Badge tone="ok">Veio do teste</Badge>}
-            {due.badge && <Badge tone={due.badge[0]}>{due.badge[1]}</Badge>}
-            {many && <Badge tone="info">{many.length} TVs{onCount ? ` · ${onCount} ligada${onCount > 1 ? 's' : ''}` : ''}</Badge>}
-            {!many && tv && tv.status !== 'active' && <Badge tone={stTone}>{stText}</Badge>}
-          </div>
-          <div className="cl-contact">
-            {c.phone && (wa ? <a href={wa} target="_blank" rel="noopener noreferrer"><Icon name="phone" className="icon--xs" />{c.phone}</a> : <span><Icon name="phone" className="icon--xs" />{c.phone}</span>)}
-            {c.address && <span><Icon name="info" className="icon--xs" />{c.address}</span>}
-            {c.clientSince && <span className="muted">Cliente desde {new Date(c.clientSince).toLocaleDateString('pt-BR')}</span>}
+    <article className={`pr tone-${tone}${open ? ' is-open' : ''}${selected ? ' is-sel' : ''}`} aria-label={name}>
+      <div className="pr-row">
+        <div className="pr-id">
+          {c.clientId ? <input type="checkbox" className="cl-check" aria-label={`Marcar ${name}`} checked={selected} onChange={onSelect} /> : <span className="cl-check" />}
+          <span className="cl-avatar" aria-hidden="true">{c.clientId ? initials(c.name) : <Icon name="tv" />}{(many || one) && <i className={`cl-dot ${onCount ? 'on' : ''}`} />}</span>
+          <div className="pr-who">
+            <div className="pr-name">
+              <button type="button" className="cl-name" onClick={onOpen} title="Ver detalhes">{name}</button>
+              {c.isTrial && <Badge tone="info">Teste grátis</Badge>}
+              {!c.isTrial && c.trialConvertedAt && <Badge tone="ok">Veio do teste</Badge>}
+              {stText && <Badge tone={stTone}>{stText}</Badge>}
+            </div>
+            <div className="cl-contact">{c.phone ? <span>{phoneText(c.phone)}</span> : <Copyable text={c.mac} label="MAC" />}</div>
           </div>
         </div>
-        <div className="cl-quick">
-          {onConvert && <button type="button" className="btn small primary" onClick={onConvert}><Icon name="user-plus" className="icon--sm" />Virou cliente</button>}
-          {!c.isTrial && c.clientId && <button type="button" className="btn small" onClick={onRenew} title="Soma 1 mês ao vencimento"><Icon name="history" className="icon--sm" />+1 mês</button>}
-          {onCharge && <button type="button" className="btn small" onClick={onCharge} title="A TV do cliente abre o QR do Pix"><Icon name="qr-code" className="icon--sm" />Cobrar na TV</button>}
-          {onAddDevice && <button type="button" className="btn small" onClick={onAddDevice} title="Ativar mais uma TV para este cliente (mesmo vencimento)"><Icon name="plus" className="icon--sm" />TV</button>}
-          {wa && <a className="btn small" href={waText ? `${wa}?text=${encodeURIComponent(waText)}` : wa} target="_blank" rel="noopener noreferrer" title={waText ? 'Abre o WhatsApp com a mensagem de fim de teste' : 'Abrir conversa no WhatsApp'}><Icon name="message-circle" className="icon--sm" />WhatsApp</a>}
-          <RowActions items={actions} />
+        <div className="pr-c pr-due">
+          {phrase ? <><span className="pr-n">{phrase}</span><span className="pr-s">{under}</span></>
+            : <><span className="pr-s">Sem vencimento</span><button type="button" className="cl-link" onClick={onEdit}>{c.clientId ? 'Definir' : 'Cadastrar cliente'}</button></>}
         </div>
-      </header>
-      {!many && tvButtons.length > 0 && (
-        <section className="cl-tvbar" aria-label="Controle da TV">
-          <div className="cl-sep"><span><Icon name="tv" className="icon--xs" />Controle da TV</span></div>
-          <div className="cl-actions">
-            {tvButtons.map((a) => (
-              <button key={a.label} type="button" className={`cl-act${a.danger ? ' is-danger' : ''}`} onClick={a.onClick} title={a.title || a.label}><Icon name={a.icon} className="icon--sm" /><span>{a.label}</span></button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <div className="cl-grid">
-        <section className="cl-box">
-          <span className="cl-k"><Icon name="calendar" className="icon--xs" />{c.isTrial ? 'Teste' : 'Vencimento'}</span>
-          <b className="cl-v">{due.title}</b>
-          <span className="cl-bar"><i style={{ width: `${due.pct}%` }} /></span>
-          {due.hint && <span className="cl-s">{due.hint}</span>}
-        </section>
-        <section className="cl-box">
-          <span className="cl-k"><Icon name="wallet" className="icon--xs" />Plano</span>
-          <b className="cl-v">{c.priceCents != null ? <>{money(c.priceCents)}<small>/mês</small></> : <span className="muted">Sem valor</span>}</b>
-          {c.clientId ? <button type="button" className="cl-link" onClick={onEdit}>Editar cadastro</button> : <button type="button" className="cl-link" onClick={onEdit}>Cadastrar cliente</button>}
-        </section>
-        {!many && <>
-        <section className="cl-box">
-          <span className="cl-k"><Icon name={PLATFORM_ICON[tv?.platform] || 'tv'} className="icon--xs" />Aparelho</span>
-          {tv ? (
-            <>
-              <b className="cl-v">{PLATFORM[tv.platform] || tv.platform || 'TV'} <span className={`cl-live ${tv.online ? 'on' : ''}`}>{tv.online ? 'Ligada agora' : tv.lastSeenAt ? `Visto ${ago(tv.lastSeenAt)}` : 'Nunca conectou'}</span></b>
-              <Copyable text={c.mac} label="MAC" />
-              {tv.appVersion ? <span className="cl-s">App <AppVersion device={tv} latest={latest} /></span> : <span className="cl-s muted">Versão do app ainda não informada</span>}
-              {tv.playing && <span className="cl-s">Assistindo: <b>{tv.playing}</b></span>}
-            </>
-          ) : (
-            <>
-              <b className="cl-v muted">TV sem lista {c.tv && <span className={`cl-live ${c.tv.online ? 'on' : ''}`}>{c.tv.online ? 'Ligada agora: pode mandar a lista' : c.tv.lastSeenAt ? `Visto ${ago(c.tv.lastSeenAt)}` : ''}</span>}</b>
-              <Copyable text={c.mac} label="MAC" />
-              <button type="button" className="cl-link" onClick={onActivate}>Ativar TV</button>
-            </>
-          )}
-        </section>
-        <section className="cl-box">
-          <span className="cl-k"><Icon name="server" className="icon--xs" />Lista</span>
-          {tv && (tv.provider || tv.username || tv.playlistName) ? (
-            <>
-              <b className="cl-v">{tv.provider || tv.playlistName || 'Lista própria'}</b>
-              {tv.username && <span className="cl-s">Usuário <Copyable text={tv.username} label="Usuário" /></span>}
-              {tv.code && <span className="cl-s">Código {tv.code}</span>}
-              {tv.activatedAt && <span className="cl-s muted">Ativada em {new Date(tv.activatedAt).toLocaleDateString('pt-BR')}</span>}
-              {onMigrate && tv.username && (
-                <span className="cl-links">
-                  {onMigrate && tv.provider && <button type="button" className="cl-link" onClick={onMigrate}>Migrar DNS</button>}
-                </span>
-              )}
-            </>
-          ) : <b className="cl-v muted">{tv ? 'Sem detalhes da lista' : '—'}</b>}
-        </section>
-        </>}
+        <div className="pr-c pr-pack">
+          {c.priceCents != null ? <><b className="pr-v">{money(c.priceCents)}</b><span className="pr-s">por mês</span></> : <span className="pr-s">Sem valor</span>}
+        </div>
+        <div className="pr-c pr-tv">
+          <button type="button" className="pr-tvs" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+            <Icon name={many ? 'tv' : PLATFORM_ICON[one?.platform] || 'tv'} className="icon--sm" />
+            <span><b>{many ? `${many.length} TVs` : c.device ? PLATFORM[c.device.platform] || c.device.platform || '1 TV' : 'TV sem lista'}</b>
+              <small className={onCount ? 'is-on' : ''}>{many ? (onCount ? count(onCount, 'ligada', 'ligadas') : 'desligadas') : onCount ? 'ligada' : c.device ? 'desligada' : 'falta ativar'}</small></span>
+            <Icon name="chevron-down" className="icon--sm pr-chev" />
+          </button>
+        </div>
+        <div className="pr-act">
+          {onConvert ? <button type="button" className="btn small is-soft" onClick={onConvert}><Icon name="user-plus" className="icon--sm" />Virou cliente</button>
+            : c.clientId && !c.isTrial ? <button type="button" className={`btn small${urgent ? ' is-soft' : ''}`} onClick={onRenew} title="Soma 1 mês ao vencimento"><Icon name="history" className="icon--sm" />+1 mês</button>
+              : <button type="button" className="btn small" onClick={onEdit}><Icon name="user-plus" className="icon--sm" />Cadastrar</button>}
+          {wa && <a className="btn small icon-only pr-wa" href={waText ? `${wa}?text=${encodeURIComponent(waText)}` : wa} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${name}`} title={waText ? 'Abre o WhatsApp com a mensagem de fim de teste' : 'WhatsApp'}><Icon name="message-circle" className="icon--sm" /></a>}
+          <RowActions label="Mais" compact items={[
+            onCharge && { label: 'Cobrar na TV', onClick: onCharge },
+            onAddDevice && { label: 'Ativar mais uma TV', onClick: onAddDevice },
+            ...actions,
+          ]} />
+        </div>
       </div>
-      {many && (
-        <TvDrawer name={name} count={many.length} online={onCount} note="mesmo vencimento e valor">
-          {many.map((t) => <TvRow key={t.mac} t={t} latest={latest} row={deviceRow ? deviceRow(t) : { buttons: [], items: [] }} />)}
-        </TvDrawer>
-      )}
-      {c.notes && <p className="cl-notes"><Icon name="pencil" className="icon--xs" />{c.notes}</p>}
+      {c.notes && <p className="pr-note"><Icon name="pencil" className="icon--xs" />{c.notes}</p>}
+      <section id={id} className="cr-open" aria-label={`TVs de ${name}`} hidden={!open}>
+        {open && <>
+          <div className="pr-body">{tvs.map((t) => (
+            <TvLine key={t.mac} t={t} latest={latest} row={rowOf(t)}>
+              {t.device?.username ? <Copyable text={t.device.username} label="Usuário" /> : t.device?.playlistName ? <b>{t.device.playlistName}</b> : null}
+              <span>{t.device ? [t.device.code && `Código ${t.device.code}`, t.device.activatedAt && `desde ${new Date(t.device.activatedAt).toLocaleDateString('pt-BR', { dateStyle: 'short' })}`].filter(Boolean).join(' ') || (t.device.username ? 'Usuário da lista' : 'Sem detalhes da lista') : 'Mande a lista para esta TV'}</span>
+            </TvLine>
+          ))}</div>
+          {since && <p className="cr-since">{since}</p>}
+        </>}
+      </section>
     </article>
   );
 }
 
-/** Gaveta das TVs de um cliente com 2 ou mais: começa fechada, para o cartão não ficar enorme. */
-export function TvDrawer({ name, count, online = 0, note = '', children }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  return (
-    <section className="cl-tvs" aria-label={`TVs de ${name}`}>
-      <button type="button" className={`cl-drawer${open ? ' is-open' : ''}`} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-        <Icon name="tv" className="icon--sm" />
-        <span className="cl-drawer-t"><b>{count} TVs deste cliente</b><small>{online ? `${online} ligada${online > 1 ? 's' : ''} agora` : 'Nenhuma ligada agora'}{note && ` · ${note}`}</small></span>
-        <span className="cl-drawer-a">{open ? 'Esconder' : 'Ver todas'}</span>
-        <Icon name="chevron-down" className="icon--sm cl-drawer-i" />
-      </button>
-      <div id={id} className="cl-drawer-body" hidden={!open}>{open && children}</div>
-    </section>
-  );
-}
-
-/** Cartão de uma TV: estado, app, lista e os controles dela. `children`: linha extra (ex.: de quem é a ficha). */
-export function TvRow({ t, latest, row, children }) {
-  const d = t.device;
-  const live = d || t.tv;
-  const [stText, stTone] = d ? STATUS[d.status] || [d.status, 'muted'] : [];
-  return (
-    <div className="cl-tv">
-      <div className="cl-tv-main">
-        <span className="cl-tv-ico"><Icon name={PLATFORM_ICON[(d || t.tv)?.platform] || 'tv'} />{live && <i className={`cl-dot ${live.online ? 'on' : ''}`} />}</span>
-        <div className="cl-tv-who">
-          <b>{PLATFORM[(d || t.tv)?.platform] || (d || t.tv)?.platform || 'TV'} <span className={`cl-live ${live?.online ? 'on' : ''}`}>{live?.online ? 'Ligada agora' : live?.lastSeenAt ? `Visto ${ago(live.lastSeenAt)}` : d ? 'Nunca conectou' : 'Sem lista'}</span>
-            {d && d.status !== 'active' && <Badge tone={stTone}>{stText}</Badge>}</b>
-          <span className="cl-tv-meta">
-            <Copyable text={t.mac} label="MAC" />
-            {(d || t.tv)?.appVersion && <span>App <AppVersion device={d || t.tv} latest={latest} /></span>}
-            {d?.provider && <span><Icon name="server" className="icon--xs" />{d.provider}</span>}
-            {d?.username && <span>Usuário <Copyable text={d.username} label="Usuário" /></span>}
-            {d?.playing && <span>Assistindo: <b>{d.playing}</b></span>}
-          </span>
-          {children}
-        </div>
-        <RowActions items={row.items} />
-      </div>
-      {row.buttons.length > 0 && (
-        <div className="cl-actions cl-tv-actions">
-          {row.buttons.map((a) => (
-            <button key={a.label} type="button" className={`cl-act${a.danger ? ' is-danger' : ''}`} onClick={a.onClick} title={a.title || a.label}><Icon name={a.icon} className="icon--sm" /><span>{a.label}</span></button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-const QUICK = ['Cobrar na TV', 'Enviar mensagem'];
-/** Uma TV numa linha só (gaveta dos clientes de um painel). Os dois botões do dia a dia ficam à vista; o resto, no menu, com o que apaga por último. */
+const QUICK = ['Cobrar na TV', 'Enviar mensagem', 'Ativar TV'];
+/** Uma TV numa linha só (gaveta do cliente). Os dois botões do dia a dia ficam à vista; o resto, no menu, com o que apaga por último. */
 export function TvLine({ t, latest, row, children }) {
   const d = t.device;
   const live = d || t.tv;
