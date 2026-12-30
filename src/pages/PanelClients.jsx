@@ -5,7 +5,7 @@ import { money, whatsapp } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, Callout, CopyButton, Empty, Field, LoadError, Page, RowActions, Tabs, copyText, notifyChanged, useLoad, useUi } from '../ui.jsx';
 import { NewPanelClient } from './activate.jsx';
-import { hueOf, initials, TvRow } from './ClientCard.jsx';
+import { hueOf, initials, TvDrawer, TvRow } from './ClientCard.jsx';
 import { useDetails } from './details.jsx';
 import PanelIcon from './PanelIcon.jsx';
 import { useTvMenu } from './tvMenu.jsx';
@@ -300,8 +300,7 @@ function Item({ c, caps, latest, on }) {
         </section>
       </div>
       {c.tvs.length > 0 && (
-        <section className="cl-tvs" aria-label={`TVs de ${name}`}>
-          <div className="cl-sep"><span><Icon name="tv" className="icon--xs" />{c.tvs.length === 1 ? 'TV deste cliente' : `${c.tvs.length} TVs deste cliente`}</span></div>
+        <TvDrawer name={name} count={c.tvs.length} online={onNow}>
           {c.tvs.map((t) => (t.row
             ? <TvRow key={t.mac} t={t.row} latest={latest} row={on.tvRow(t.row)}>
                 <span className="cl-tv-meta">{t.clientId
@@ -309,7 +308,7 @@ function Item({ c, caps, latest, on }) {
                   : <><span>Sem ficha no DeltaTV</span><button type="button" className="cl-link" onClick={() => on.card(t.row)}>Cadastrar</button></>}</span>
               </TvRow>
             : <div key={t.mac} className="cl-tv mono">{t.mac}</div>))}
-        </section>
+        </TvDrawer>
       )}
       {c.notes && c.notes !== c.name && <p className="cl-notes"><Icon name="pencil" className="icon--xs" />{c.notes}</p>}
     </article>

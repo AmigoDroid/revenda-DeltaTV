@@ -768,6 +768,18 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 
 /* Cliente com várias TVs */
 .cl-tvs { display: grid; gap: 8px; margin-top: 12px; }
+.cl-drawer { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 14px; border: 1px solid var(--border, rgba(127,127,127,.18)); border-radius: 14px; background: var(--surface-2, rgba(127,127,127,.04)); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cl-drawer:hover { border-color: var(--accent, #6366f1); }
+.cl-drawer:focus-visible { outline: 2px solid var(--accent, #6366f1); outline-offset: 2px; }
+.cl-drawer-t { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.cl-drawer-t b { font-size: 14px; }
+.cl-drawer-t small { font-size: 12.5px; color: var(--muted, #8a94a6); }
+.cl-drawer-a { flex: none; font-size: 12.5px; font-weight: 600; color: var(--accent, #6366f1); }
+.cl-drawer-i { flex: none; transition: transform .18s ease; }
+.cl-drawer.is-open .cl-drawer-i { transform: rotate(180deg); }
+.cl-drawer-body { display: grid; gap: 8px; }
+.cl-drawer-body[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .cl-drawer-i { transition: none; } }
 .cl-tv { border: 1px solid var(--border, rgba(127,127,127,.18)); border-radius: 14px; padding: 10px 12px; background: var(--surface-2, rgba(127,127,127,.04)); display: grid; gap: 8px; }
 .cl-tv-main { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .cl-tv-ico { position: relative; flex: none; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; background: var(--accent-soft, rgba(99,102,241,.12)); color: var(--accent, #6366f1); }

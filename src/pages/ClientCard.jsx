@@ -1,3 +1,4 @@
+import { useId, useState } from 'react';
 import { ago, day, money, whatsapp } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { PLATFORM } from '../config.js';
@@ -144,13 +145,35 @@ export default function ClientCard({ c, latest, selected, onSelect, actions, tvB
         </>}
       </div>
       {many && (
-        <section className="cl-tvs" aria-label={`TVs de ${name}`}>
-          <div className="cl-sep"><span><Icon name="tv" className="icon--xs" />{many.length} TVs deste cliente · mesmo vencimento e valor</span></div>
+        <TvDrawer name={name} count={many.length} online={onCount} note="mesmo vencimento e valor">
           {many.map((t) => <TvRow key={t.mac} t={t} latest={latest} row={deviceRow ? deviceRow(t) : { buttons: [], items: [] }} />)}
-        </section>
+        </TvDrawer>
       )}
       {c.notes && <p className="cl-notes"><Icon name="pencil" className="icon--xs" />{c.notes}</p>}
     </article>
+  );
+}
+
+/** Gaveta das TVs de um cliente: com 2 ou mais começa fechada, para o cartão não ficar enorme. Com 1 TV, fica sempre à vista. */
+export function TvDrawer({ name, count, online = 0, note = '', children }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  if (count < 2) return (
+    <section className="cl-tvs" aria-label={`TVs de ${name}`}>
+      <div className="cl-sep"><span><Icon name="tv" className="icon--xs" />TV deste cliente</span></div>
+      {children}
+    </section>
+  );
+  return (
+    <section className="cl-tvs" aria-label={`TVs de ${name}`}>
+      <button type="button" className={`cl-drawer${open ? ' is-open' : ''}`} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        <Icon name="tv" className="icon--sm" />
+        <span className="cl-drawer-t"><b>{count} TVs deste cliente</b><small>{online ? `${online} ligada${online > 1 ? 's' : ''} agora` : 'Nenhuma ligada agora'}{note && ` · ${note}`}</small></span>
+        <span className="cl-drawer-a">{open ? 'Esconder' : 'Ver todas'}</span>
+        <Icon name="chevron-down" className="icon--sm cl-drawer-i" />
+      </button>
+      <div id={id} className="cl-drawer-body" hidden={!open}>{open && children}</div>
+    </section>
   );
 }
 
