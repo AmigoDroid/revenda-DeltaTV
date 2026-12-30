@@ -1,11 +1,11 @@
 import { applyDates } from './Vencimentos.jsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { rp } from '../api.js';
 import { money, whatsapp } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, Callout, CopyButton, Empty, Field, LoadError, Page, RowActions, Tabs, copyText, notifyChanged, useLoad, useUi } from '../ui.jsx';
 import { NewPanelClient } from './activate.jsx';
-import { hueOf, initials, TvDrawer, TvRow } from './ClientCard.jsx';
+import { hueOf, initials, TvLine } from './ClientCard.jsx';
 import { useDetails } from './details.jsx';
 import PanelIcon from './PanelIcon.jsx';
 import { useTvMenu } from './tvMenu.jsx';
@@ -16,7 +16,12 @@ const plain = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u
 const PERIODS = [[1, '1 mês'], [2, '2 meses'], [3, '3 meses'], [6, '6 meses'], [12, '12 meses']];
 const PAGE = 40;
 const toneOf = (c) => (c.expired ? 'alert' : c.daysToExpire == null ? 'muted' : c.daysToExpire <= 7 ? 'warn' : 'ok');
-const leftText = (c) => (c.until == null ? 'Sem vencimento' : c.expired ? (c.daysToExpire < 0 ? `Vencido há ${-c.daysToExpire} dia${c.daysToExpire === -1 ? '' : 's'}` : 'Venceu hoje') : c.daysToExpire <= 1 ? 'Vence em menos de 1 dia' : `Faltam ${c.daysToExpire} dias`);
+/** O prazo como frase, com o número em destaque: "Faltam 22 dias", "Venceu há 5 dias". */
+function Left({ c }) {
+  const d = c.daysToExpire;
+  if (c.expired) return d < 0 ? <>Venceu há <b>{-d}</b> {d === -1 ? 'dia' : 'dias'}</> : 'Venceu hoje';
+  return d <= 1 ? 'Falta menos de 1 dia' : <>Faltam <b>{d}</b> dias</>;
+}
 const FILTERS = {
   all: ['Todos', () => true],
   soon: ['Vencem em 7 dias', (c) => !c.expired && c.daysToExpire != null && c.daysToExpire <= 7],
@@ -202,26 +207,31 @@ export default function PanelClients({ panel, me, history = null, actions = null
         {caps.trash || history ? <Tabs tabs={[['live', `Clientes (${clients.length})`], ...(caps.trash ? [['trash', `Lixeira${trash ? ` (${trash.length})` : ''}`]] : []), ...(history ? [['history', 'Histórico']] : [])]} value={tab} onChange={(k) => { setTab(k); setShown(PAGE); }} /> : <b>{clients.length} cliente{clients.length === 1 ? '' : 's'}</b>}
         <div className="pc-new">{actions}{caps.create && <button type="button" className="btn primary" onClick={create}><Icon name="user-plus" />Novo cliente</button>}</div>
       </div>
-      {account && <PanelStats stats={{ ...account, clients: clients.length }} />}
+      {account && <PanelStats stats={{ ...account, clients: account.perClient > 0 ? clients.length : null }} />}
       {load.data.missing > 0 && <Callout tone="danger" icon="circle-alert">Faltaram {load.data.missing} cliente{load.data.missing === 1 ? '' : 's'} nesta leitura. Toque em Atualizar.</Callout>}
       {tab === 'history' ? history : <>
       {caps.source === 'local' && <Callout>Este tipo de painel não informa a lista de clientes. Aqui aparecem os que têm TV ativa nos DNS dele.</Callout>}
-      {tab === 'live' && <div className="trial-strip pc-chips">
-        {Object.entries(FILTERS).filter(([k]) => k !== 'noTv' || caps.source === 'panel').map(([k, [label, fn]]) => <button key={k} type="button" aria-pressed={filter === k} className={`trial-chip${filter === k ? ' on' : ''}`} onClick={() => { setFilter(k); setShown(PAGE); }}>{label} <b>{clients.filter(fn).length}</b></button>)}
-      </div>}
       {tab === 'trash' && <Callout>{trash ? 'O painel guarda aqui os clientes apagados. Para renovar um deles, restaure antes no painel.' : 'Não consegui ler a lixeira do painel agora.'}</Callout>}
+      <div className={tab === 'live' ? 'pr-shell' : 'pc'}>
+      <div className="pr-bar">
+      {tab === 'live' && <div className="trial-strip pc-chips">
+        {Object.entries(FILTERS).filter(([k]) => k !== 'noTv' || caps.source === 'panel').map(([k, [label, fn]]) => <button key={k} type="button" aria-pressed={filter === k} className={`trial-chip is-${k}${filter === k ? ' on' : ''}`} onClick={() => { setFilter(k); setShown(PAGE); }}>{label} <b>{clients.filter(fn).length}</b></button>)}
+      </div>}
       <div className="pc-search">
         <span className="control"><Icon name="search" /><input type="search" aria-label="Buscar cliente do painel" placeholder="Nome, usuário, WhatsApp ou MAC" value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} /></span>
-        <button type="button" className="btn" onClick={load.reload}><Icon name="refresh-cw" className="icon--sm" />Atualizar</button>
+        <button type="button" className="btn" onClick={load.reload}><Icon name="refresh-cw" className="icon--sm" /><span>Atualizar</span></button>
         {tab === 'trash' && trash?.length > 0 && <button type="button" className="btn danger" onClick={emptyTrash}><Icon name="trash-2" className="icon--sm" />Esvaziar lixeira ({trash.length})</button>}
+      </div>
       </div>
       {load.error && <LoadError load={load} />}
       {tvLoad.error && <LoadError load={tvLoad} />}
       {!rows.length && <Empty title="Nenhum cliente aqui" text={tab === 'trash' ? 'A lixeira está vazia.' : clients.length ? 'Mude o filtro ou a busca.' : caps.source === 'local' && !panel.dns.length ? 'Coloque um DNS neste painel, em Painéis.' : 'Este painel ainda não tem clientes.'} />}
-      <div className="cl-list">
+      <div className={tab === 'trash' ? 'cl-list' : 'pr-list'}>
+        {tab === 'live' && rows.length > 0 && <div className="pr-cols" aria-hidden="true"><span>Cliente</span><span>Vencimento</span><span>Pacote</span><span>Telas</span><span>TVs no DeltaTV</span><span /></div>}
         {rows.slice(0, shown).map((c) => (tab === 'trash'
           ? <TrashItem key={c.id} c={c} onPurge={() => purgeIt(c)} />
           : <Item key={c.id} c={c} caps={caps} latest={tvLoad.data?.latestVersions} on={{ tvRow, card: tv.edit, renew, edit, courtesy, resync, access, activate, useDate, block, trash: trashIt, purge: purgeIt }} />))}
+      </div>
       </div>
       {rows.length > shown && <button type="button" className="btn pc-more" onClick={() => setShown(shown + PAGE)}>Mostrar mais ({rows.length - shown})</button>}
       </>}
@@ -235,37 +245,62 @@ function UserCopy({ text }) {
   return <button type="button" className="cl-copy mono" title="Copiar usuário" onClick={async () => toast(await copyText(text) ? 'Usuário copiado.' : 'Não foi possível copiar.')}>{text}<Icon name="copy" className="icon--xs" /></button>;
 }
 
-/** Um cliente do painel, no mesmo desenho dos cartões de "Clientes e TVs". */
+/** Um cliente do painel: uma linha com o essencial; as TVs dele abrem logo abaixo, numa gaveta. */
 function Item({ c, caps, latest, on }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
   const tone = toneOf(c);
   const name = c.name || 'Sem nome';
   const canEdit = caps.edit.length > 0;
   const wa = whatsapp(c.phone);
+  const count = c.tvs.length;
   const onNow = c.tvs.filter((t) => t.row?.device?.online).length;
-  const differs = c.until && c.tvs.some((t) => t.clientId && t.dueDate !== c.until);
+  const wrong = c.until && c.tvs.find((t) => t.clientId && t.dueDate !== c.until);
+  const isOpen = open && count > 0;
   return (
-    <article className={`cl-card pc-card tone-${tone}`} aria-label={name}>
-      <header className="cl-head">
-        <Avatar c={c} />
-        <div className="cl-who">
-          {canEdit ? <button type="button" className="cl-name" onClick={() => on.edit(c)} title="Editar">{name}</button> : <b className="pc-tname">{name}</b>}
-          <div className="cl-tags">
-            <Badge tone={tone}>{leftText(c)}</Badge>
-            {c.trial && <Badge tone="info">Teste</Badge>}
-            {c.blocked && <Badge tone="bad">Bloqueado</Badge>}
-            {c.unread && <Badge>Data da ficha</Badge>}
-            {c.online > 0 && <Badge tone="ok">Assistindo agora</Badge>}
+    <article className={`pr tone-${tone}${isOpen ? ' is-open' : ''}`} aria-label={name}>
+      <div className="pr-row">
+        <div className="pr-id">
+          <Avatar c={c} />
+          <div className="pr-who">
+            <div className="pr-name">
+              {canEdit ? <button type="button" className="cl-name" onClick={() => on.edit(c)} title="Editar">{name}</button> : <b className="pc-tname">{name}</b>}
+              {c.trial && <Badge tone="info">Teste</Badge>}
+              {c.blocked && <Badge tone="bad">Bloqueado</Badge>}
+              {c.unread && <Badge>Data da ficha</Badge>}
+            </div>
+            <div className="cl-contact"><span><Icon name="user" className="icon--xs" /><UserCopy text={c.username} /></span>{c.phone && <span><Icon name="phone" className="icon--xs" />{c.phone}</span>}</div>
           </div>
-          <div className="cl-contact"><span><Icon name="user" className="icon--xs" /><UserCopy text={c.username} /></span>{c.phone && <span><Icon name="phone" className="icon--xs" />{c.phone}</span>}</div>
         </div>
-        <div className="cl-quick">
-          <button type="button" className="btn small primary" onClick={() => on.renew(c)}><Icon name="history" className="icon--sm" />Renovar</button>
-          {canEdit && <button type="button" className="btn small" onClick={() => on.edit(c)}><Icon name="pencil" className="icon--sm" />Editar</button>}
-          {wa && <a className="btn small" href={wa} target="_blank" rel="noopener noreferrer"><Icon name="message-circle" className="icon--sm" />WhatsApp</a>}
-          <RowActions label="Mais" items={[
+        <div className="pr-c pr-due">
+          {c.until ? <><span className="pr-n"><Left c={c} /></span><span className="pr-s">{c.expired ? 'Venceu em' : 'Vence em'} {br(c.until)}</span></> : <span className="pr-s">Sem data</span>}
+        </div>
+        <div className="pr-c pr-pack">
+          <b className="pr-v">{c.package || 'Não informado'}</b>
+          <span className="pr-s">{c.priceCents != null ? `${money(c.priceCents)}/mês` : c.server || 'Sem valor'}</span>
+        </div>
+        <div className="pr-c pr-scr">
+          <b className="pr-v">{c.online == null ? c.screens : `${c.unread ? '—' : c.online} de ${c.screens}`}<span> tela{c.screens === 1 ? '' : 's'}</span></b>
+          <span className={`pr-s${c.online > 0 && !c.unread ? ' is-on' : ''}`}>{c.online == null ? `contratada${c.screens === 1 ? '' : 's'}` : c.unread ? 'servidor não respondeu' : c.online > 0 ? 'em uso agora' : 'sem uso agora'}</span>
+        </div>
+        <div className="pr-c pr-tv">
+          {count > 0 ? (
+            <button type="button" className="pr-tvs" aria-expanded={isOpen} aria-controls={id} onClick={() => setOpen(!open)}>
+              <Icon name="tv" className="icon--sm" />
+              <span><b>{count === 1 ? '1 TV' : `${count} TVs`}</b><small className={onNow ? 'is-on' : ''}>{onNow ? `${onNow} ligada${onNow > 1 ? 's' : ''}` : 'desligada' + (count > 1 ? 's' : '')}</small></span>
+              <Icon name="chevron-down" className="icon--sm pr-chev" />
+            </button>
+          ) : c.expired ? <span className="pr-s">Nenhuma TV</span>
+            : <button type="button" className="pr-tvs is-empty" onClick={() => on.activate(c)}><Icon name="plus" className="icon--sm" /><span><b>Ativar TV</b></span></button>}
+        </div>
+        <div className="pr-act">
+          <button type="button" className={`btn small${tone === 'ok' || tone === 'muted' ? '' : ' is-soft'}`} onClick={() => on.renew(c)}><Icon name="history" className="icon--sm" />Renovar</button>
+          {wa && <a className="btn small icon-only pr-wa" href={wa} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${name}`} title="WhatsApp"><Icon name="message-circle" className="icon--sm" /></a>}
+          <RowActions label="Mais" compact items={[
+            canEdit && { label: 'Editar', onClick: () => on.edit(c) },
             { label: 'Ver usuário e senha', onClick: () => on.access(c) },
-            !c.expired && { label: c.tvs.length ? 'Ativar em mais uma TV' : 'Ativar numa TV', onClick: () => on.activate(c) },
-            differs && { label: 'Usar este vencimento na ficha', onClick: () => on.useDate(c) },
+            !c.expired && { label: count ? 'Ativar em mais uma TV' : 'Ativar numa TV', onClick: () => on.activate(c) },
+            wrong && { label: 'Usar este vencimento na ficha', onClick: () => on.useDate(c) },
             caps.courtesy && { label: 'Dar dias de cortesia', onClick: () => on.courtesy(c) },
             caps.resync && { label: 'Sincronizar com o servidor', onClick: () => on.resync(c) },
             caps.block && { label: c.blocked ? 'Liberar' : 'Bloquear', danger: !c.blocked, onClick: () => on.block(c) },
@@ -273,44 +308,18 @@ function Item({ c, caps, latest, on }) {
             caps.purge && { label: 'Apagar de vez', danger: true, onClick: () => on.purge(c) },
           ]} />
         </div>
-      </header>
-      <div className="cl-grid">
-        <section className="cl-box">
-          <span className="cl-k"><Icon name="calendar" className="icon--xs" />Vencimento</span>
-          <b className="cl-v">{c.until ? br(c.until) : 'Sem data'}</b>
-          <span className="cl-bar"><i style={{ width: `${c.expired ? 0 : Math.max(0, Math.min(100, ((c.daysToExpire || 0) / 30) * 100))}%` }} /></span>
-        </section>
-        <section className="cl-box">
-          <span className="cl-k"><Icon name="package" className="icon--xs" />Pacote</span>
-          <b className="cl-v">{c.package || 'Não informado'}</b>
-          <span className="cl-s">{c.priceCents != null ? `${money(c.priceCents)}/mês` : c.server || 'Sem valor'}</span>
-        </section>
-        <section className="cl-box">
-          <span className="cl-k"><Icon name="monitor" className="icon--xs" />Telas</span>
-          {c.online == null ? <b className="cl-v">{c.screens} <small>contratada{c.screens === 1 ? '' : 's'}</small></b>
-            : <b className="cl-v">{c.unread ? '—' : c.online} <small>{c.unread ? 'servidor não respondeu' : `em uso de ${c.screens}`}</small></b>}
-          <span className="pc-dots" aria-hidden="true">{Array.from({ length: Math.min(c.screens, 10) }, (_, i) => <i key={i} className={i < c.online ? 'on' : ''} />)}</span>
-        </section>
-        <section className="cl-box">
-          <span className="cl-k"><Icon name="tv" className="icon--xs" />TV no DeltaTV</span>
-          {c.tvs.length ? <><b className="cl-v">{c.tvs.length === 1 ? '1 TV' : `${c.tvs.length} TVs`}</b>
-            <span className="cl-s">{onNow ? `${onNow} ligada${onNow > 1 ? 's' : ''} agora` : 'Nenhuma ligada agora'}</span>
-            {differs && <button type="button" className="cl-link pc-warn" onClick={() => on.useDate(c)}>Ficha vence {br(c.tvs.find((t) => t.clientId && t.dueDate !== c.until).dueDate)}. Corrigir</button>}</>
-            : <><b className="cl-v muted">Nenhuma</b>{!c.expired && <button type="button" className="cl-link" onClick={() => on.activate(c)}>Ativar numa TV</button>}</>}
-        </section>
       </div>
-      {c.tvs.length > 0 && (
-        <TvDrawer name={name} count={c.tvs.length} online={onNow}>
-          {c.tvs.map((t) => (t.row
-            ? <TvRow key={t.mac} t={t.row} latest={latest} row={on.tvRow(t.row)}>
-                <span className="cl-tv-meta">{t.clientId
-                  ? <span><Icon name="user" className="icon--xs" />{t.client}{t.dueDate ? ` · ficha vence ${br(t.dueDate)}` : ' · ficha sem vencimento'}</span>
-                  : <><span>Sem ficha no DeltaTV</span><button type="button" className="cl-link" onClick={() => on.card(t.row)}>Cadastrar</button></>}</span>
-              </TvRow>
-            : <div key={t.mac} className="cl-tv mono">{t.mac}</div>))}
-        </TvDrawer>
-      )}
-      {c.notes && c.notes !== c.name && <p className="cl-notes"><Icon name="pencil" className="icon--xs" />{c.notes}</p>}
+      {wrong && <p className="pr-note is-warn"><Icon name="circle-alert" className="icon--xs" /><span>No DeltaTV, a ficha vence {br(wrong.dueDate)}. <button type="button" className="cl-link" onClick={() => on.useDate(c)}>Corrigir</button></span></p>}
+      {c.notes && c.notes !== c.name && <p className="pr-note"><Icon name="pencil" className="icon--xs" />{c.notes}</p>}
+      <section id={id} className="pr-body" aria-label={`TVs de ${name}`} hidden={!isOpen}>
+        {isOpen && c.tvs.map((t) => (t.row
+          ? <TvLine key={t.mac} t={t.row} latest={latest} row={on.tvRow(t.row)}>
+              {t.clientId
+                ? <><b>{t.client}</b><span>{t.dueDate ? `Ficha vence ${br(t.dueDate)}` : 'Ficha sem vencimento'}</span></>
+                : <><span>Sem ficha no DeltaTV</span><button type="button" className="cl-link" onClick={() => on.card(t.row)}>Cadastrar</button></>}
+            </TvLine>
+          : <div key={t.mac} className="tvl mono">{t.mac}</div>))}
+      </section>
     </article>
   );
 }

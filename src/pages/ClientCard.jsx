@@ -154,16 +154,10 @@ export default function ClientCard({ c, latest, selected, onSelect, actions, tvB
   );
 }
 
-/** Gaveta das TVs de um cliente: com 2 ou mais começa fechada, para o cartão não ficar enorme. Com 1 TV, fica sempre à vista. */
+/** Gaveta das TVs de um cliente com 2 ou mais: começa fechada, para o cartão não ficar enorme. */
 export function TvDrawer({ name, count, online = 0, note = '', children }) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  if (count < 2) return (
-    <section className="cl-tvs" aria-label={`TVs de ${name}`}>
-      <div className="cl-sep"><span><Icon name="tv" className="icon--xs" />TV deste cliente</span></div>
-      {children}
-    </section>
-  );
   return (
     <section className="cl-tvs" aria-label={`TVs de ${name}`}>
       <button type="button" className={`cl-drawer${open ? ' is-open' : ''}`} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
@@ -207,6 +201,33 @@ export function TvRow({ t, latest, row, children }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+const QUICK = ['Cobrar na TV', 'Enviar mensagem'];
+/** Uma TV numa linha só (gaveta dos clientes de um painel). Os dois botões do dia a dia ficam à vista; o resto, no menu, com o que apaga por último. */
+export function TvLine({ t, latest, row, children }) {
+  const d = t.device;
+  const live = d || t.tv;
+  const [stText, stTone] = d ? STATUS[d.status] || [d.status, 'muted'] : [];
+  const all = [...row.items, ...row.buttons.filter((b) => !QUICK.includes(b.label))];
+  return (
+    <div className="tvl">
+      <span className="tvl-ico"><Icon name={PLATFORM_ICON[live?.platform] || 'tv'} />{live && <i className={`cl-dot ${live.online ? 'on' : ''}`} />}</span>
+      <div className="tvl-c">
+        <b>{PLATFORM[live?.platform] || live?.platform || 'TV'}{d && d.status !== 'active' && <Badge tone={stTone}>{stText}</Badge>}</b>
+        <span className={live?.online ? 'is-on' : ''}>{d?.playing ? `Assistindo ${d.playing}` : live?.online ? 'Ligada agora' : live?.lastSeenAt ? `Visto ${ago(live.lastSeenAt)}` : d ? 'Nunca conectou' : 'Sem lista'}</span>
+      </div>
+      <div className="tvl-c">
+        <Copyable text={t.mac} label="MAC" />
+        <span>{live?.appVersion ? <>App <AppVersion device={live} latest={latest} /></> : 'Versão não informada'}{d?.provider && `, ${d.provider}`}</span>
+      </div>
+      <div className="tvl-c">{children}</div>
+      <div className="tvl-act">
+        {row.buttons.filter((b) => QUICK.includes(b.label)).map((b) => <button key={b.label} type="button" className="btn small" onClick={b.onClick} title={b.title || b.label}><Icon name={b.icon} className="icon--sm" />{b.label}</button>)}
+        <RowActions label="Ações" compact items={[...all.filter((i) => i && !i.danger), ...all.filter((i) => i?.danger)]} />
+      </div>
     </div>
   );
 }
