@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { rp } from '../api.js';
 import { ago, dateTime } from '../format.js';
 import { Icon } from '../icons.jsx';
-import { Badge, Callout, Empty, Field, LoadError, Page, Stat, notifyChanged, useLoad, useUi } from '../ui.jsx';
+import { Badge, Callout, Empty, Field, LoadError, Page, notifyChanged, useLoad, useUi } from '../ui.jsx';
+import { removeDns } from './removeDns.js';
 
 const STATE = {
   healthy: ['Online', 'ok'], slow: ['Lento', 'warn'], down: ['Fora do ar', 'bad'],
@@ -39,100 +40,100 @@ function summary(p, slowMs) {
   return ['Ainda sem medição. Aguarde alguns minutos.', 'muted'];
 }
 
-/** Saúde dos DNS da conta. Atualiza sozinho a cada 30 s. */
+// Quem está com problema aparece primeiro.
+const RANK = { down: 0, suspect: 1, slow: 2, checking: 3, unknown: 4, healthy: 5 };
+const tvCount = (n) => `${n} TV${n === 1 ? '' : 's'}`;
+
+/** Saúde dos DNS da conta, com o que fazer em cada um. Atualiza sozinho a cada 30 s. */
 export default function DnsHealth() {
-  const { openDrawer } = useUi();
+  const { openDrawer, form, run, toast } = useUi();
   const load = useLoad(() => rp('/dns-health'));
   useEffect(() => { const t = setInterval(load.reload, 30000); return () => clearInterval(t); }, [load.reload]);
   const data = load.data;
-  const providers = data?.providers || [];
-  const counts = providers.reduce((a, p) => { const s = stateOf(p); a[s === 'healthy' ? 'ok' : s === 'down' ? 'down' : 'other'] += 1; return a; }, { ok: 0, down: 0, other: 0 });
+  const providers = [...(data?.providers || [])].sort((a, b) => RANK[stateOf(a)] - RANK[stateOf(b)]);
+  const down = providers.filter((p) => stateOf(p) === 'down').length;
+  const ok = providers.filter((p) => stateOf(p) === 'healthy').length;
+  const other = providers.length - ok - down;
   const falls7d = providers.reduce((n, p) => n + (p.outage7d?.falls || 0), 0);
   const live = providers.filter((p) => p.health?.latencyMs != null && stateOf(p) !== 'down');
   const avgLat = live.length ? live.reduce((n, p) => n + p.health.latencyMs, 0) / live.length : null;
   const details = (p) => openDrawer({ kicker: 'Saúde do DNS', title: p.name, meta: p.baseUrl, body: () => <Detail provider={p} slowMs={data?.slowMs} /> });
   const migrate = (p) => openDrawer({ kicker: 'Migrar TVs', title: `Tirar TVs de “${p.name}”`, meta: p.baseUrl,
     body: ({ close }) => <Migrate from={p} providers={providers} close={close} onDone={load.reload} /> });
+  const remove = async (p) => {
+    const text = (id) => { const x = providers.find((o) => o.id === id); return x && STATE[stateOf(x)][0].toLowerCase(); };
+    if (await removeDns({ form, run, toast }, p, text)) { load.reload(); notifyChanged(); }
+  };
+  const say = down ? `${down} fora do ar${other ? ` e ${other} com atenção` : ''}` : other ? `${other} com atenção` : 'todos no ar';
 
   return (
-    <Page title="Saúde da DNS" sub="Como estão os seus servidores agora e nos últimos dias: quedas, lentidão, tempo fora do ar e quantas TVs dependem de cada um."
+    <Page title="Saúde da DNS" sub="Veja qual servidor está com problema e resolva aqui mesmo: migre as TVs para outro DNS ou apague o que não usa mais."
       actions={<button type="button" className="btn" onClick={load.reload}><Icon name="refresh-cw" />Atualizar</button>}>
       <LoadError load={load} />
       {data && !data.monitorEnabled && <Callout tone="warn">O monitor automático está desligado neste servidor. Os dados abaixo podem estar desatualizados.</Callout>}
       {data?.alerts?.some((a) => !a.resolvedAt) && <Callout tone="danger" icon="circle-alert">Várias TVs relataram falhas em: {[...new Set(data.alerts.filter((a) => !a.resolvedAt).map((a) => a.name))].join(', ')}.</Callout>}
 
       {providers.length > 0 && (
-        <div className="stats stats--4 dnsh-stats">
-          <Stat label="DNS funcionando" value={`${counts.ok} de ${providers.length}`} hint={counts.down ? `${counts.down} fora do ar${counts.other ? ` · ${counts.other} com atenção` : ''}` : counts.other ? `${counts.other} com atenção` : 'Todos no ar'} tone={counts.down ? 'danger' : counts.other ? 'neutral' : 'ok'} />
-          <Stat label="TVs usando seus DNS" value={data?.totals?.tvs ?? '—'} hint={data?.totals ? `${data.totals.online} online agora` : ''} />
-          <Stat label="Quedas em 7 dias" value={falls7d} hint={falls7d ? `Somando ${minutes(providers.reduce((n, p) => n + (p.outage7d?.downMinutes || 0), 0))} fora do ar` : 'Nenhuma queda'} tone={falls7d ? 'danger' : 'ok'} />
-          <Stat label="Resposta média" value={avgLat != null ? ms(avgLat) : '—'} hint={data?.slowMs ? `Lento acima de ${ms(data.slowMs)}` : ''} />
+        <div className="card hm-nums dns-nums">
+          <Num label="DNS funcionando" value={`${ok} de ${providers.length}`} hint={say} tone={down ? 'is-bad' : other ? '' : 'is-on'} />
+          <Num label="TVs usando seus DNS" value={data?.totals?.tvs ?? '—'} hint={data?.totals ? `${data.totals.online} online agora` : ''} />
+          <Num label="Quedas em 7 dias" value={falls7d} hint={falls7d ? `${minutes(providers.reduce((n, p) => n + (p.outage7d?.downMinutes || 0), 0))} fora do ar` : 'nenhuma queda'} tone={falls7d ? 'is-bad' : ''} />
+          <Num label="Resposta média" value={avgLat != null ? ms(avgLat) : '—'} hint={data?.slowMs ? `lento acima de ${ms(data.slowMs)}` : ''} />
         </div>
       )}
 
-      {data && !providers.length && <div className="card"><Empty icon="server" title="Nenhum DNS cadastrado" text="Cadastre um DNS em “DNS e códigos”." /></div>}
+      {data && !providers.length && <div className="card"><Empty icon="server" title="Nenhum DNS cadastrado" text="Cadastre um DNS em “Servidores e códigos”." /></div>}
       {!data && !load.error && <p className="muted">Carregando…</p>}
 
       <div className="dnsh-list">
-        {providers.map((p) => <ServerCard key={p.id} p={p} slowMs={data?.slowMs} auto={data?.autoPriority} onDetails={() => details(p)}
-          onMigrate={providers.length > 1 && p.tvs?.total > 0 ? () => migrate(p) : null} />)}
+        {providers.map((p) => <ServerCard key={p.id} p={p} slowMs={data?.slowMs} auto={data?.autoPriority}
+          onDetails={() => details(p)} onMigrate={() => migrate(p)} onRemove={() => remove(p)} />)}
       </div>
     </Page>
   );
 }
 
-function ServerCard({ p, slowMs, auto, onDetails, onMigrate }) {
+const Num = ({ label, value, hint, tone = '' }) => <div className="hm-num"><span>{label}</span><b className={tone}>{value}</b><small>{hint}</small></div>;
+
+function ServerCard({ p, slowMs, auto, onDetails, onMigrate, onRemove }) {
   const s = stateOf(p);
   const [label, tone] = STATE[s] || STATE.unknown;
   const [text, textTone] = summary(p, slowMs);
   const a = p.availability || {};
+  const tvs = p.tvs?.total;
   return (
-    <article className={`card dnsh-card is-${s}`}>
-      <header className="dnsh-head">
-        <div className="dnsh-title">
-          <span className={`dnsh-dot is-${s}`} aria-hidden="true" />
-          <div><h2>{p.name}</h2><span className="muted mono">{p.baseUrl}</span></div>
+    <article className={`card dns-card is-${s}`} aria-label={p.name}>
+      <header className="dns-head">
+        <span className={`dnsh-dot is-${s}`} aria-hidden="true" />
+        <div className="dns-name">
+          <h2>{p.name}<Badge tone={tone}>{label}</Badge>{p.status === 'disabled' && <Badge>Desativado</Badge>}</h2>
+          <span>{p.baseUrl}</span>
         </div>
-        <div className="dnsh-badges">
-          {p.effectivePriority && <span className="dnsh-order" title={auto ? 'Ordem automática: o mais rápido e estável vem primeiro' : 'Ordem em que as TVs tentam os DNS'}>{p.effectivePriority}º na fila</span>}
-          <Badge tone={tone}>{label}</Badge>
+        <div className="dns-act">
+          {tvs !== 0 && <button type="button" className={`btn${s === 'down' ? ' primary' : ''}`} onClick={onMigrate}><Icon name="arrow-right" />{tvs ? `Migrar ${tvCount(tvs)}` : 'Migrar TVs'}</button>}
+          <button type="button" className="btn dns-del" onClick={onRemove}><Icon name="trash-2" />Apagar DNS</button>
+          <button type="button" className="btn" onClick={onDetails}><Icon name="activity" />Histórico</button>
         </div>
       </header>
-      <p className={`dnsh-say tone-${textTone}`}>{text}</p>
+      <p className={`dns-say tone-${textTone}`}>{text}{p.health?.lastError && <> Último erro: <b>{p.health.lastError}</b></>}</p>
 
-      <div className="dnsh-metrics">
-        <Metric label="Resposta agora" value={s === 'down' ? '—' : ms(p.health?.latencyMs)}
-          hint={p.live?.pingMs != null ? `Ping ${ms(p.live.pingMs)}` : p.health?.lastCheckedAt ? `Medido ${ago(p.health.lastCheckedAt)}` : ''}
+      <div className="dns-facts">
+        <Metric label="TVs neste DNS" value={tvs ?? '—'} hint={tvs ? `${p.tvs.online} online agora` : tvs === 0 ? 'nenhuma para migrar' : ''} />
+        <Metric label="Resposta agora" value={s === 'down' ? 'Sem resposta' : ms(p.health?.latencyMs)} hint={s !== 'down' && p.live?.pingMs != null ? `ping ${ms(p.live.pingMs)}` : ''}
           tone={s === 'down' ? 'bad' : p.health?.latencyMs > (slowMs || 1200) ? 'warn' : ''} />
-        <Metric label="No ar (24 h)" value={pct(a['24h'])} hint={`7 dias ${pct(a['7d'])} · 30 dias ${pct(a['30d'])}`}
+        <Metric label="No ar em 24 h" value={pct(a['24h'])} hint={`${pct(a['7d'])} em 7 dias`}
           tone={a['24h']?.percent != null && a['24h'].percent < 98 ? (a['24h'].percent < 90 ? 'bad' : 'warn') : ''} />
-        <Metric label="Quedas" value={`${p.outage24h?.falls ?? 0} hoje`} hint={`${p.outage7d?.falls ?? 0} em 7 dias${p.outage7d?.lastFallAt ? ` · última ${ago(p.outage7d.lastFallAt)}` : ''}`}
-          tone={p.outage24h?.falls ? 'bad' : ''} />
-        <Metric label="Fora do ar" value={minutes(p.outage24h?.downMinutes)} hint={`${minutes(p.outage7d?.downMinutes)} em 7 dias`} tone={p.outage24h?.downMinutes ? 'bad' : ''} />
-        <Metric label="TVs neste DNS" value={p.tvs?.total ?? 0} hint={`${p.tvs?.online ?? 0} online agora`} />
+        <Metric label="Quedas em 24 h" value={p.outage24h?.falls ?? 0} hint={p.outage24h?.downMinutes ? `${minutes(p.outage24h.downMinutes)} fora do ar` : `${p.outage7d?.falls ?? 0} em 7 dias`} tone={p.outage24h?.falls ? 'bad' : ''} />
       </div>
 
       <HourStrip hours={p.hours} from={p.hoursFrom} />
-
-      {(p.health?.lastError || (s === 'down' && p.health?.lastGoodAt)) && (
-        <div className="dnsh-error">
-          <Icon name="circle-alert" />
-          <span>{p.health?.lastError ? <>Último erro: <b>{p.health.lastError}</b></> : null}{p.health?.lastGoodAt && s !== 'healthy' ? ` · Funcionou pela última vez ${ago(p.health.lastGoodAt)}` : ''}</span>
-        </div>
-      )}
-      <footer className="dnsh-foot">
-        <span className="muted">{p.health?.lastCheckedAt ? `Última medição ${ago(p.health.lastCheckedAt)}` : 'Sem medição ainda'}</span>
-        <div className="btn-row">
-          {onMigrate && <button type="button" className={`btn ${s === 'down' ? 'primary' : ''}`} onClick={onMigrate}><Icon name="arrow-right" />Migrar TVs</button>}
-          <button type="button" className="btn" onClick={onDetails}><Icon name="activity" />Ver gráfico e histórico</button>
-        </div>
-      </footer>
+      <p className="dns-foot">{p.health?.lastCheckedAt ? `Última medição ${ago(p.health.lastCheckedAt)}.` : 'Sem medição ainda.'}{p.effectivePriority && ` ${p.effectivePriority}º na fila${auto ? ' automática' : ''}: a ordem em que as TVs tentam os DNS.`}</p>
     </article>
   );
 }
 
 const Metric = ({ label, value, hint, tone }) => (
-  <div className={`dnsh-metric ${tone ? `tone-${tone}` : ''}`}><span>{label}</span><b>{value}</b>{hint && <small>{hint}</small>}</div>
+  <div className={tone ? `tone-${tone}` : undefined}><span>{label}</span><b>{value}</b><small>{hint}</small></div>
 );
 
 /** 24 barrinhas, uma por hora: verde no ar, amarelo lento, vermelho com falhas, cinza sem medição. */
@@ -258,7 +259,7 @@ const HEALTH_TXT = { healthy: 'Online', slow: 'Lento', down: 'Fora do ar', suspe
 
 function Migrate({ from, providers, close, onDone }) {
   const { toast } = useUi();
-  const targets = providers.filter((x) => x.id !== from.id);
+  const targets = providers.filter((x) => x.id !== from.id && x.status !== 'disabled');
   const best = [...targets].sort((a, b) => (stateOf(a) === 'healthy' ? 0 : stateOf(a) === 'down' ? 2 : 1) - (stateOf(b) === 'healthy' ? 0 : stateOf(b) === 'down' ? 2 : 1))[0];
   const [toId, setToId] = useState(best?.id || '');
   const [mode, setMode] = useState('all');
@@ -296,6 +297,17 @@ function Migrate({ from, providers, close, onDone }) {
   };
   const moveCodesOf = () => { const ids = [...new Set((preview?.selected?.blocked || []).map((b) => b.codeId).filter(Boolean))]; setCodes(ids); setMode('codes'); };
 
+  if (!targets.length) return (
+    <div className="mig">
+      <div className="mig-done">
+        <Icon name="server" className="icon--xl" />
+        <h3>Falta um DNS para receber as TVs</h3>
+        <p>Você não tem outro DNS ativo. Cadastre ou ative outro em “Servidores e códigos” e volte aqui para migrar.</p>
+      </div>
+      <a className="btn primary" href="#/codigos" onClick={close}>Ir para Servidores e códigos</a>
+    </div>
+  );
+
   if (done) {
     return (
       <div className="mig">
@@ -324,7 +336,7 @@ function Migrate({ from, providers, close, onDone }) {
 
       <Field label="Para qual DNS?">
         <select value={toId} onChange={(e) => setToId(e.target.value)}>
-          {targets.map((x) => <option key={x.id} value={x.id}>{x.name} — {HEALTH_TXT[stateOf(x)] || ''}{x.health?.latencyMs != null && stateOf(x) !== 'down' ? ` · ${ms(x.health.latencyMs)}` : ''}</option>)}
+          {targets.map((x) => <option key={x.id} value={x.id}>{x.name} ({(HEALTH_TXT[stateOf(x)] || '').toLowerCase()}{x.health?.latencyMs != null && stateOf(x) !== 'down' ? `, ${ms(x.health.latencyMs)}` : ''})</option>)}
         </select>
       </Field>
       {destDown && <Callout tone="danger" icon="circle-alert">“{to?.name}” está fora do ar agora. Escolha outro DNS.</Callout>}

@@ -3,8 +3,9 @@ import { rp } from '../api.js';
 const tvsText = (n) => `${n} TV${n === 1 ? '' : 's'}`;
 const STAY = 'stay';
 
-/** Janela de excluir um DNS. Sem TV: apaga direto, com o código dele. Com TVs: pede para onde elas vão. Devolve true se apagou. */
-export async function removeDns({ form, run, toast }, p) {
+/** Janela de excluir um DNS. Sem TV: apaga direto, com o código dele. Com TVs: pede para onde elas vão. Devolve true se apagou.
+ *  `stateText(id)` (opcional): situação de cada DNS, para não mandar as TVs a um que também está fora do ar. */
+export async function removeDns({ form, run, toast }, p, stateText = null) {
   const info = await run(() => rp(`/providers/${p.id}/deletion-preview`));
   if (!info) return false;
   const tvs = info.liveActivations + (info.codeActivations || 0);
@@ -18,7 +19,7 @@ export async function removeDns({ form, run, toast }, p) {
   } : others.length ? {
     title: 'Apagar DNS e migrar as TVs', submit: 'Apagar DNS', cancel: 'Cancelar', danger: true,
     text: `${tvsText(tvs)} ${tvs === 1 ? 'usa' : 'usam'} o DNS “${p.name}”. Escolha para onde ${tvs === 1 ? 'ela vai' : 'elas vão'} antes de apagar.`,
-    fields: [{ name: 'to', label: 'Migrar as TVs para', required: true, options: [['', 'Escolha o DNS…'], ...others.map((o) => [o.id, o.name]), [STAY, 'Não migrar (as TVs podem ficar sem canais)']],
+    fields: [{ name: 'to', label: 'Migrar as TVs para', required: true, options: [['', 'Escolha o DNS…'], ...others.map((o) => [o.id, stateText?.(o.id) ? `${o.name} (${stateText(o.id)})` : o.name]), [STAY, 'Não migrar (as TVs podem ficar sem canais)']],
       hint: 'O usuário e a senha dos clientes não mudam: precisam existir também no DNS escolhido.' }],
     onSubmit: (v) => { to = others.find((o) => o.id === v.to) || null; return remove(to?.id || null); },
   } : {
