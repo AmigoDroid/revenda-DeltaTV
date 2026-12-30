@@ -14,7 +14,7 @@ import PanelTypes, { shortLabel } from './PanelTypes.jsx';
 const PLACEHOLDER = {
   xui: 'http://painel.com:8080/CodigoDeAcesso/', xtream: 'http://painel.com:25500', sigma: 'https://seupainel.sigmab.pro', sigma_login: 'https://seupainel.sigmab.pro',
   chatbot: 'https://painel.com/api/…/renovar', client_api: 'https://painel.com/api', activation: 'https://painel.com/api/api.php',
-  neey: 'https://painel.neeyimports.sbs', login: 'https://painel.exemplo.com',
+  neey: 'https://painel.neeyimports.sbs', deadpool: 'https://deadpool.sbs', login: 'https://painel.exemplo.com',
   custom: 'https://painel.com/api/renovar?user={username}&meses={months}&token=SEU_TOKEN',
 };
 
@@ -213,7 +213,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
         {guide && f.type === 'sigma' && <TokenSteps url={f.url.trim()} />}
         {urlField}
         {has('userId') && <Field label={def.labels.userId} icon="user"><input value={f.userId} onChange={set('userId')} required spellCheck={false} autoCapitalize="none" autoComplete="off" maxLength={80} /></Field>}
-        {has('apiKey') && <Secret label={def.labels.apiKey} hint={keep('apiKey')} icon={['neey', 'login', 'sigma_login'].includes(f.type) ? 'lock' : 'key-round'} value={f.apiKey} onChange={set('apiKey')} required={!kept.apiKey} />}
+        {has('apiKey') && <Secret label={def.labels.apiKey} hint={keep('apiKey')} icon={['neey', 'login', 'deadpool', 'sigma_login'].includes(f.type) ? 'lock' : 'key-round'} value={f.apiKey} onChange={set('apiKey')} required={!kept.apiKey} />}
         {has('secret') && <Secret label={def.labels.secret} hint={keep('secret')} value={f.secret} onChange={set('secret')} required={!kept.secret} />}
         {f.type === 'login' && (f.url ? /^http:/i.test(f.url.trim()) : saved?.insecure) && <Callout>Este endereço usa http, sem cadeado: a sua senha do painel vai sem proteção pela internet. Se o painel abrir com https://, use esse.</Callout>}
         {has('bouquets') && <Field label={def.labels.bouquets} hint="Ex.: 1, 2, 5. São os canais que um cliente criado por aqui recebe."><input value={f.bouquets} onChange={set('bouquets')} spellCheck={false} maxLength={300} /></Field>}
