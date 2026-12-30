@@ -47,19 +47,28 @@ export default function WhatsApp() {
 
 /** Em que pé estão as fotos, em uma frase. */
 function photosNow(s) {
-  if (!(s.found + s.none + s.failed + s.waiting)) return <>Nenhum cliente consultado ainda. Abra <a href="#/clientes">Clientes e TVs</a> para começar.</>;
-  const more = s.paused ? ' O WhatsApp parou de responder. Tentamos de novo em até 10 minutos.' : s.dayLimit ? ' O limite de hoje acabou. Continua amanhã.' : s.waiting ? ` Faltam consultar: ${s.waiting}.` : '';
+  if (!(s.found + s.none + s.failed + s.waiting)) return <>Nenhum cliente consultado ainda. A busca começa sozinha em alguns minutos, ou na hora se você abrir <a href="#/clientes">Clientes e TVs</a>.</>;
+  const left = s.waiting ? ` Faltam consultar: ${s.waiting}.` : '';
+  const more = s.paused ? ' O WhatsApp parou de responder. Tentamos de novo em até 10 minutos.'
+    : !left ? '' : s.dayLimit ? `${left} Por hoje chega, para proteger o seu número. Continua amanhã.` : `${left} Vai aos poucos e pode levar alguns dias.`;
   return <><b>Resultado até agora:</b> {s.found} com foto, {s.none} sem foto ou com a foto escondida, {s.failed} sem resposta.{more}</>;
 }
 
-/** Liga e desliga as fotos de perfil em Clientes e TVs. Vale na hora; nasce desligado. */
+/** Liga e desliga as fotos de perfil em Clientes e TVs. Vale na hora; já vem ligado. */
 function Photos({ d, onSaved }) {
   const { toast } = useUi();
   const [busy, setBusy] = useState(false);
   const on = Boolean(d.bot?.settings?.photos);
+  const live = on && d.bot?.status === 'connected' && d.bot.photoStats;
+  const refresh = async () => {
+    setBusy(true);
+    try { await rp('/whatsapp/photos/refresh', { method: 'POST' }); toast('Certo. As fotos vão ser atualizadas aos poucos, para proteger o seu número.'); onSaved(); }
+    catch (ex) { toast(ex.message, 'bad'); }
+    finally { setBusy(false); }
+  };
   const toggle = async () => {
     setBusy(true);
-    try { await rp('/whatsapp/settings', { method: 'PUT', body: { photos: !on } }); toast(on ? 'Fotos desligadas.' : 'Fotos ligadas. Elas aparecem aos poucos em Clientes e TVs.'); onSaved(); }
+    try { await rp('/whatsapp/settings', { method: 'PUT', body: { photos: !on } }); toast(on ? 'Fotos desligadas.' : 'Fotos ligadas.'); onSaved(); }
     catch (ex) { toast(ex.message, 'bad'); }
     finally { setBusy(false); }
   };
@@ -67,10 +76,12 @@ function Photos({ d, onSaved }) {
     <section className="card wa-photos">
       <div>
         <h2>Fotos dos clientes</h2>
-        <p>Mostra a foto de perfil do WhatsApp ao lado do nome em <a href="#/clientes">Clientes e TVs</a>. As fotos não ficam guardadas. Quem escondeu a foto ou não tem uma continua com as iniciais.</p>
-        <p><b>Antes de ligar:</b> o seu número consulta o WhatsApp aos poucos, com limite por dia. Mesmo assim, consultas automáticas podem aumentar o risco de bloqueio do número.</p>
+        <p>Mostra a foto de perfil do WhatsApp ao lado do nome em <a href="#/clientes">Clientes e TVs</a>. Se o cliente trocar a foto, ela muda aqui quando ele mandar mensagem. Quem escondeu a foto ou não tem uma continua com as iniciais.</p>
+        <p>Guardamos só o link, nunca a foto. O seu número consulta cada cliente uma vez só, aos poucos. Mesmo assim, consultas automáticas podem aumentar o risco de bloqueio do número. Se preferir, desligue.</p>
         {on && d.bot?.status !== 'connected' && <p className="wa-photos-off">Conecte o número acima para as fotos aparecerem.</p>}
-        {on && d.bot?.status === 'connected' && d.bot.photoStats && <p className="wa-photos-now">{photosNow(d.bot.photoStats)}</p>}
+        {live && <p className="wa-photos-now">{photosNow(live)}</p>}
+        {live && <div className="wa-photos-do"><button type="button" className="btn" disabled={busy || Boolean(live.nextRefreshAt)} onClick={refresh}><Icon name="refresh-cw" /> Atualizar fotos</button>
+          <span>{live.nextRefreshAt ? `Você pode atualizar de novo em ${day(live.nextRefreshAt)}.` : 'Confere de novo a foto de todos, aos poucos. Dá para usar uma vez por semana.'}</span></div>}
       </div>
       <label className="wa-switch"><input type="checkbox" checked={on} disabled={busy} onChange={toggle} /> {on ? 'Ligadas' : 'Desligadas'}</label>
     </section>

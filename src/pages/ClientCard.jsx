@@ -43,7 +43,7 @@ function Copyable({ text, label }) {
 /** Foto do WhatsApp; se o link venceu ou não abriu, ficam as iniciais. O WhatsApp não recebe o endereço do painel. */
 function Photo({ url }) {
   const [bad, setBad] = useState('');
-  return url && bad !== url ? <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(url)} /> : null;
+  return url && bad !== url ? <img src={url} alt="" decoding="async" referrerPolicy="no-referrer" onError={() => setBad(url)} /> : null;
 }
 
 /** Um cliente numa linha: quem é, vencimento, valor e TVs. As TVs dele abrem numa gaveta logo abaixo. */
