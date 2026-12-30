@@ -64,7 +64,7 @@ export function useClientActions(done) {
 }
 
 /** Clientes e TVs numa lista só: o cadastro do cliente e o aparelho (online, assistindo, ações) na mesma linha. */
-const SUB_FILTER = { 'em-teste': 'trial', 'teste-acabou': 'trial_ended', vencidos: 'overdue' };
+const SUB_FILTER = { 'em-teste': 'trial', 'teste-acabou': 'trial_ended', vencidos: 'overdue', 'a-vencer': 'due_soon' };
 const trialMessage = (c) => `Oi${c.name && !c.name.startsWith('Teste ') ? ` ${c.name.split(' ')[0]}` : ''}! Seu teste grátis acabou. Gostou? Posso liberar o acesso completo agora mesmo.`;
 
 export default function Clients({ me, reload, sub }) {
