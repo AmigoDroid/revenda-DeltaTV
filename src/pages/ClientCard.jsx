@@ -40,8 +40,14 @@ function Copyable({ text, label }) {
   );
 }
 
+/** Foto do WhatsApp; se o link venceu ou não abriu, ficam as iniciais. O WhatsApp não recebe o endereço do painel. */
+function Photo({ url }) {
+  const [bad, setBad] = useState('');
+  return url && bad !== url ? <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(url)} /> : null;
+}
+
 /** Um cliente numa linha: quem é, vencimento, valor e TVs. As TVs dele abrem numa gaveta logo abaixo. */
-export default function ClientRow({ c, latest, selected, onSelect, actions, tvButtons = [], waText = '', onOpen, onRenew, onCharge, onConvert, onEdit, onActivate, onMigrate, onAddDevice, deviceRow }) {
+export default function ClientRow({ c, photo = null, latest, selected, onSelect, actions, tvButtons = [], waText = '', onOpen, onRenew, onCharge, onConvert, onEdit, onActivate, onMigrate, onAddDevice, deviceRow }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const [tone, phrase, under] = dueInfo(c);
@@ -64,7 +70,7 @@ export default function ClientRow({ c, latest, selected, onSelect, actions, tvBu
       <div className="pr-row">
         <div className="pr-id">
           {c.clientId ? <input type="checkbox" className="cl-check" aria-label={`Marcar ${name}`} checked={selected} onChange={onSelect} /> : <span className="cl-check" />}
-          <span className="cl-avatar" aria-hidden="true">{c.clientId ? initials(c.name) : <Icon name="tv" />}{(many || one) && <i className={`cl-dot ${onCount ? 'on' : ''}`} />}</span>
+          <span className="cl-avatar" aria-hidden="true">{c.clientId ? initials(c.name) : <Icon name="tv" />}<Photo url={photo} />{(many || one) && <i className={`cl-dot ${onCount ? 'on' : ''}`} />}</span>
           <div className="pr-who">
             <div className="pr-name">
               <button type="button" className="cl-name" onClick={onOpen} title="Ver detalhes">{name}</button>

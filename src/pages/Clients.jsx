@@ -9,6 +9,7 @@ import { useActivate } from './activate.jsx';
 import { useTvMenu } from './tvMenu.jsx';
 import ClientRow from './ClientCard.jsx';
 import { useMerge } from './MergeClients.jsx';
+import { usePhotos } from '../photos.js';
 
 /** Mesmo dia no mês seguinte (31/jan → 28/fev), a partir do vencimento ou de hoje. */
 export function nextMonth(dueDate) {
@@ -92,6 +93,7 @@ export default function Clients({ me, reload, sub }) {
   const { edit, renew, convert, migrateDns, chargeOnTv, items, tvButtons, deviceRow } = useTvMenu(done, { onRemoved: (c) => setSel((m) => { const n = new Map(m); n.delete(c.mac); return n; }) });
   const { form, run, toast } = useUi();
   const rows = list.data?.data || [];
+  const photoOf = usePhotos(rows);
   const toggleSel = (c) => setSel((m) => { const n = new Map(m); if (n.has(c.mac)) n.delete(c.mac); else n.set(c.mac, c); return n; });
   const pageSelectable = rows.filter((c) => c.clientId);
   const allOnPage = pageSelectable.length > 0 && pageSelectable.every((c) => sel.has(c.mac));
@@ -181,7 +183,7 @@ export default function Clients({ me, reload, sub }) {
             ? <Empty icon="search-x" title="Nenhum cliente encontrado" text="Mude a busca ou os filtros." />
             : <Empty icon="users" title="Nenhum cliente por aqui" text='Use "Ativar TV e cadastrar cliente" para começar.' />)
             : rows.map((c) => (
-              <ClientRow key={c.mac} c={c} latest={list.data?.latestVersions} selected={sel.has(c.mac)} onSelect={() => toggleSel(c)}
+              <ClientRow key={c.mac} c={c} photo={photoOf(c.clientId)} latest={list.data?.latestVersions} selected={sel.has(c.mac)} onSelect={() => toggleSel(c)}
                 actions={items(c)} tvButtons={tvButtons(c)} onOpen={() => details.record({ mac: c.mac, deviceId: c.device?.id, title: c.name || c.mac, kicker: 'Cliente e TV' })}
                 onRenew={() => renew(c)} onCharge={appRenew && c.clientId && (c.device || c.devices?.some((t) => t.device)) ? () => chargeOnTv(c) : null}
                 onConvert={c.isTrial && c.clientId ? () => convert(c) : null} waText={c.isTrial ? trialMessage(c) : ''} onEdit={() => edit(c)} onActivate={() => activate(c.mac, c)}

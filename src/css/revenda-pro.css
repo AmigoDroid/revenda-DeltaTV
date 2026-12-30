@@ -1208,3 +1208,6 @@ a.hm-num:hover { background: color-mix(in srgb, var(--surface-2) 50%, transparen
 @media (max-width: 380px) { .cr .pr-act > *:first-child { padding-inline: 10px; } .cr .pr-tvs { gap: 5px; padding-inline: 8px; } .cr .pr-tvs span { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 721px) and (max-width: 900px) { .hm-num { padding: 15px 14px; } .hm-num b { font-size: 21px; } }
 @media (max-width: 350px) { .hm-num { padding: 12px 11px; } .hm-num b { font-size: 18px; } }
+.cl-avatar > img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.wa-photos { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px 28px; padding: 18px 20px; } .wa-photos h2 { margin: 0 0 4px; font-size: 16px; font-weight: 700; } .wa-photos p { margin: 0 0 6px; max-width: 78ch; font-size: 14px; color: var(--text-2); } .wa-photos p:last-child { margin: 0; } .wa-photos .wa-switch { flex: none; } .wa-photos-off { color: var(--warn) !important; font-weight: 600; }
+@media (max-width: 640px) { .wa-photos { flex-direction: column; } }

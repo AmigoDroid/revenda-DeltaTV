@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { rp } from '../api.js';
 import { ago, dateTime, day, money } from '../format.js';
+import { useFeature } from '../features.jsx';
 import { Icon } from '../icons.jsx';
 import { Badge, Callout, Field, LoadError, Page, useLoad, useUi } from '../ui.jsx';
 import TvLinks from './TvLinks.jsx';
@@ -18,6 +19,7 @@ export default function WhatsApp() {
   const load = useLoad(() => rp('/whatsapp'));
   const d = load.data;
   const status = d?.bot?.status || 'disconnected';
+  const photos = useFeature('fotos-whatsapp');
 
   return (
     <Page title="WhatsApp" sub="Conecte o seu número e o bot atende sozinho: oferece o menu, gera o teste grátis e chama você quando o cliente pede.">
@@ -35,10 +37,35 @@ export default function WhatsApp() {
           <Activity d={d} onChange={load.reload} />
         </div>
       )}
+      {d?.configured && photos && <Photos d={d} onSaved={load.reload} />}
       {d?.configured && <TvLinks />}
       {d?.configured && <Renew d={d} onChange={load.reload} />}
       {d?.configured && <Settings d={d} onSaved={load.reload} />}
     </Page>
+  );
+}
+
+/** Liga e desliga as fotos de perfil em Clientes e TVs. Vale na hora; nasce desligado. */
+function Photos({ d, onSaved }) {
+  const { toast } = useUi();
+  const [busy, setBusy] = useState(false);
+  const on = Boolean(d.bot?.settings?.photos);
+  const toggle = async () => {
+    setBusy(true);
+    try { await rp('/whatsapp/settings', { method: 'PUT', body: { photos: !on } }); toast(on ? 'Fotos desligadas.' : 'Fotos ligadas. Elas aparecem aos poucos em Clientes e TVs.'); onSaved(); }
+    catch (ex) { toast(ex.message, 'bad'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section className="card wa-photos">
+      <div>
+        <h2>Fotos dos clientes</h2>
+        <p>Mostra a foto de perfil do WhatsApp ao lado do nome em <a href="#/clientes">Clientes e TVs</a>. As fotos não ficam guardadas. Quem escondeu a foto ou não tem uma continua com as iniciais.</p>
+        <p><b>Antes de ligar:</b> o seu número consulta o WhatsApp aos poucos, com limite por dia. Mesmo assim, consultas automáticas podem aumentar o risco de bloqueio do número.</p>
+        {on && d.bot?.status !== 'connected' && <p className="wa-photos-off">Conecte o número acima para as fotos aparecerem.</p>}
+      </div>
+      <label className="wa-switch"><input type="checkbox" checked={on} disabled={busy} onChange={toggle} /> {on ? 'Ligadas' : 'Desligadas'}</label>
+    </section>
   );
 }
 
