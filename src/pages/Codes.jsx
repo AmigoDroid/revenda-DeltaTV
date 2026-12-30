@@ -3,6 +3,7 @@ import { rp } from '../api.js';
 import { day } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, CopyButton, Page, RowActions, Table, useLoad, useUi } from '../ui.jsx';
+import { STATE, stateOf } from './DnsHealth.jsx';
 import { MoreCodes, ownCodes } from './MoreCodes.jsx';
 import { removeDns } from './removeDns.js';
 import TrialGenerator from './TrialGenerator.jsx';
@@ -22,6 +23,15 @@ export default function Codes() {
     const orphans = live.filter((c) => !providers.data.some((p) => p.id === c.providerId)).map((c) => ({ id: c.id, provider: null, code: c }));
     return [...rows, ...orphans];
   });
+
+  // Situação de cada DNS, a mesma da aba Saúde. Sem ela, a tabela continua igual.
+  const health = useLoad(() => rp('/dns-health').catch(() => null));
+  const stateBadge = (id) => {
+    const h = health.data?.providers?.find((x) => x.id === id);
+    if (!h) return null;
+    const [label, tone] = STATE[stateOf(h)] || STATE.unknown;
+    return <a href="#/codigos/saude" title="Ver na Saúde da DNS"><Badge tone={tone}>{label}</Badge></a>;
+  };
 
   const editServer = async (p) => {
     if (await form({
@@ -77,7 +87,7 @@ export default function Codes() {
         <button type="button" className="btn primary" onClick={() => editServer()}><Icon name="plus" />Novo DNS</button>
       </>}>
       <Table load={list} rows={list.data || []} emptyIcon="server" emptyTitle="Nenhum DNS cadastrado" emptyText="Comece pelo botão Novo DNS." columns={[
-        ['Servidor', (r) => r.provider ? <div className="cell-person"><b>{r.provider.name}</b>{r.provider.status === 'disabled' && <Badge tone="bad">Desativado</Badge>}</div> : <span className="muted">Sem DNS</span>],
+        ['Servidor', (r) => r.provider ? <div className="cell-person"><b>{r.provider.name}</b>{r.provider.status === 'disabled' ? <Badge tone="bad">Desativado</Badge> : stateBadge(r.provider.id)}</div> : <span className="muted">Sem DNS</span>],
         ['Endereço', (r) => <span className="mono">{r.provider?.baseUrl || '—'}</span>],
         ['Código', (r) => r.code
           ? <><span className="btn-row"><b className="code">{r.code.code}</b><CopyButton text={r.code.code} label="" aria={`Copiar código ${r.code.code}`} className="small ghost" /></span><MoreCodes codes={r.more} /></>

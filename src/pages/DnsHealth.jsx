@@ -1,16 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { rp } from '../api.js';
+import { useFeature } from '../features.jsx';
 import { ago, dateTime } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, Callout, Empty, Field, LoadError, Page, notifyChanged, useLoad, useUi } from '../ui.jsx';
+import { ownCodes } from './MoreCodes.jsx';
 import { removeDns } from './removeDns.js';
 
-const STATE = {
+export const STATE = {
   healthy: ['Online', 'ok'], slow: ['Lento', 'warn'], down: ['Fora do ar', 'bad'],
   suspect: ['Instável', 'warn'], checking: ['Verificando', 'info'], unknown: ['Aguardando medição', 'muted'],
 };
 const EVENT = { healthy: 'Voltou ao normal', slow: 'Ficou lento', down: 'Caiu', suspect: 'Falhou uma vez', checking: 'Voltou a responder', unknown: 'Sem medição' };
-const stateOf = (p) => p.health?.state || 'unknown';
+export const stateOf = (p) => p.health?.state || 'unknown';
 const pct = (r) => (r?.samples > 0 && r.percent != null ? `${Number(r.percent).toFixed(r.percent >= 99.95 ? 0 : 1).replace('.', ',')}%` : '—');
 const ms = (v) => (v != null ? `${Math.round(v).toLocaleString('pt-BR')} ms` : '—');
 function minutes(m) {
@@ -21,6 +23,27 @@ function minutes(m) {
   return `${Math.round(h / 24)} dias`;
 }
 const hourLabel = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+/** Endereço separado em partes, para mostrar porta e protocolo. */
+function address(url) {
+  try { const u = new URL(url); return { host: u.hostname, port: u.port || (u.protocol === 'https:' ? '443' : '80'), https: u.protocol === 'https:' }; } catch { return null; }
+}
+
+/** O erro técnico do monitor em português simples: [o que aconteceu, o que fazer]. */
+export function explain(error, url) {
+  const e = String(error || '');
+  const port = address(url)?.port;
+  if (!e) return null;
+  if (/ENOTFOUND|EAI_AGAIN|ENODATA/i.test(e)) return ['O domínio não foi encontrado na internet.', 'Confira se o endereço está certo e se o domínio não venceu.'];
+  if (/ECONNREFUSED/i.test(e)) return [`O servidor recusou a conexão na porta ${port || 'usada'}.`, 'Confira a porta do endereço. Se estiver certa, o programa do painel pode estar parado.'];
+  if (/timeout|ETIMEDOUT/i.test(e)) return ['O servidor não respondeu a tempo.', 'Ele pode estar desligado, sem internet ou sobrecarregado. Fale com quem cuida do servidor.'];
+  if (/EHOSTUNREACH|ENETUNREACH/i.test(e)) return ['Não há caminho de rede até o servidor.', 'Ele pode estar desligado ou sem internet. Fale com quem cuida do servidor.'];
+  if (/cert|SSL|TLS|EPROTO/i.test(e)) return ['O certificado de segurança (HTTPS) está vencido ou com erro.', 'Peça para renovar o certificado, ou confira se o endereço deveria ser http.'];
+  if (/ECONNRESET|socket hang up|EPIPE/i.test(e)) return ['O servidor cortou a conexão no meio.', 'Pode ser bloqueio ou sobrecarga. Fale com quem cuida do servidor.'];
+  const code = e.match(/^HTTP (\d{3})/)?.[1];
+  if (code) return [code >= 500 ? `O servidor respondeu com defeito interno (erro ${code}).` : `O servidor respondeu, mas recusou o acesso (erro ${code}).`, 'Fale com quem cuida do servidor e informe esse número.'];
+  return ['O monitor não conseguiu acessar o servidor.', 'Confira o endereço ou fale com quem cuida do servidor.'];
+}
 
 /** Frase simples do que está acontecendo, para quem não é técnico. */
 function summary(p, slowMs) {
@@ -50,10 +73,24 @@ export default function DnsHealth() {
   const load = useLoad(() => rp('/dns-health'));
   useEffect(() => { const t = setInterval(load.reload, 30000); return () => clearInterval(t); }, [load.reload]);
   const data = load.data;
+  // Códigos, painéis e testes de cada DNS. Se algum não carregar, o resto da tela continua.
+  const sigma = useFeature('integracao-sigma');
+  const more = useLoad(async () => {
+    const [codes, panels, trials, sig] = await Promise.all(['/codes', '/panels', '/trial-generators', sigma ? '/panels/integracao-sigma' : ''].map((x) => (x ? rp(x).catch(() => null) : null)));
+    return { codes: codes?.data?.filter((c) => c.status !== 'revoked' && !c.revokedAt), panels: panels && [...(panels.panels || []), ...(sig?.panels || [])], trials: trials?.generators };
+  }, [sigma]);
+  const panelsOf = (id) => more.data?.panels?.filter((x) => x.dns?.some((d) => d.id === id));
+  const extraOf = (p) => ({
+    codes: more.data?.codes && ownCodes(more.data.codes, p.id), panels: panelsOf(p.id),
+    trial: more.data?.trials && (more.data.trials.find((g) => g.providerId === p.id && g.trialConfigured !== false) || null),
+    // Outro DNS no ar do mesmo painel IPTV: as contas dos clientes já existem lá.
+    spare: providers.find((x) => x.id !== p.id && x.status !== 'disabled' && stateOf(x) === 'healthy' && panelsOf(p.id)?.some((n) => n.dns.some((d) => d.id === x.id))),
+  });
   const providers = [...(data?.providers || [])].sort((a, b) => RANK[stateOf(a)] - RANK[stateOf(b)]);
   const down = providers.filter((p) => stateOf(p) === 'down').length;
   const ok = providers.filter((p) => stateOf(p) === 'healthy').length;
-  const other = providers.length - ok - down;
+  const waiting = providers.filter((p) => stateOf(p) === 'unknown').length;
+  const other = providers.length - ok - down - waiting;
   const falls7d = providers.reduce((n, p) => n + (p.outage7d?.falls || 0), 0);
   const live = providers.filter((p) => p.health?.latencyMs != null && stateOf(p) !== 'down');
   const avgLat = live.length ? live.reduce((n, p) => n + p.health.latencyMs, 0) / live.length : null;
@@ -64,77 +101,190 @@ export default function DnsHealth() {
     const text = (id) => { const x = providers.find((o) => o.id === id); return x && STATE[stateOf(x)][0].toLowerCase(); };
     if (await removeDns({ form, run, toast }, p, text)) { load.reload(); notifyChanged(); }
   };
-  const say = down ? `${down} fora do ar${other ? ` e ${other} com atenção` : ''}` : other ? `${other} com atenção` : 'todos no ar';
+  const affected = providers.filter((p) => stateOf(p) === 'down').reduce((n, p) => n + (p.tvs?.total || 0), 0);
+  const checked = providers.map((p) => p.health?.lastCheckedAt).filter(Boolean).sort().pop();
+  const many = (n, one, more_) => `${n} ${n === 1 ? one : more_}`;
+  const [tone, icon, headline, detail] = down
+    ? ['bad', 'circle-alert', many(down, 'servidor fora do ar', 'servidores fora do ar'), affected ? `${many(affected, 'TV pode estar', 'TVs podem estar')} sem canais agora.` : 'Nenhuma TV depende dele no momento.']
+    : other ? ['warn', 'circle-alert', many(other, 'servidor pede atenção', 'servidores pedem atenção'), 'Os outros estão funcionando normalmente.']
+      : !ok ? ['info', 'activity', 'Aguardando a primeira medição', 'O resultado aparece aqui em alguns minutos.']
+        : ['ok', 'circle-check', waiting ? `${many(ok, 'servidor', 'servidores')} no ar` : 'Todos os servidores no ar', waiting ? `${waiting} ainda sem medição.` : falls7d ? `Houve ${many(falls7d, 'queda', 'quedas')} nos últimos 7 dias.` : 'Nenhuma queda nos últimos 7 dias.'];
 
   return (
-    <Page title="Saúde da DNS" sub="Veja qual servidor está com problema e resolva aqui mesmo: migre as TVs para outro DNS ou apague o que não usa mais."
-      actions={<button type="button" className="btn" onClick={load.reload}><Icon name="refresh-cw" />Atualizar</button>}>
+    <Page title="Saúde da DNS" sub="Acompanhe os seus servidores e resolva os problemas aqui mesmo."
+      actions={<><span className="mon-live"><i aria-hidden="true" />{checked ? `Medido ${ago(checked)}` : 'Aguardando medição'}</span><button type="button" className="btn" onClick={load.reload}><Icon name="refresh-cw" />Atualizar</button></>}>
       <LoadError load={load} />
       {data && !data.monitorEnabled && <Callout tone="warn">O monitor automático está desligado neste servidor. Os dados abaixo podem estar desatualizados.</Callout>}
       {data?.alerts?.some((a) => !a.resolvedAt) && <Callout tone="danger" icon="circle-alert">Várias TVs relataram falhas em: {[...new Set(data.alerts.filter((a) => !a.resolvedAt).map((a) => a.name))].join(', ')}.</Callout>}
-
-      {providers.length > 0 && (
-        <div className="card hm-nums dns-nums">
-          <Num label="DNS funcionando" value={`${ok} de ${providers.length}`} hint={say} tone={down ? 'is-bad' : other ? '' : 'is-on'} />
-          <Num label="TVs usando seus DNS" value={data?.totals?.tvs ?? '—'} hint={data?.totals ? `${data.totals.online} online agora` : ''} />
-          <Num label="Quedas em 7 dias" value={falls7d} hint={falls7d ? `${minutes(providers.reduce((n, p) => n + (p.outage7d?.downMinutes || 0), 0))} fora do ar` : 'nenhuma queda'} tone={falls7d ? 'is-bad' : ''} />
-          <Num label="Resposta média" value={avgLat != null ? ms(avgLat) : '—'} hint={data?.slowMs ? `lento acima de ${ms(data.slowMs)}` : ''} />
-        </div>
-      )}
-
       {data && !providers.length && <div className="card"><Empty icon="server" title="Nenhum DNS cadastrado" text="Cadastre um DNS em “Servidores e códigos”." /></div>}
       {!data && !load.error && <p className="muted">Carregando…</p>}
 
-      <div className="dnsh-list">
-        {providers.map((p) => <ServerCard key={p.id} p={p} slowMs={data?.slowMs} auto={data?.autoPriority}
-          onDetails={() => details(p)} onMigrate={() => migrate(p)} onRemove={() => remove(p)} />)}
-      </div>
+      {providers.length > 0 && <div className="mon">
+        <section className={`card mon-now is-${tone}`} aria-label="Situação geral">
+          <div className="mon-now-t"><span><Icon name={icon} /></span><div><h2>{headline}</h2><p>{detail}</p></div></div>
+          <dl>
+            <Num label="Funcionando" value={`${ok} de ${providers.length}`} />
+            <Num label="TVs ligadas" value={data.totals ? data.totals.online : '—'} hint={data.totals ? `de ${data.totals.tvs}` : ''} />
+            <Num label="Resposta média" value={ms(avgLat)} />
+            <Num label="Quedas em 7 dias" value={falls7d} />
+          </dl>
+        </section>
+
+        {providers.filter((p) => stateOf(p) === 'down').map((p) => <Incident key={p.id} p={p} spare={extraOf(p).spare} onMigrate={() => migrate(p)} onDetails={() => details(p)} />)}
+
+        <section className="card mon-list" aria-label="Servidores">
+          <div className="mon-cols" aria-hidden="true"><span>Servidor</span><span>Últimas 24 horas</span><span>No ar</span><span>Resposta</span><span>TVs</span></div>
+          {providers.map((p) => <Server key={p.id} p={p} extra={extraOf(p)} slowMs={data.slowMs} auto={data.autoPriority}
+            onDetails={() => details(p)} onMigrate={() => migrate(p)} onRemove={() => remove(p)} />)}
+        </section>
+      </div>}
     </Page>
   );
 }
 
-const Num = ({ label, value, hint, tone = '' }) => <div className="hm-num"><span>{label}</span><b className={tone}>{value}</b><small>{hint}</small></div>;
+const Num = ({ label, value, hint }) => <div><dt>{label}</dt><dd>{value}{hint && <small> {hint}</small>}</dd></div>;
 
-function ServerCard({ p, slowMs, auto, onDetails, onMigrate, onRemove }) {
+/** Servidor fora do ar: há quanto tempo, por quê e o que fazer. */
+function Incident({ p, spare, onMigrate, onDetails }) {
+  const tvs = p.tvs?.total;
+  const since = (p.outage7d?.downNow !== false && p.outage7d?.lastFallAt) || p.health?.lastGoodAt;
+  const why = explain(p.health?.lastError, p.baseUrl);
+  return (
+    <section className="card mon-inc" aria-label={`Incidente em ${p.name}`}>
+      <div className="mon-inc-t">
+        <h3>{p.name} está fora do ar{since && <span>{ago(since)}</span>}</h3>
+        {why && <p><b>{why[0]}</b> {why[1]}</p>}
+        {p.divertedCodes > 0 && <p>{p.divertedCodes === 1 ? '1 código já foi desviado' : `${p.divertedCodes} códigos já foram desviados`} para outro DNS.</p>}
+        {tvs > 0 && spare && <p className="mon-spare"><Icon name="circle-check" className="icon--sm" /><span><b>{spare.name}</b> é do mesmo painel e está no ar. Você pode migrar estas TVs para ele.</span></p>}
+      </div>
+      <div className="mon-inc-a">
+        {tvs !== 0 && <button type="button" className="btn primary" onClick={onMigrate}><Icon name="arrow-right" />{tvs ? `Migrar ${tvCount(tvs)}` : 'Migrar TVs'}</button>}
+        <button type="button" className="btn" onClick={onDetails}>Ver histórico</button>
+      </div>
+    </section>
+  );
+}
+
+/** Uma linha por servidor; abre com o gráfico, as quedas e os detalhes. */
+function Server({ p, extra, slowMs, auto, onDetails, onMigrate, onRemove }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
   const s = stateOf(p);
   const [label, tone] = STATE[s] || STATE.unknown;
   const [text, textTone] = summary(p, slowMs);
-  const a = p.availability || {};
+  const day = p.availability?.['24h'];
   const tvs = p.tvs?.total;
+  const up = day?.percent;
   return (
-    <article className={`card dns-card is-${s}`} aria-label={p.name}>
-      <header className="dns-head">
-        <span className={`dnsh-dot is-${s}`} aria-hidden="true" />
-        <div className="dns-name">
-          <h2>{p.name}<Badge tone={tone}>{label}</Badge>{p.status === 'disabled' && <Badge>Desativado</Badge>}</h2>
-          <span>{p.baseUrl}</span>
+    <article className={`mon-srv${open ? ' is-open' : ''}`} aria-label={p.name}>
+      <div className="mon-row">
+        <div className="mon-id">
+          <span className={`dnsh-dot is-${s}`} aria-hidden="true" />
+          <div><button type="button" className="mon-name" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>{p.name}</button>
+            <span className="mon-state"><Badge tone={tone}>{label}</Badge>{p.status === 'disabled' && <Badge>Desativado</Badge>}</span></div>
         </div>
-        <div className="dns-act">
-          {tvs !== 0 && <button type="button" className={`btn${s === 'down' ? ' primary' : ''}`} onClick={onMigrate}><Icon name="arrow-right" />{tvs ? `Migrar ${tvCount(tvs)}` : 'Migrar TVs'}</button>}
-          <button type="button" className="btn dns-del" onClick={onRemove}><Icon name="trash-2" />Apagar DNS</button>
-          <button type="button" className="btn" onClick={onDetails}><Icon name="activity" />Histórico</button>
+        <div className="mon-bars">{p.hours?.some(Boolean) ? <HourStrip hours={p.hours} from={p.hoursFrom} /> : <span>Aguardando as primeiras medições</span>}</div>
+        <div className="mon-n"><span>No ar</span><b className={up == null || up >= 98 ? '' : up < 90 ? 'is-bad' : 'is-warn'}>{pct(day)}</b></div>
+        <div className="mon-n"><span>Resposta</span><b className={s === 'down' ? 'is-bad' : p.health?.latencyMs > (slowMs || 1200) ? 'is-warn' : ''}>{s === 'down' ? 'Sem resposta' : ms(p.health?.latencyMs)}</b></div>
+        <div className="mon-n"><span>TVs</span><b>{tvs ?? '—'}</b></div>
+        <div className="mon-act">
+          {tvs !== 0 && <button type="button" className="btn small" onClick={onMigrate}>Migrar</button>}
+          <button type="button" className="btn small mon-del" onClick={onRemove}>Apagar</button>
+          <button type="button" className="btn small ghost icon-only mon-chev" aria-label={open ? `Fechar detalhes de ${p.name}` : `Abrir detalhes de ${p.name}`} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}><Icon name="chevron-down" className="icon--sm" /></button>
         </div>
-      </header>
-      <p className={`dns-say tone-${textTone}`}>{text}{p.health?.lastError && <> Último erro: <b>{p.health.lastError}</b></>}</p>
-
-      <div className="dns-facts">
-        <Metric label="TVs neste DNS" value={tvs ?? '—'} hint={tvs ? `${p.tvs.online} online agora` : tvs === 0 ? 'nenhuma para migrar' : ''} />
-        <Metric label="Resposta agora" value={s === 'down' ? 'Sem resposta' : ms(p.health?.latencyMs)} hint={s !== 'down' && p.live?.pingMs != null ? `ping ${ms(p.live.pingMs)}` : ''}
-          tone={s === 'down' ? 'bad' : p.health?.latencyMs > (slowMs || 1200) ? 'warn' : ''} />
-        <Metric label="No ar em 24 h" value={pct(a['24h'])} hint={`${pct(a['7d'])} em 7 dias`}
-          tone={a['24h']?.percent != null && a['24h'].percent < 98 ? (a['24h'].percent < 90 ? 'bad' : 'warn') : ''} />
-        <Metric label="Quedas em 24 h" value={p.outage24h?.falls ?? 0} hint={p.outage24h?.downMinutes ? `${minutes(p.outage24h.downMinutes)} fora do ar` : `${p.outage7d?.falls ?? 0} em 7 dias`} tone={p.outage24h?.falls ? 'bad' : ''} />
       </div>
-
-      <HourStrip hours={p.hours} from={p.hoursFrom} />
-      <p className="dns-foot">{p.health?.lastCheckedAt ? `Última medição ${ago(p.health.lastCheckedAt)}.` : 'Sem medição ainda.'}{p.effectivePriority && ` ${p.effectivePriority}º na fila${auto ? ' automática' : ''}: a ordem em que as TVs tentam os DNS.`}</p>
+      {s !== 'down' && textTone === 'warn' && <p className="mon-say">{text}</p>}
+      <div id={id} className="mon-open" hidden={!open}>{open && <Inside p={p} extra={extra} auto={auto} onDetails={onDetails} />}</div>
     </article>
   );
 }
 
-const Metric = ({ label, value, hint, tone }) => (
-  <div className={tone ? `tone-${tone}` : undefined}><span>{label}</span><b>{value}</b><small>{hint}</small></div>
-);
+function Inside({ p, extra, auto, onDetails }) {
+  const load = useLoad(() => rp(`/dns-health/${p.id}/detail`), [p.id]);
+  const d = load.data;
+  return <>
+    <div className="mon-two">
+      <section>
+        <h3>Tempo de resposta nas últimas 24 horas</h3>
+        {load.error ? <LoadError load={load} /> : !d ? <div className="mon-chart"><span className="skeleton" /></div> : <Latency hours={d.hours || []} limit={d.slowMs || 1200} />}
+      </section>
+      <section>
+        <h3>Últimas quedas</h3>
+        {load.error ? <p className="muted">Não carregou.</p> : !d ? <p className="muted">Carregando…</p> : !d.incidents?.length ? <p className="mon-ok"><Icon name="circle-check" className="icon--sm" />Nenhuma queda em 30 dias.</p> : (
+          <ul className="mon-falls">{d.incidents.slice(0, 3).map((x, i) => <li key={i}><i className={x.endedAt ? '' : 'is-now'} aria-hidden="true" /><div><b>{x.endedAt ? `${minutes(x.minutes)} fora do ar` : `Fora do ar há ${minutes(x.minutes)}`}</b><span>{x.beforeWindow ? 'Começou há mais de 30 dias' : dateTime(x.startedAt)}</span></div></li>)}</ul>
+        )}
+        <button type="button" className="cl-link" onClick={onDetails}>Ver histórico de 30 dias</button>
+      </section>
+    </div>
+    <Facts p={p} extra={extra} auto={auto} />
+  </>;
+}
+
+/** Linha do tempo de resposta, com leitura ao passar o dedo ou o mouse. */
+function Latency({ hours, limit }) {
+  const [at, setAt] = useState(null);
+  const vals = hours.map((h) => h.avgLatencyMs).filter((v) => v != null);
+  if (!vals.length) return <p className="muted">O gráfico aparece quando o monitor começar a medir.</p>;
+  const top = Math.max(...vals) * 1.25 || 1;
+  const n = hours.length;
+  const x = (i) => ((i + 0.5) / n) * 100;
+  const y = (v) => 100 - (v / top) * 100;
+  const runs = [];
+  hours.forEach((h, i) => { if (h.avgLatencyMs == null) return; if (i && hours[i - 1].avgLatencyMs != null) runs[runs.length - 1].push([x(i), y(h.avgLatencyMs)]); else runs.push([[x(i), y(h.avgLatencyMs)]]); });
+  const line = (r) => (r.length > 1 ? r : [[r[0][0] - 1, r[0][1]], [r[0][0] + 1, r[0][1]]]).map((q) => q.join(',')).join(' L');
+  const move = (e) => { const r = e.currentTarget.getBoundingClientRect(); setAt(Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width) * n)))); };
+  const h = at == null ? null : hours[at];
+  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  return <>
+    <p className="mon-read">{h ? <><b>{ms(h.avgLatencyMs)}</b> às {hourLabel(h.at)}{h.percent != null ? `, ${String(h.percent).replace('.', ',')}% no ar` : ', sem medição'}</> : <><b>{ms(avg)}</b> em média, de {ms(Math.min(...vals))} a {ms(Math.max(...vals))}</>}</p>
+    <div className="mon-chart" onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)}>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`Resposta média de ${ms(avg)} nas últimas 24 horas`}>
+        {[25, 50, 75].map((g) => <line key={g} className="grid" x1="0" x2="100" y1={g} y2={g} />)}
+        {hours.map((q, i) => (q.percent != null && q.percent < 90 ? <rect key={i} className="fall" x={(i / n) * 100} y="0" width={100 / n} height="100" /> : null))}
+        {runs.map((r, i) => <g key={i}><path className="area" d={`M${line(r)} L${r[r.length - 1][0]},100 L${r[0][0]},100 Z`} /><path className="line" d={`M${line(r)}`} /></g>)}
+        {limit < top && <line className="limit" x1="0" x2="100" y1={y(limit)} y2={y(limit)} />}
+        {at != null && <line className="cursor" x1={x(at)} x2={x(at)} y1="0" y2="100" />}
+      </svg>
+      {h?.avgLatencyMs != null && <i className="dot" style={{ left: `${x(at)}%`, top: `${y(h.avgLatencyMs)}%` }} />}
+    </div>
+    <div className="mon-axis" aria-hidden="true">{[0, 6, 12, 18, n - 1].map((i) => <span key={i}>{hours[i] ? hourLabel(hours[i].at) : ''}</span>)}</div>
+    {limit < top && <p className="mon-lim"><i aria-hidden="true" />Acima de {ms(limit)} é considerado lento</p>}
+  </>;
+}
+
+/** O resto do que se sabe do DNS: quem usa, estabilidade e conexão. */
+function Facts({ p, extra, auto }) {
+  const at = address(p.baseUrl);
+  const s = stateOf(p);
+  const { code, more = [] } = extra.codes || {};
+  const g = extra.trial;
+  const o = p.outage7d;
+  const groups = [
+    ['Quem usa', [
+      ['Código', !extra.codes ? '—' : code ? [code, ...more].map((c) => `${c.code} (${tvCount(c.activationCount || 0)})`).join(', ') : 'Nenhum código criado'],
+      ['Painel IPTV', !extra.panels ? '—' : extra.panels.map((x) => x.name).join(', ') || 'Nenhum painel ligado'],
+      ['Teste grátis', extra.trial === undefined ? '—' : !g ? 'Não configurado' : g.lastError ? 'Com erro' : g.enabled ? `Ligado, ${g.hours} h` : 'Desligado'],
+      ...(p.effectivePriority ? [['Ordem de uso pelas TVs', `${p.effectivePriority}º${auto ? ', automática' : ''}`]] : []),
+      ['TVs desligadas agora', p.tvs ? Math.max(0, p.tvs.total - p.tvs.online) : '—'],
+    ]],
+    ['Estabilidade', [
+      ['No ar em 30 dias', pct(p.availability?.['30d'])],
+      ['Fora do ar em 7 dias', o ? minutes(o.downMinutes) : '—'],
+      ['Queda mais longa em 7 dias', !o ? '—' : o.longestMinutes ? minutes(o.longestMinutes) : 'Nenhuma'],
+      ['Última queda', !o ? '—' : o.lastFallAt ? ago(o.lastFallAt) : 'Nenhuma em 7 dias'],
+    ]],
+    ['Conexão', [
+      ['Endereço', p.baseUrl],
+      ['Porta', at?.port || '—'],
+      ['Protocolo', at ? (at.https ? 'HTTPS, com criptografia' : 'HTTP, sem criptografia') : '—'],
+      ['Ping médio', ms(p.live?.meanPingMs)],
+      s === 'healthy' ? ['Resposta do servidor', p.live?.httpStatus ? `Código ${p.live.httpStatus}` : '—'] : ['Última resposta boa', p.health?.lastGoodAt ? ago(p.health.lastGoodAt) : 'Nunca respondeu'],
+      ...(p.divertedCodes ? [['Códigos desviados', p.divertedCodes]] : []),
+      ...(p.health?.lastError && s !== 'healthy' ? [['Erro técnico', p.health.lastError]] : []),
+    ]],
+  ];
+  return <div className="mon-facts">{groups.map(([title, rows]) => <section key={title}><h3>{title}</h3><dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>)}</div>;
+}
 
 /** 24 barrinhas, uma por hora: verde no ar, amarelo lento, vermelho com falhas, cinza sem medição. */
 function HourStrip({ hours = [], from }) {
@@ -150,7 +300,6 @@ function HourStrip({ hours = [], from }) {
           return <span key={i} className={`dnsh-bar is-${cls}`} title={tip} />;
         })}
       </div>
-      <div className="dnsh-strip-legend"><span>24 h atrás</span><span>agora</span></div>
     </div>
   );
 }
