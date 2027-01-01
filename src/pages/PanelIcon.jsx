@@ -7,7 +7,7 @@ import { Icon } from '../icons.jsx';
 const LOGO = { neey };
 // Sem logotipo: um desenho do que aquele tipo é, com a cor dele.
 const DRAWN = {
-  login: [345, 'list-video'], deadpool: [0, 'monitor'], xui: [32, 'server'], xtream: [205, 'monitor'], sigma: [160, 'Σ'], sigma_login: [160, 'Σ'], painel_api: [185, 'link'], activation: [262, 'zap'],
+  login: [345, 'list-video'], deadpool: [0, 'monitor'], xui: [32, 'server'], xtream: [205, 'monitor'], sigma: [160, 'Σ'], sigma_login: [160, 'Σ'], painel_api: [185, 'monitor'], activation: [262, 'zap'],
   client_api: [290, 'key-round'], chatbot: [135, 'message-circle'], custom: [222, 'sliders-horizontal'], navegador: [200, 'monitor'],
 };
 
@@ -19,6 +19,8 @@ function OwnIcon({ host, size, children }) {
   return <>{!ok && children}{img && <span className="pi pi-own" style={{ '--pi': `${size}px` }} hidden={!ok} aria-hidden="true">{img}</span>}</>;
 }
 
+/** O desenho e o endereço de um painel cadastrado. Pela API do DeltaTV, é o ícone do painel da revenda (Sigma ou outro), e não o da ligação. */
+export const iconOf = (p) => (p.type === 'painel_api' ? { type: p.panelName === 'sigma' ? 'sigma' : 'painel_api', host: p.host || '' } : { type: p.type });
 /** Ícone de um painel IPTV pelo tipo dele. Só enfeite: o nome sempre aparece ao lado. `host`: usa o ícone do próprio painel, se ele tiver. */
 export default function PanelIcon({ type, size = 44, host = '' }) {
   if (host) return <OwnIcon key={host} host={host} size={size}><PanelIcon type={type} size={size} /></OwnIcon>;

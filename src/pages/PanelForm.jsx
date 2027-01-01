@@ -6,15 +6,13 @@ import PanelDns from './PanelDns.jsx';
 import PanelRenewTest, { PERIODS } from './PanelRenewTest.jsx';
 import { forgetStats, PanelStats, rememberStats } from './PanelStats.jsx';
 import { ExtraPay, day, isLocked } from './PanelExtra.jsx';
-import PanelIcon from './PanelIcon.jsx';
+import PanelIcon, { iconOf } from './PanelIcon.jsx';
 import PanelIntegration from './PanelIntegration.jsx';
 import { useFeature } from '../features.jsx';
 import PanelTypes, { shortLabel } from './PanelTypes.jsx';
 
-// Sugestões para o “Painel por API”; a revenda pode digitar outro.
-const PANEL_NAMES = ['Sigma', 'kOffice', 'PlayFast', 'Warez', 'GOAT', 'Club', 'Streaming Pro', 'XUI.one'];
 const PLACEHOLDER = {
-  xui: 'http://painel.com:8080/CodigoDeAcesso/', xtream: 'http://painel.com:25500', sigma: 'https://seupainel.sigmab.pro', sigma_login: 'https://seupainel.sigmab.pro', painel_api: 'https://sua-api.com/deltatv',
+  xui: 'http://painel.com:8080/CodigoDeAcesso/', xtream: 'http://painel.com:25500', sigma: 'https://seupainel.sigmab.pro', sigma_login: 'https://seupainel.sigmab.pro',
   chatbot: 'https://painel.com/api/…/renovar', client_api: 'https://painel.com/api', activation: 'https://painel.com/api/api.php',
   neey: 'https://painel.neeyimports.sbs', deadpool: 'https://deadpool.sbs', login: 'https://painel.exemplo.com',
   custom: 'https://painel.com/api/renovar?user={username}&meses={months}&token=SEU_TOKEN',
@@ -102,6 +100,8 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
   useEffect(() => { if (guide) top.current?.scrollIntoView?.({ block: 'start' }); }, [guide]);
   useEffect(() => { top.current?.scrollIntoView?.({ block: 'start' }); }, [step]);
   const def = types?.[f.type];
+  const byApi = f.type === 'painel_api'; // pela API do DeltaTV: a revenda vê só o painel dela (Sigma, kOffice…)
+  const title = byApi ? def?.panels?.find((p) => p.id === f.panelName)?.label || saved?.label || 'Painel' : shortLabel(def);
   const has = (k) => !!def?.fields.includes(k);
   const kept = saved?.type === f.type ? saved.saved || {} : {};
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
@@ -109,7 +109,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
   const shownDns = [...new Map([...(saved?.dns || []), ...added, ...dns].map((d) => [d.id, d])).values()];
   const ownerOf = (id) => panels.find((p) => p.id !== saved?.id && p.dns.some((d) => d.id === id));
   const keep = (k) => (kept[k] ? 'Já salvo. Deixe em branco para manter.' : undefined);
-  const pick = (type) => { setFailed(null); setF((s) => ({ ...s, type })); setLogin(null); setError(''); setOwnUrl(false); setNeedToken(false); setGuide(false); setStep('access'); };
+  const pick = (type, panelName = '') => { setFailed(null); setF((s) => ({ ...s, type, panelName })); setLogin(null); setError(''); setOwnUrl(false); setNeedToken(false); setGuide(false); setStep('access'); };
   const useToken = () => { setFailed(null); setF((s) => ({ ...s, type: 'sigma', apiKey: '', userId: '' })); setError(''); setLogin(null); setNeedToken(false); setGuide(true); };
   const goSigma = () => { close(); onSigma?.(); }; // "Sigma" no seletor: fecha o drawer e abre o cadastro do painel Sigma
 
@@ -138,7 +138,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
       for (const k of ['userId', 'method', 'message', 'body', 'panelName', 'panelUrl', 'bouquets', 'newPackage']) if (has(k)) body[k] = f[k];
       if (has('packages')) body.packages = Object.fromEntries(PERIODS.map(([m]) => [m, String(f.packages[m] || '').trim()]));
       sent = body;
-      const next = await rp(saved ? `/panels/${saved.id}` : '/panels', { method: saved ? 'PATCH' : 'POST', body: { name: name.trim() || shortLabel(def).slice(0, 60), config: body, providerIds: [...picked] } });
+      const next = await rp(saved ? `/panels/${saved.id}` : '/panels', { method: saved ? 'PATCH' : 'POST', body: { name: name.trim() || title.slice(0, 60), config: body, providerIds: [...picked] } });
       setSaved(next); setName(next.name); setF((s) => ({ ...s, url: '', apiKey: '', secret: '', headers: '' }));
       onSaved?.(); window.dispatchEvent(new Event('panel-config'));
       const check = next.check || (next.caps?.check && !isLocked(next) ? await tryLogin(next.id) : null);
@@ -154,13 +154,13 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
     onSaved?.();
   };
 
-  if (step === 'type') return <div className="pf" ref={top}>{!panel && <Steps at={1} />}<PanelTypes types={types} value={f.type} onPick={pick} onBrowser={onSigma ? goSigma : undefined} /></div>;
+  if (step === 'type') return <div className="pf" ref={top}>{!panel && <Steps at={1} />}<PanelTypes types={types} value={f.type} panelName={f.panelName} onPick={pick} onBrowser={onSigma ? goSigma : undefined} /></div>;
 
   if (step === 'done' && isLocked(saved)) return (
     <div className="pf" ref={top}>
       <Steps at={3} />
       <div className="pf-done" role="status">
-        <span className="pf-done-icon"><PanelIcon type={saved.type} size={72} /></span>
+        <span className="pf-done-icon"><PanelIcon {...iconOf(saved)} size={72} /></span>
         <h3>{saved.name} foi cadastrado</h3>
         <p>Falta o pagamento do painel extra. Assim que ele for confirmado, o painel é liberado.</p>
       </div>
@@ -173,7 +173,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
     <div className="pf" ref={top}>
       <Steps at={3} />
       <div className="pf-done" role="status">
-        <span className="pf-done-icon"><PanelIcon type={saved.type} size={72} /><i><Icon name="check" className="icon--sm" /></i></span>
+        <span className="pf-done-icon"><PanelIcon {...iconOf(saved)} size={72} /><i><Icon name="check" className="icon--sm" /></i></span>
         <h3>{saved.name} {login?.ok ? 'está conectado' : 'foi adicionado'}</h3>
         <p>{login?.ok ? 'O acesso entrou certo. ' : ''}{saved.dns.length ? 'Quando um cliente deste painel pagar o Pix, o DeltaTV renova sozinho.' : 'Falta pôr um DNS neste painel, para o DeltaTV saber quais clientes renovar.'}</p>
       </div>
@@ -209,15 +209,14 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
   return (
     <div className="pf" ref={top}>
       {!panel && <Steps at={2} />}
-      <div className="pf-chosen"><PanelIcon type={f.type} /><b>{shortLabel(def)}</b>
+      <div className="pf-chosen"><PanelIcon {...iconOf(saved?.type === f.type && saved.panelName === f.panelName ? saved : f)} /><b>{title}</b>
         <button type="button" className="btn small" onClick={() => setStep('type')} disabled={busy}>Trocar</button><p>{def.help}</p></div>
       <form id="panel-form" className="pf-form tg" onSubmit={save} autoComplete="off">
         {guide && f.type === 'sigma' && <TokenSteps url={f.url.trim()} />}
         {urlField}
-        {has('panelName') && <Field label={def.labels.panelName} icon="layers" hint="Escolha ou digite. A API usa este nome para saber em qual sistema entrar."><input list="pf-panel-names" value={f.panelName} onChange={set('panelName')} placeholder="Sigma" required spellCheck={false} autoComplete="off" maxLength={40} /><datalist id="pf-panel-names">{PANEL_NAMES.map((n) => <option key={n} value={n} />)}</datalist></Field>}
-        {has('panelUrl') && <Field label={def.labels.panelUrl} icon="server" hint="Com o caminho, se tiver. Ex.: http://painel.com:8080/AbCdEf"><input value={f.panelUrl} onChange={set('panelUrl')} placeholder="https://seupainel.com" required spellCheck={false} autoCapitalize="none" maxLength={300} /></Field>}
+        {has('panelUrl') && <Field label={def.labels.panelUrl} icon="link" hint={f.panelName === 'sigma' ? undefined : 'Com o caminho, se tiver. Ex.: http://painel.com:8080/AbCdEf'}><input value={f.panelUrl} onChange={set('panelUrl')} placeholder={f.panelName === 'sigma' ? 'https://seupainel.sigmab.pro' : 'https://seupainel.com'} required spellCheck={false} autoCapitalize="none" maxLength={300} /></Field>}
         {has('userId') && <Field label={def.labels.userId} icon="user"><input value={f.userId} onChange={set('userId')} required spellCheck={false} autoCapitalize="none" autoComplete="off" maxLength={80} /></Field>}
-        {has('apiKey') && <Secret label={def.labels.apiKey} hint={keep('apiKey')} icon={['neey', 'login', 'deadpool', 'sigma_login'].includes(f.type) ? 'lock' : 'key-round'} value={f.apiKey} onChange={set('apiKey')} required={!kept.apiKey && !has('panelUrl')} />}
+        {has('apiKey') && <Secret label={def.labels.apiKey} hint={keep('apiKey')} icon={['neey', 'login', 'deadpool', 'sigma_login'].includes(f.type) ? 'lock' : 'key-round'} value={f.apiKey} onChange={set('apiKey')} required={!kept.apiKey} />}
         {has('secret') && <Secret label={def.labels.secret} hint={keep('secret')} value={f.secret} onChange={set('secret')} required={!kept.secret} />}
         {f.type === 'login' && (f.url ? /^http:/i.test(f.url.trim()) : saved?.insecure) && <Callout>Este endereço usa http, sem cadeado: a sua senha do painel vai sem proteção pela internet. Se o painel abrir com https://, use esse.</Callout>}
         {has('bouquets') && <Field label={def.labels.bouquets} hint="Ex.: 1, 2, 5. São os canais que um cliente criado por aqui recebe."><input value={f.bouquets} onChange={set('bouquets')} spellCheck={false} maxLength={300} /></Field>}
@@ -241,13 +240,13 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
         {has('method') && <Field label="Como chamar"><select value={f.method} onChange={set('method')}><option value="">Automático (recomendado)</option><option>GET</option><option>POST</option>{f.type === 'custom' && <><option>PUT</option><option>PATCH</option></>}</select></Field>}
         {has('body') && <Field label="Corpo (opcional)" hint={'Ex.: {"username": "{username}", "months": {months}}'}><textarea rows={2} value={f.body} onChange={set('body')} spellCheck={false} /></Field>}
         {has('headers') && <Field label="Cabeçalhos em JSON (opcional)" hint={keep('headers') || 'Ex.: {"Authorization": "Bearer SEU_TOKEN"}'}><textarea rows={2} value={f.headers} onChange={set('headers')} spellCheck={false} /></Field>}
-        <Field label="Nome na sua lista (opcional)" icon="tag"><input value={name} onChange={(e) => setName(e.target.value)} placeholder={shortLabel(def)} minLength={2} maxLength={60} /></Field>
+        <Field label="Nome na sua lista (opcional)" icon="tag"><input value={name} onChange={(e) => setName(e.target.value)} placeholder={title} minLength={2} maxLength={60} /></Field>
 
         {lateDns ? <details className="pf-more"><summary>Escolher ou cadastrar os DNS agora (opcional)</summary><p className="muted tg-note">Ao conectar, o painel informa os DNS dele, e os que você já tem entram sozinhos.</p>{dnsList}</details>
           : <fieldset className="pf-group"><legend>DNS deste painel</legend>{dnsList}</fieldset>}
 
         {error && <div className="tg-check bad" role="alert" ref={problem}><b><Icon name="circle-alert" />{error}</b>{needToken && <><span>Dá para ligar pelo token, que você cria uma vez no seu Sigma. A próxima tela mostra onde.</span><button type="button" className="btn small" onClick={useToken}>Ligar pelo token</button></>}{blocked && canBrowse && <><span>Dá para usar o Sigma direto deste navegador, pela sua internet, com o mesmo usuário e senha.</span><a className="btn small" href="#/sigma-navegador" onClick={close}>Abrir Sigma no navegador</a></>}</div>}
-        {failed && <details className="pf-more"><summary>Gerar relatório para o suporte</summary><PanelIntegration config={failed} label={def.label} /></details>}
+        {failed && <details className="pf-more"><summary>Gerar relatório para o suporte</summary><PanelIntegration config={failed} label={title} /></details>}
         {busy && f.type === 'sigma_login' && <Callout icon="info">Entrando no seu Sigma. Isso pode levar até 1 minuto: não feche esta tela.</Callout>}
         {login && <div className={`tg-check ${login.ok ? 'ok' : 'bad'}`} role="status"><b><Icon name={login.ok ? 'circle-check' : 'circle-alert'} />{login.ok ? ['Acesso certo', login.clients != null && `${login.clients} cliente${login.clients === 1 ? '' : 's'} no painel`].filter(Boolean).join(' · ') : login.reason}</b>
           {!login.ok && <span>O painel ficou salvo, mas ainda não funciona. Corrija e tente de novo.</span>}</div>}

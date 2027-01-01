@@ -3,7 +3,7 @@ import { rp } from '../api.js';
 import { day, money } from '../format.js';
 import { Icon } from '../icons.jsx';
 import { Badge, Callout, CopyButton, LoadError, Page, RowActions, useLoad, useUi } from '../ui.jsx';
-import PanelIcon from './PanelIcon.jsx';
+import PanelIcon, { iconOf } from './PanelIcon.jsx';
 import { MoreCodes, ownCodes } from './MoreCodes.jsx';
 import { removeDns } from './removeDns.js';
 import TrialGenerator from './TrialGenerator.jsx';
@@ -180,7 +180,7 @@ export default function Panels({ sub }) {
         {panels.map((p) => (
           <section key={p.id} className="pn-card" aria-label={`Painel ${p.name}`}>
             <header className="pn-head">
-              <PanelIcon type={p.type} size={48} />
+              <PanelIcon {...iconOf(p)} size={48} />
               <div className="pn-who">
                 <h2>{p.name}</h2>
                 <div className="cl-tags"><Badge tone="info">{p.label}</Badge>{p.unreadable ? <Badge tone="bad">Digite o acesso de novo</Badge> : isLocked(p) ? null : p.rows.length ? <Badge tone="ok">Renova sozinho</Badge> : <Badge tone="warn">Sem DNS</Badge>}<ExtraBadge billing={p.billing} single={panels.length === 1} /></div>

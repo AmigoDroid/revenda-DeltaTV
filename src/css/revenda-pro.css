@@ -428,7 +428,7 @@ select option, select optgroup { background-color: var(--surface); color: var(--
 .pf-type:hover { background: var(--surface-2); } .pf-type:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .pf-type.is-on { background: var(--accent-soft); }
 .pf-type > .icon { flex: none; color: var(--text-3); } .pf-type .badge { flex: none; }
-.pf-type-text { display: grid; flex: 1; gap: 2px; min-width: 0; } .pf-type-text b { font-size: 14.5px; font-weight: 700; } .pf-type-text small { color: var(--text-2); font-size: 12.5px; line-height: 1.4; }
+.pf-type-text { display: grid; flex: 1; gap: 2px; min-width: 0; } .pf-type-text b { font-size: 14.5px; font-weight: 700; } .pf-type-text b .badge { margin-left: 8px; padding-block: 1px; font-size: 11px; vertical-align: 1px; } .pf-type-text small { color: var(--text-2); font-size: 12.5px; line-height: 1.4; }
 .pf-help summary, .pf-more summary { display: flex; gap: 7px; align-items: center; min-height: 40px; cursor: pointer; color: var(--accent-text); font-size: 13.5px; font-weight: 600; }
 .pf-help p { margin: 0 0 8px; color: var(--text-2); font-size: 13px; }
 .pf-scopes { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 6px 14px; font-size: 12.5px; }

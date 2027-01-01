@@ -5,7 +5,7 @@ import { logoSrc, useBrand } from './brand.jsx';
 import Bell from './bell.jsx';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
-import PanelIcon from './pages/PanelIcon.jsx';
+import PanelIcon, { iconOf } from './pages/PanelIcon.jsx';
 import { logout, rp } from './api.js';
 import { ago, date, levelName } from './format.js';
 import { copyText, useUi } from './ui.jsx';
@@ -135,7 +135,7 @@ function PanelsMenu({ page, panels, route, sub }) {
       {list && <button type="button" className="side-toggle" aria-expanded={open} aria-controls="menu-paineis" aria-label={open ? 'Esconder a lista de painéis' : 'Mostrar a lista de painéis'} onClick={toggle}><Icon name="chevron-down" className="side-chev" /></button>}
     </div>
     {list && open && <div className="side-panels" id="menu-paineis" role="group" aria-label="Clientes de cada painel">
-      {panels.map((x, i) => { const to = x.page || 'clientes-painel'; const on = route === to && (sub ? sub === x.id : to === 'clientes-painel' && i === 0); return <a key={x.id} href={`#/${to}/${x.id}`} title={x.label} className={on ? 'active' : undefined} aria-current={on ? 'page' : undefined}><PanelIcon type={x.type} size={22} host={x.host} /><b>{x.name}</b></a>; })}
+      {panels.map((x, i) => { const to = x.page || 'clientes-painel'; const on = route === to && (sub ? sub === x.id : to === 'clientes-painel' && i === 0); return <a key={x.id} href={`#/${to}/${x.id}`} title={x.label} className={on ? 'active' : undefined} aria-current={on ? 'page' : undefined}><PanelIcon {...(x.type === 'painel_api' ? iconOf(x) : { type: x.type, host: x.host })} size={22} /><b>{x.name}</b></a>; })}
       <a href="#/paineis/novo-painel" className="side-add"><Icon name="plus" />Adicionar painel</a>
     </div>}
   </>;
