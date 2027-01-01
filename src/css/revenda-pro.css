@@ -1,5 +1,9 @@
 /* Complementos do Revenda Pro. O visual vem de tokens.css + app.css (os mesmos do painel v3.2). */
-.side-logo small { display: block; margin-top: -3px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--text-3); }
+.side-logo small { display: block; margin-top: -3px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--text-3); white-space: nowrap; }
+/* Com o selo Beta ao lado sobra pouco espaço: o texto fica mais junto para a versão caber inteira. */
+.side-brand:has(.beta-chip) .side-logo { gap: 8px; }
+.side-brand:has(.beta-chip) .side-logo small { letter-spacing: -0.01em; }
+.side-brand:has(.beta-chip) .beta-chip { padding-inline: 8px; }
 .badge.info { color: var(--info); background: var(--info-soft); }
 .field { display: grid; gap: 6px; }
 .field + .field { margin-top: 12px; }

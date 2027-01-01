@@ -18,6 +18,17 @@ npm run dev             # http://localhost:5177
 Todo caminho precisa responder com o `index.html` (o link de redefinição de senha usa `/redefinir-senha`).
 Netlify e Cloudflare Pages já usam `public/_redirects`. No nginx: `try_files $uri /index.html;`
 
+## Versão do painel
+Aparece no topo do menu lateral, embaixo do nome (no celular, dentro de **Menu**): `Revenda Pro · v1.1.0`. Ao passar o
+mouse, mostra a data e o código do último commit. O número vem do `package.json`. A cada novidade, antes do commit:
+```
+npm version patch --no-git-tag-version   # correção:        1.1.0 → 1.1.1
+npm version minor --no-git-tag-version   # função nova:     1.1.0 → 1.2.0
+npm version major --no-git-tag-version   # mudança grande:  1.1.0 → 2.0.0
+```
+Mesmo sem mudar o número, a data mostra qual código está no ar. O `npm run build` precisa rodar dentro do repositório
+(com a pasta `.git`) para a data aparecer.
+
 ## Onde mexer
 | Arquivo | O que tem |
 |---|---|

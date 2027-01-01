@@ -11,6 +11,7 @@ import { ago, date, levelName } from './format.js';
 import { copyText, useUi } from './ui.jsx';
 import { useActivate } from './pages/activate.jsx';
 import { InstallButton } from './install.jsx';
+import { VERSION, versionTitle } from './version.js';
 import { useDetails } from './pages/details.jsx';
 
 const useOutside = (ref, onOut) => useEffect(() => {
@@ -165,7 +166,7 @@ export default function Shell({ me, nav, route, sub, panels = null, children, ba
     <div className="shell">
       <aside className="side" id="sidebar" aria-label="Menu principal">
         <div className="side-brand">
-          <a className="side-logo" href="#/painel" aria-label="Painel"><img src={logoSrc(brand) || '/brand.svg?v=2'} alt="" className={logoSrc(brand) ? 'is-custom' : undefined} /><span>{brand?.name || 'DeltaTV'}<small>Revenda Pro</small></span></a>
+          <a className="side-logo" href="#/painel" aria-label={`Painel, versão ${VERSION.number}`} title={versionTitle}><img src={logoSrc(brand) || '/brand.svg?v=2'} alt="" className={logoSrc(brand) ? 'is-custom' : undefined} /><span>{brand?.name || 'DeltaTV'}<small>Revenda Pro · v{VERSION.number}</small></span></a>
           {me.beta && <BetaChip testing={me.testing} />}
         </div>
         <nav className="side-nav">
