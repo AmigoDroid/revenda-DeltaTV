@@ -38,7 +38,7 @@ export default function PanelIntegration({ panel, config, label }) {
   const [at, setAt] = useState(null);
   const [line, setLine] = useState({ username: '', months: 1 });
   const [sentTo, setSentTo] = useState(false);
-  const caps = panel?.caps; const sigma = ['sigma', 'sigma_login'].includes(panel?.type) && !panel.legacy;
+  const caps = panel?.caps; const sigma = ['sigma', 'sigma_login', 'painel_api'].includes(panel?.type) && !panel.legacy;
 
   const call = async (step, extra = {}) => {
     setBusy(step);
@@ -59,7 +59,7 @@ export default function PanelIntegration({ panel, config, label }) {
   };
   const create = async () => {
     if (!(await form({ title: 'Criar um cliente de teste?', submit: 'Sim, criar', cancel: 'Não', fields: [], onSubmit: async () => {},
-      text: `O DeltaTV cria no seu painel um cliente chamado “Teste DeltaTV”, num pacote de teste que não gasta crédito.${panel.type === 'sigma' ? ' Ele é apagado logo depois.' : ' Ele vence sozinho.'}` }))) return;
+      text: `O DeltaTV cria no seu painel um cliente chamado “Teste DeltaTV”, num pacote de teste que não gasta crédito.${['sigma', 'painel_api'].includes(panel.type) ? ' Ele é apagado logo depois.' : ' Ele vence sozinho.'}` }))) return;
     put(await call('create', { confirm: true })); setBusy('');
   };
   const renew = async () => {

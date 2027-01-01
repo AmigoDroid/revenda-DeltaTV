@@ -7,7 +7,7 @@ import { Icon } from '../icons.jsx';
 const LOGO = { neey };
 // Sem logotipo: um desenho do que aquele tipo é, com a cor dele.
 const DRAWN = {
-  login: [345, 'list-video'], deadpool: [0, 'monitor'], xui: [32, 'server'], xtream: [205, 'monitor'], sigma: [160, 'Σ'], sigma_login: [160, 'Σ'], activation: [262, 'zap'],
+  login: [345, 'list-video'], deadpool: [0, 'monitor'], xui: [32, 'server'], xtream: [205, 'monitor'], sigma: [160, 'Σ'], sigma_login: [160, 'Σ'], painel_api: [185, 'link'], activation: [262, 'zap'],
   client_api: [290, 'key-round'], chatbot: [135, 'message-circle'], custom: [222, 'sliders-horizontal'], navegador: [200, 'monitor'],
 };
 

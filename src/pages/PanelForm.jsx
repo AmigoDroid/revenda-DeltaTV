@@ -11,8 +11,10 @@ import PanelIntegration from './PanelIntegration.jsx';
 import { useFeature } from '../features.jsx';
 import PanelTypes, { shortLabel } from './PanelTypes.jsx';
 
+// Sugestões para o “Painel por API”; a revenda pode digitar outro.
+const PANEL_NAMES = ['Sigma', 'kOffice', 'PlayFast', 'Warez', 'GOAT', 'Club', 'Streaming Pro', 'XUI.one'];
 const PLACEHOLDER = {
-  xui: 'http://painel.com:8080/CodigoDeAcesso/', xtream: 'http://painel.com:25500', sigma: 'https://seupainel.sigmab.pro', sigma_login: 'https://seupainel.sigmab.pro',
+  xui: 'http://painel.com:8080/CodigoDeAcesso/', xtream: 'http://painel.com:25500', sigma: 'https://seupainel.sigmab.pro', sigma_login: 'https://seupainel.sigmab.pro', painel_api: 'https://sua-api.com/deltatv',
   chatbot: 'https://painel.com/api/…/renovar', client_api: 'https://painel.com/api', activation: 'https://painel.com/api/api.php',
   neey: 'https://painel.neeyimports.sbs', deadpool: 'https://deadpool.sbs', login: 'https://painel.exemplo.com',
   custom: 'https://painel.com/api/renovar?user={username}&meses={months}&token=SEU_TOKEN',
@@ -88,7 +90,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
   const [login, setLogin] = useState(null);
   const [ownUrl, setOwnUrl] = useState(false); // tipo com endereço pronto: mostra o campo só se a revenda quiser outro
   const [f, setF] = useState({ type: panel?.type || '', url: '', apiKey: '', secret: '', headers: '', userId: panel?.userId || '',
-    method: panel?.method || '', message: panel?.message || '', body: panel?.body || '', bouquets: panel?.bouquets || '', newPackage: panel?.newPackage || '', packages: panel?.packages || {} });
+    method: panel?.method || '', message: panel?.message || '', body: panel?.body || '', panelName: panel?.panelName || '', panelUrl: panel?.panelUrl || '', bouquets: panel?.bouquets || '', newPackage: panel?.newPackage || '', packages: panel?.packages || {} });
   const [busy, setBusy] = useState(false);
   const canTest = useFeature('teste-integracao'); const [failed, setFailed] = useState(null); // acesso recusado, para o relatório
   const [error, setError] = useState('');
@@ -133,7 +135,7 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
     try {
       const body = { type: f.type };
       for (const k of ['url', 'apiKey', 'secret', 'headers']) if (has(k) && f[k].trim()) body[k] = f[k].trim();
-      for (const k of ['userId', 'method', 'message', 'body', 'bouquets', 'newPackage']) if (has(k)) body[k] = f[k];
+      for (const k of ['userId', 'method', 'message', 'body', 'panelName', 'panelUrl', 'bouquets', 'newPackage']) if (has(k)) body[k] = f[k];
       if (has('packages')) body.packages = Object.fromEntries(PERIODS.map(([m]) => [m, String(f.packages[m] || '').trim()]));
       sent = body;
       const next = await rp(saved ? `/panels/${saved.id}` : '/panels', { method: saved ? 'PATCH' : 'POST', body: { name: name.trim() || shortLabel(def).slice(0, 60), config: body, providerIds: [...picked] } });
@@ -212,8 +214,10 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
       <form id="panel-form" className="pf-form tg" onSubmit={save} autoComplete="off">
         {guide && f.type === 'sigma' && <TokenSteps url={f.url.trim()} />}
         {urlField}
+        {has('panelName') && <Field label={def.labels.panelName} icon="layers" hint="Escolha ou digite. A API usa este nome para saber em qual sistema entrar."><input list="pf-panel-names" value={f.panelName} onChange={set('panelName')} placeholder="Sigma" required spellCheck={false} autoComplete="off" maxLength={40} /><datalist id="pf-panel-names">{PANEL_NAMES.map((n) => <option key={n} value={n} />)}</datalist></Field>}
+        {has('panelUrl') && <Field label={def.labels.panelUrl} icon="server" hint="Com o caminho, se tiver. Ex.: http://painel.com:8080/AbCdEf"><input value={f.panelUrl} onChange={set('panelUrl')} placeholder="https://seupainel.com" required spellCheck={false} autoCapitalize="none" maxLength={300} /></Field>}
         {has('userId') && <Field label={def.labels.userId} icon="user"><input value={f.userId} onChange={set('userId')} required spellCheck={false} autoCapitalize="none" autoComplete="off" maxLength={80} /></Field>}
-        {has('apiKey') && <Secret label={def.labels.apiKey} hint={keep('apiKey')} icon={['neey', 'login', 'deadpool', 'sigma_login'].includes(f.type) ? 'lock' : 'key-round'} value={f.apiKey} onChange={set('apiKey')} required={!kept.apiKey} />}
+        {has('apiKey') && <Secret label={def.labels.apiKey} hint={keep('apiKey')} icon={['neey', 'login', 'deadpool', 'sigma_login'].includes(f.type) ? 'lock' : 'key-round'} value={f.apiKey} onChange={set('apiKey')} required={!kept.apiKey && !has('panelUrl')} />}
         {has('secret') && <Secret label={def.labels.secret} hint={keep('secret')} value={f.secret} onChange={set('secret')} required={!kept.secret} />}
         {f.type === 'login' && (f.url ? /^http:/i.test(f.url.trim()) : saved?.insecure) && <Callout>Este endereço usa http, sem cadeado: a sua senha do painel vai sem proteção pela internet. Se o painel abrir com https://, use esse.</Callout>}
         {has('bouquets') && <Field label={def.labels.bouquets} hint="Ex.: 1, 2, 5. São os canais que um cliente criado por aqui recebe."><input value={f.bouquets} onChange={set('bouquets')} spellCheck={false} maxLength={300} /></Field>}
@@ -221,8 +225,8 @@ export default function PanelForm({ panel, extra, types, dns, panels, startDns =
           <p className="muted tg-note">Ao criar o token no Sigma, marque estas. Deixe <b>sem restrição de IP</b>, ou libere só o IP da VPS do DeltaTV.</p>
           <ul className="pf-scopes">{def.scopes.map(([k, what]) => <li key={k}><code>{k}</code><span>{what}</span></li>)}</ul></details>}
         {f.type === 'sigma' && saved?.legacy && <Callout icon="info">Este painel ainda usa o token de integração antigo, que só renova. Cole aqui um token da <b>API de Revenda</b> para também ver, criar e editar os clientes.</Callout>}
-        {has('packages') && ['sigma', 'sigma_login'].includes(f.type) && saved?.type === f.type && !saved.legacy && <SigmaPackages panel={saved} value={f.packages} onChange={(packages) => setF((s) => ({ ...s, packages }))} />}
-        {has('packages') && (!['sigma', 'sigma_login'].includes(f.type) || saved?.legacy) && (
+        {has('packages') && ['sigma', 'sigma_login', 'painel_api'].includes(f.type) && saved?.type === f.type && !saved.legacy && <SigmaPackages panel={saved} value={f.packages} onChange={(packages) => setF((s) => ({ ...s, packages }))} />}
+        {has('packages') && (!['sigma', 'sigma_login', 'painel_api'].includes(f.type) || saved?.legacy) && (
           <fieldset className="pf-group">
             <legend>Pacote de cada período{def.packagesRequired || saved?.legacy ? '' : ' (opcional)'}</legend>
             <div className="tg-grid">
