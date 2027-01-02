@@ -138,14 +138,14 @@ export default function Home({ me }) {
   return (
     <section className="page hm">
       <LoadError load={dash} />
-      <header className="hm-top">
-        <img src={logoSrc(brand) || arte} alt={brand?.name || 'DeltaTV'} />
-        <div>
+      <header className="card hero">
+        <img className="hero-art" src={logoSrc(brand) || arte} alt={brand?.name || 'DeltaTV'} />
+        <div className="hero-text">
           <h1>Olá, {me.name.split(' ')[0]}</h1>
           <p className={me.state === 'grace' ? 'is-warn' : ''}>
-            {STATE[me.state]?.[0]}, {me.plan === 'trial' ? 'teste' : 'plano'} até {date(me.endsAt)}{days}.
-            {me.clientLimit != null && ` ${me.clients} de ${me.clientLimit} clientes do teste.`}
-            {!me.canRenewSelf && ` Para renovar, peça a ${me.parent?.name || 'quem criou a sua revenda'}.`}
+            {STATE[me.state]?.[0]} · {me.plan === 'trial' ? 'teste' : 'plano'} até {date(me.endsAt)}{days}
+            {me.clientLimit != null && ` · ${me.clients} de ${me.clientLimit} clientes do teste`}
+            {!me.canRenewSelf && ` · renovação: peça a ${me.parent?.name || 'quem criou a sua revenda'}`}
           </p>
         </div>
         <div className="btn-row">
